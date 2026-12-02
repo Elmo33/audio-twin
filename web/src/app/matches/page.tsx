@@ -34,7 +34,8 @@ async function Matches() {
     );
   }
 
-  const [candidates, mine] = await Promise.all([findCandidates(user), getProfiles(user.id)]);
+  const mine = await getProfiles(user.id);
+  const candidates = mine ? await findCandidates(user, mine) : [];
   const mutual = candidates.filter((c) => c.result.mutual);
   const possible = candidates.filter((c) => !c.result.mutual);
   const twinCardCity = mine?.twin.city?.name ?? null;

@@ -6,6 +6,7 @@ import { trackEvent } from "../actions";
 import { CityPicker } from "@/components/CityPicker";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
 import { fmt, t, type Dict } from "@/lib/copy";
+import { clearDraft, isDraftEmpty, loadDraft, saveDraft } from "@/lib/draft";
 import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, emptyProfile, type Profile, type Submission } from "@/lib/types";
 import { ME_MIN, TWIN_REQUIRED, meFilledCount, type SubmitError } from "@/lib/validate";
 
@@ -43,6 +44,31 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
   const [pending, startTransition] = useTransition();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
+  // State (not a ref) so the save effect waits until after restored draft state has committed.
+  const [draftReady, setDraftReady] = useState(Boolean(initial));
+
+  // Restore any in-progress draft after hydration so app-switching on mobile doesn't lose entries.
+  useEffect(() => {
+    if (initial) return;
+    const saved = loadDraft(window.sessionStorage);
+    if (saved) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTwin(saved.twin);
+      setMe(saved.me);
+      setAlias(saved.alias);
+      setContact(saved.contact);
+      setIsAdult(saved.isAdult);
+      setStep(saved.step);
+    }
+    setDraftReady(true);
+  }, [initial]);
+
+  useEffect(() => {
+    if (initial || !draftReady) return;
+    const draft = { twin, me, alias, contact, isAdult, step };
+    if (isDraftEmpty(draft)) return;
+    saveDraft(window.sessionStorage, draft);
+  }, [initial, draftReady, twin, me, alias, contact, isAdult, step]);
 
   useEffect(() => {
     if (firstRender.current) {
@@ -288,6 +314,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
         });
         const data = await res.json().catch(() => null);
         if (res.ok && data?.ok) {
+          clearDraft(window.sessionStorage);
           // Full load so a tab opened before a deploy picks up the new build.
           // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.assign("/matches");
