@@ -112,6 +112,16 @@ web/
 docker-compose.yml   local PostGIS
 ```
 
+## Contributing
+
+PRs welcome. Open an issue first for anything bigger than a small fix, so we can agree on the approach.
+
+1. Fork, branch off `main`, and follow [Running locally](#running-locally).
+2. Before opening the PR, run `npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` in `web/`.
+3. Keep it privacy-first: no new personal data, trackers or third-party scripts without discussing it in an issue.
+
+Found a security problem? Don't open a public issue. Use GitHub's private vulnerability reporting on the repo instead.
+
 ## License
 
 [MIT](LICENSE). City data from [GeoNames](https://www.geonames.org/) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

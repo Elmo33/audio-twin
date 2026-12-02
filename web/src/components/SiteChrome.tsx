@@ -35,14 +35,28 @@ export function Footer() {
   return (
     <footer className="px-5 py-8 text-center text-xs text-muted">
       <p>{t.common.footer}</p>
-      <nav className="mt-3 flex justify-center gap-4">
+      <nav className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2">
         <Link href="/privacy" className="rounded underline hover:text-white">
           {t.common.privacy}
         </Link>
         <Link href="/terms" className="rounded underline hover:text-white">
           {t.common.terms}
         </Link>
+        <a href="https://github.com/Elmo33/audio-twin" className="rounded underline hover:text-white">
+          {t.common.openSource}
+        </a>
       </nav>
+      <p className="mt-3">
+        {t.common.cityData}{" "}
+        <a href="https://www.geonames.org/" className="underline hover:text-white">
+          GeoNames
+        </a>{" "}
+        (
+        <a href="https://creativecommons.org/licenses/by/4.0/" className="underline hover:text-white">
+          CC BY 4.0
+        </a>
+        )
+      </p>
     </footer>
   );
 }

@@ -9,6 +9,8 @@ const copy = {
     howItWorks: "How it works",
     privacy: "Privacy Policy",
     terms: "Terms",
+    openSource: "Open source on GitHub · PRs welcome",
+    cityData: "City data:",
     betaTag: "Beta",
     beta: "Thousands of you showed up in the first hour, and we're fixing things live. If something fails, refresh and try again. Your matches show up once your twin adds their card.",
     footer: "Not affiliated with Spotify. We store only the fields you type — never screenshots.",
