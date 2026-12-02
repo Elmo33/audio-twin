@@ -120,13 +120,9 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
           ON CONFLICT (user_id, kind) DO UPDATE SET ${tx(row, Object.keys(rest).concat("city_id") as (keyof typeof row)[])}`;
       }
 
-      // Inside the transaction: only counted if the card is actually persisted. Edits aren't new cards.
-      if (inserted) await increment(tx, "card_submitted", campaign);
-
-      // Counted last and inside the transaction, so a save that fails doesn't use up the limit, and
-      // the counter row is locked only for a moment: people on the same network don't queue behind
-      // each other. Going over the limit throws, which rolls the whole save back. A retry that
-      // updated its first try's card isn't a new card.
+      // Counted inside the transaction, so a save that fails doesn't use up the limit, and near the
+      // end, so the network's counter row is locked only briefly. Going over the limit throws, which
+      // rolls the whole save back. A retry that updated its first try's card isn't a new card.
       if (
         limitKey &&
         inserted &&
@@ -134,6 +130,11 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
           (await rateLimited(tx, `${limitKey}:day`, SUBMIT_DAY_LIMIT, DAY_SEC)))
       )
         throw new OverLimit();
+
+      // Inside the transaction: only counted if the card is actually persisted. Edits aren't new cards.
+      // The last statement, because every new card in a campaign updates this one row: it stays
+      // locked until the commit, and saves site-wide wait their turn on it.
+      if (inserted) await increment(tx, "card_submitted", campaign);
       // The last step before the commit. Past the deadline, roll back instead of committing.
       if (Date.now() > deadline) throw new SaveTimeout();
     });

@@ -6,7 +6,11 @@ import { isIPv4, isIPv6 } from "node:net";
  * a whole /64 and can switch between its billions of addresses at will.
  */
 export function ipBucket(raw: string): string {
-  const ip = raw.trim().replace(/%.*$/, ""); // drop an interface zone like "%eth0"
+  const ip = raw
+    .trim()
+    .replace(/^\[(.*)\](?::\d+)?$/, "$1") // "[2001:db8::1]:443" → "2001:db8::1"
+    .replace(/^(\d+\.\d+\.\d+\.\d+):\d+$/, "$1") // "1.2.3.4:5678" → "1.2.3.4"
+    .replace(/%.*$/, ""); // drop an interface zone like "%eth0"
   if (isIPv4(ip) || !isIPv6(ip)) return ip || "unknown";
 
   // A trailing dotted quad (as in "::ffff:1.2.3.4") is the last two groups.

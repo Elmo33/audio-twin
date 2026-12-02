@@ -12,6 +12,8 @@ export default async function setup() {
 
   const db = postgres(url.toString(), { max: 1, onnotice: () => {} });
   await db.file(fileURLToPath(new URL("../db/schema.sql", import.meta.url)));
+  // Built by setup.mjs in production (CONCURRENTLY, outside schema.sql's transaction).
+  await db`CREATE UNIQUE INDEX IF NOT EXISTS users_submit_key_idx ON users (submit_key_hash)`;
   await db.end();
 }
 

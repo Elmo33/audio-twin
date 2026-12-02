@@ -104,6 +104,13 @@ describe("ipBucket", () => {
     expect(ipBucket("::1")).toBe("0:0:0:0::/64");
   });
 
+  it("drops a port and brackets", () => {
+    expect(ipBucket("203.0.113.7:5678")).toBe("203.0.113.7");
+    expect(ipBucket("[2001:db8:1:2::1]")).toBe("2001:db8:1:2::/64");
+    expect(ipBucket("[2001:db8:1:2::1]:443")).toBe("2001:db8:1:2::/64");
+    expect(ipBucket("[fe80::1%eth0]:443")).toBe("fe80:0:0:0::/64");
+  });
+
   it("passes anything else through", () => {
     expect(ipBucket("")).toBe("unknown");
     expect(ipBucket("unknown")).toBe("unknown");

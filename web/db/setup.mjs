@@ -73,6 +73,13 @@ async function parseCities() {
 await sql`SET lock_timeout = '5s'`;
 await sql`SET statement_timeout = '120s'`;
 await sql.file(new URL("./schema.sql", import.meta.url).pathname);
+// Built without blocking writes to users, so card saves keep working during a deploy. A concurrent
+// build that failed (e.g. hit lock_timeout) leaves an invalid index that IF NOT EXISTS would skip,
+// and submit's ON CONFLICT needs a valid one, so drop that first.
+const [invalid] = await sql`
+  SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('users_submit_key_idx') AND NOT indisvalid`;
+if (invalid) await sql`DROP INDEX CONCURRENTLY users_submit_key_idx`;
+await sql`CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS users_submit_key_idx ON users (submit_key_hash)`;
 console.log("schema ok");
 
 const [{ cities, regions }] = await sql`
