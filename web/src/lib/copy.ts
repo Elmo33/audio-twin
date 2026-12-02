@@ -226,11 +226,26 @@ const copy = {
     errors: {
       twin_missing: "Your twin's card is missing: {list}",
       me_min: "About you: add your city and at least 2 of age, star sign, listening time or year joined.",
-      rate_limited: "Too many submissions from your network. Try again in an hour.",
+      rate_limited: "Too many submissions from your network. Try again later.",
       consent: "Please confirm you're 16 or older and agree to the Privacy Policy and Terms.",
       too_young: "Sorry, you need to be 16 or older to use Audio Twin.",
       generic: "Something went wrong. Your answers are still here — try again.",
+      unavailable: "We couldn't reach our servers, so your card isn't saved yet. Your answers are still here — try again in a moment.",
     },
+    retryIn: "Try again in {s}s",
+    draftRestored: "We kept the answers you hadn't saved yet.",
+    startOver: "Start over",
+  },
+  outage: {
+    title: "We're having trouble right now",
+    body: "Something went wrong on our side. It's usually temporary, and anything you already saved is safe.",
+    retry: "Try again",
+    home: "Back to home",
+    reference: "Reference: {id}",
+    citySearch: "City search isn't responding right now.",
+    citySearchRetry: "Retry",
+    linkTitle: "Your private link still works",
+    linkBody: "We couldn't reach our database just now. Your link and your card are fine — try again in a minute.",
   },
   options: {
     signs: {

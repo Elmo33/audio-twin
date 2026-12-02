@@ -6,12 +6,37 @@ import { trackEvent } from "../actions";
 import { CityPicker } from "@/components/CityPicker";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
 import { fmt, t, type Dict } from "@/lib/copy";
+import { RETRY_AFTER_SECONDS, jitter, retryAfterSeconds } from "@/lib/retry";
 import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, emptyProfile, type Profile, type Submission } from "@/lib/types";
 import { ME_MIN, TWIN_REQUIRED, meFilledCount, type SubmitError } from "@/lib/validate";
 
 const YEARS = Array.from({ length: new Date().getFullYear() - 2007 }, (_, i) => new Date().getFullYear() - i);
 
 type TwinKey = (typeof TWIN_REQUIRED)[number];
+
+// Unsaved answers survive a reload or a crashed page in this tab. sessionStorage is cleared when the
+// tab closes. The contact field and consent are deliberately left out.
+const DRAFT_KEY = "find-draft";
+type Draft = { twin: Profile; me: Profile; alias: string; isAdult: boolean; step: number };
+
+function readDraft(): Draft | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null");
+    return d && typeof d === "object" && typeof d.step === "number" ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {}
+}
+
+// No fetch timeout by default. Longer than the server's save deadline (SAVE_DEADLINE_MS, 20s), which
+// rolls back a save that isn't done in time, so a save the form gave up on doesn't land.
+const SUBMIT_TIMEOUT_MS = 30_000;
 
 type Step = {
   eyebrow: string;
@@ -39,8 +64,11 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
   // -1 is the intro; editing an existing card skips it
   const [step, setStep] = useState(initial ? 0 : -1);
   const [showErrors, setShowErrors] = useState(false);
-  const [error, setError] = useState<SubmitError | "generic" | null>(null);
+  const [error, setError] = useState<SubmitError | "generic" | "unavailable" | null>(null);
   const [pending, startTransition] = useTransition();
+  // Seconds until Submit unlocks after an outage error. Retries are manual and spaced out.
+  const [cooldown, setCooldown] = useState(0);
+  const [restored, setRestored] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
@@ -51,6 +79,49 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
     }
     headingRef.current?.focus();
   }, [step]);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
+
+  // Restored after mount, not in useState, so the server and first client render match.
+  useEffect(() => {
+    if (initial) return;
+    const d = readDraft();
+    if (!d) return;
+    /* eslint-disable react-hooks/set-state-in-effect -- reading browser storage after hydration */
+    setTwin({ ...emptyProfile, ...d.twin });
+    setMe({ ...emptyProfile, ...d.me });
+    setAlias(typeof d.alias === "string" ? d.alias : "");
+    setIsAdult(d.isAdult === true);
+    setStep(Math.max(0, Math.trunc(d.step)));
+    setRestored(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [initial]);
+
+  useEffect(() => {
+    if (initial || step < 0) return;
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ twin, me, alias, isAdult, step } satisfies Draft));
+    } catch {}
+  }, [initial, twin, me, alias, isAdult, step]);
+
+  function startOver() {
+    clearDraft();
+    setTwin(emptyProfile);
+    setMe(emptyProfile);
+    setAlias("");
+    setContact("");
+    setIsAdult(false);
+    setConsent(false);
+    setCooldown(0);
+    setError(null);
+    setShowErrors(false);
+    setRestored(false);
+    setStep(0);
+  }
 
   const tw = <K extends keyof Profile>(k: K) => (v: Profile[K]) => setTwin((p) => ({ ...p, [k]: v }));
   const m = <K extends keyof Profile>(k: K) => (v: Profile[K]) => setMe((p) => ({ ...p, [k]: v }));
@@ -262,6 +333,12 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
     );
   }
 
+  // A draft saved by an older version of the form can point past the last step.
+  if (step >= steps.length) {
+    setStep(steps.length - 1);
+    return null;
+  }
+
   const current = steps[step];
   const missing = current.missing();
   const last = step === steps.length - 1;
@@ -285,17 +362,26 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
+          signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
         });
         const data = await res.json().catch(() => null);
         if (res.ok && data?.ok) {
+          clearDraft();
           // Full load so a tab opened before a deploy picks up the new build.
           // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.assign("/matches");
           return;
         }
+        if (res.status === 503 || res.status === 502 || res.status === 504) {
+          setError("unavailable");
+          setCooldown(jitter(retryAfterSeconds(res.headers.get("retry-after"))));
+          return;
+        }
         setError(res.status === 422 && data?.error ? data : "generic");
       } catch {
-        setError("generic");
+        // Offline, timed out, or the connection dropped: the same advice applies.
+        setError("unavailable");
+        setCooldown(jitter(RETRY_AFTER_SECONDS));
       }
     });
   }
@@ -320,6 +406,14 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
           <span className="block h-full bg-white transition-all duration-500" style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
         </div>
         <p className="mt-2 text-xs text-muted">{t.find.closeEnough}</p>
+        {restored && (
+          <p className="mt-2 text-xs text-muted">
+            {t.find.draftRestored}{" "}
+            <button type="button" onClick={startOver} className="rounded font-bold underline hover:text-white">
+              {t.find.startOver}
+            </button>
+          </p>
+        )}
       </div>
 
       <section
@@ -341,7 +435,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
         )}
         {error && (
           <p className="mt-4 rounded-md bg-danger/15 px-4 py-3 text-sm text-danger">
-            {error === "generic" ? t.find.errors.generic : errorText(t, error)}
+            {error === "generic" || error === "unavailable" ? t.find.errors[error] : errorText(t, error)}
           </p>
         )}
       </div>
@@ -350,8 +444,8 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
         <button type="button" onClick={back} className={`btn-ghost ${initial && step === 0 ? "invisible" : ""}`}>
           {t.find.back}
         </button>
-        <button type="button" onClick={next} disabled={pending} className="btn-primary">
-          {last ? (pending ? t.find.submitting : t.find.submit) : t.find.next}
+        <button type="button" onClick={next} disabled={pending || (last && cooldown > 0)} className="btn-primary">
+          {!last ? t.find.next : pending ? t.find.submitting : cooldown > 0 ? fmt(t.find.retryIn, { s: cooldown }) : t.find.submit}
         </button>
       </div>
     </div>

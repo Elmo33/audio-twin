@@ -2,9 +2,13 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "@/lib/copy";
+import { jitter, retryAfterSeconds } from "@/lib/retry";
 import type { City } from "@/lib/types";
 
 const cache = new Map<string, City[]>();
+// After a failed search, every picker on the page stops calling the API until this time, so
+// typing during an outage doesn't send a request per pause. Cached answers still show.
+let blockedUntil = 0;
 
 const flag = (cc: string) =>
   String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)));
@@ -26,13 +30,23 @@ export function CityPicker({
   const [results, setResults] = useState<City[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  // The search failed (as opposed to finding nothing), and whether Retry is still cooling down.
+  const [failed, setFailed] = useState(false);
+  const [cooling, setCooling] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const coolTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const seq = useRef(0);
   const root = useRef<HTMLDivElement>(null);
   const touch = useRef<{ y: number; moved: boolean } | null>(null);
   const listId = useId();
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      clearTimeout(coolTimer.current);
+    },
+    [],
+  );
 
   // Closing on blur breaks taps on mobile: the keyboard collapses and the list
   // unmounts before the click lands. Close only on a press outside the picker.
@@ -52,6 +66,7 @@ export function CityPicker({
     const id = ++seq.current;
     if (text.trim().length < 2) {
       setResults([]);
+      setFailed(false);
       setOpen(false);
       return;
     }
@@ -59,19 +74,43 @@ export function CityPicker({
     const show = (data: City[]) => {
       if (id !== seq.current) return;
       setResults(data);
+      setFailed(false);
       setOpen(true);
+    };
+    // Shown instead of "No match", which would tell people their city doesn't exist.
+    const showFailure = () => {
+      if (id !== seq.current) return;
+      setResults([]);
+      setFailed(true);
+      setOpen(true);
+      const wait = blockedUntil - Date.now();
+      if (wait > 0) {
+        setCooling(true);
+        clearTimeout(coolTimer.current);
+        coolTimer.current = setTimeout(() => setCooling(false), wait);
+      }
     };
     const hit = cache.get(key);
     if (hit) return show(hit);
+    if (Date.now() < blockedUntil) return showFailure();
     timer.current = setTimeout(async () => {
+      let retryAfter: string | null = null;
+      // Only a network error or a 5xx means the service is struggling. A 4xx or a bad body doesn't.
+      let outage = true;
       try {
         const res = await fetch(`/api/cities?q=${encodeURIComponent(key)}`);
+        retryAfter = res.headers.get("retry-after");
+        outage = res.status >= 500;
         if (!res.ok) throw new Error(String(res.status));
+        outage = false;
         const data: City[] = await res.json();
         cache.set(key, data);
         show(data);
       } catch {
-        if (id === seq.current) setResults([]);
+        // A request the user has already typed past doesn't block the others.
+        if (id !== seq.current) return;
+        if (outage) blockedUntil = Date.now() + jitter(retryAfterSeconds(retryAfter, 5)) * 1000;
+        showFailure();
       }
     }, 300);
   }
@@ -183,7 +222,20 @@ export function CityPicker({
           ))}
         </ul>
       )}
-      {open && results.length === 0 && (
+      {open && failed && (
+        <p role="status" className="mt-1 text-sm text-white/80">
+          {t.outage.citySearch}{" "}
+          <button
+            type="button"
+            onClick={() => search(q)}
+            disabled={cooling}
+            className="rounded font-bold underline disabled:no-underline disabled:opacity-50"
+          >
+            {t.outage.citySearchRetry}
+          </button>
+        </p>
+      )}
+      {open && !failed && results.length === 0 && (
         <p role="status" className="mt-1 text-sm text-white/80">
           {t.find.labels.noCity}
         </p>

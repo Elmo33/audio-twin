@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
+import type postgres from "postgres";
 import { sql } from "./db";
 import { RADIUS_KM, scoreMatch, type MatchResult } from "./match";
 import type { Profile } from "./types";
@@ -36,9 +37,17 @@ export async function currentUser(): Promise<User | null> {
   return user ? { ...user, token } : null;
 }
 
-/** Fixed-window counter in Postgres, so it holds across serverless instances. */
-export async function rateLimited(key: string, limit: number, windowSec: number): Promise<boolean> {
-  const [{ count }] = await sql<{ count: number }[]>`
+/**
+ * Fixed-window counter in Postgres, so it holds across serverless instances. Counts one hit and
+ * says whether that went over the limit. Pass a transaction to have the hit undone if it rolls back.
+ */
+export async function rateLimited(
+  db: postgres.Sql | postgres.TransactionSql,
+  key: string,
+  limit: number,
+  windowSec: number,
+): Promise<boolean> {
+  const [{ count }] = await db<{ count: number }[]>`
     INSERT INTO rate_limits (key, window_start, count)
     VALUES (${key}, now(), 1)
     ON CONFLICT (key) DO UPDATE SET
@@ -48,6 +57,14 @@ export async function rateLimited(key: string, limit: number, windowSec: number)
                           THEN now() ELSE rate_limits.window_start END
     RETURNING count`;
   return count > limit;
+}
+
+/** Read-only: whether `key` has already used up its limit in the current window. Takes no lock. */
+export async function atLimit(key: string, limit: number, windowSec: number): Promise<boolean> {
+  const [row] = await sql`
+    SELECT 1 FROM rate_limits
+    WHERE key = ${key} AND count >= ${limit} AND window_start >= now() - make_interval(secs => ${windowSec})`;
+  return row !== undefined;
 }
 
 export async function getProfiles(userId: string): Promise<{ twin: Profile; me: Profile } | null> {
