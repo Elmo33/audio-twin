@@ -52,8 +52,7 @@ export default function Privacy() {
             6(1)(f)).
           </li>
           <li>
-            Visitor statistics: Vercel Web Analytics, which is cookieless and aggregate. Private links and match IDs are
-            removed before anything is sent.
+            Visitor statistics: daily totals only (for example, how many cards were submitted), never linked to you.
           </li>
         </ul>
       </Section>
