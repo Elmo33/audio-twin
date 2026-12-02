@@ -133,7 +133,11 @@ export function CityPicker({
         onKeyDown={onKeyDown}
         onFocus={() => results.length && setOpen(true)}
         enterKeyHint="done"
-        autoComplete="off"
+        name={`place-search-${listId}`}
+        // Chrome ignores "off" for fields it thinks are addresses and overlays its own autofill.
+        autoComplete="one-time-code"
+        data-1p-ignore
+        data-lpignore="true"
         autoCorrect="off"
         spellCheck={false}
       />
@@ -145,6 +149,13 @@ export function CityPicker({
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
+              // Mouse picks on press: a click is lost if anything shifts under the cursor before
+              // release. Touch keeps click, or the tap would land on whatever replaces the list.
+              onPointerDown={(e) => {
+                if (e.pointerType !== "mouse") return;
+                e.preventDefault();
+                pick(c);
+              }}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(c)}
               className={`cursor-pointer px-3 py-3 ${i === active ? "bg-subtle" : "hover:bg-subtle"}`}
