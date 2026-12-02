@@ -98,6 +98,9 @@ async function Matches() {
         <form action={deleteMe}>
           <button className="rounded hover:text-danger">{t.matches.delete}</button>
         </form>
+        <a href={t.common.sponsorUrl} className="rounded hover:text-white sm:ml-auto">
+          {t.common.sponsor}
+        </a>
       </div>
     </div>
   );

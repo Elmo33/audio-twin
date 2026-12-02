@@ -45,6 +45,9 @@ export function Footer() {
         <a href="https://github.com/Elmo33/audio-twin" className="rounded underline hover:text-white">
           {t.common.openSource}
         </a>
+        <a href={t.common.sponsorUrl} className="rounded underline hover:text-white">
+          {t.common.sponsor}
+        </a>
       </nav>
       <p className="mt-3">
         {t.common.cityData}{" "}
