@@ -5,7 +5,7 @@ import { sql } from "@/lib/db";
 import { SESSION_COOKIE, currentUser, hashToken, rateLimited } from "@/lib/data";
 import { increment } from "@/lib/analytics";
 import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
-import { cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
+import { MIN_AGE, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
 import type { Submission } from "@/lib/types";
 
 const RETENTION_DAYS = 60;
@@ -21,6 +21,8 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
   const me = cleanProfile(input?.me);
   const invalid = validateProfiles(twin, me);
   if (invalid) return invalid;
+  if (me.age != null && me.age < MIN_AGE) return { error: "too_young" };
+  if (input?.consent !== true) return { error: "consent" };
 
   const isAdult = input?.isAdult === true && (me.age == null || me.age >= 18);
   const alias = cleanString(input?.alias, 32) ?? randomAlias();

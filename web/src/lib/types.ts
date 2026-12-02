@@ -50,4 +50,6 @@ export type Submission = {
   alias: string;
   contact: string | null;
   isAdult: boolean;
+  /** 16+ and agreed to the privacy policy and terms */
+  consent: boolean;
 };

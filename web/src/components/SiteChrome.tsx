@@ -32,7 +32,19 @@ export function Header() {
 }
 
 export function Footer() {
-  return <footer className="px-5 py-8 text-center text-xs text-muted">{t.common.footer}</footer>;
+  return (
+    <footer className="px-5 py-8 text-center text-xs text-muted">
+      <p>{t.common.footer}</p>
+      <nav className="mt-3 flex justify-center gap-4">
+        <Link href="/privacy" className="rounded underline hover:text-white">
+          {t.common.privacy}
+        </Link>
+        <Link href="/terms" className="rounded underline hover:text-white">
+          {t.common.terms}
+        </Link>
+      </nav>
+    </footer>
+  );
 }
 
 function Logo() {

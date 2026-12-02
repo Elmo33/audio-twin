@@ -13,7 +13,11 @@ export const ME_MIN = 2;
 export type SubmitError =
   | { error: "twin_missing"; fields: (typeof TWIN_REQUIRED)[number][] }
   | { error: "me_min" }
-  | { error: "rate_limited" };
+  | { error: "rate_limited" }
+  | { error: "consent" }
+  | { error: "too_young" };
+
+export const MIN_AGE = 16;
 
 const str = (v: unknown, max = 120) => {
   if (typeof v !== "string") return null;

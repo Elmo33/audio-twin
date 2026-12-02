@@ -1,0 +1,94 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CONTACT, CONTACT_URL, LegalPage, Section } from "@/components/Legal";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "What Audio Twin stores, why, for how long, and how to delete it.",
+  alternates: { canonical: "/privacy" },
+};
+
+export default function Privacy() {
+  return (
+    <LegalPage title="Privacy Policy">
+      <Section title="Who runs this">
+        <p>
+          Audio Twin is a free, non-commercial hobby project run by an individual. It is not affiliated with or endorsed
+          by Spotify. Contact: <a href={CONTACT_URL}>{CONTACT}</a>.
+        </p>
+      </Section>
+
+      <Section title="What we store">
+        <ul>
+          <li>
+            <b>Your twin&apos;s card:</b> what you type from your Audio Twin card, such as city, age, star sign, listening
+            time, the year and month they joined, artists, genre, song and play counts.
+          </li>
+          <li>
+            <b>About you:</b> the same kind of fields about yourself. Only city and two other fields are required.
+          </li>
+          <li>
+            <b>Optional:</b> a nickname, and contact details if you confirm you&apos;re 18 or older.
+          </li>
+          <li>
+            <b>Cookies:</b> a login cookie that keeps you signed in to your search (1 year), and a cookie that remembers
+            which link brought you here (30 days), used only for aggregate counts.
+          </li>
+          <li>
+            <b>Abuse protection:</b> a one-way hash of your IP address for rate limiting, kept for up to 1 day.
+          </li>
+        </ul>
+        <p>
+          We don&apos;t ask for a Spotify login, we never store screenshots, and we don&apos;t sell data or show ads.
+        </p>
+      </Section>
+
+      <Section title="Why, and on what legal basis">
+        <ul>
+          <li>Your answers and contact details: to find your audio twin, based on your consent (GDPR Art. 6(1)(a)).</li>
+          <li>
+            Login cookie, rate limiting and server logs: to run the site securely, based on legitimate interest (Art.
+            6(1)(f)).
+          </li>
+          <li>
+            Visitor statistics: Vercel Web Analytics, which is cookieless and aggregate. Private links and match IDs are
+            removed before anything is sent.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="Who can see your data">
+        <ul>
+          <li>
+            Other users whose cards could match yours see your nickname and the answers used for matching. They
+            don&apos;t see your contact details.
+          </li>
+          <li>Contact details are shown only after you and the other person both confirm the match and are both 18+.</li>
+          <li>
+            Service providers that host the site: Vercel (hosting, Frankfurt region) and Neon (database, Frankfurt
+            region). They may involve transfers outside the EU under standard contractual clauses.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="How long we keep it">
+        <p>
+          Everything you submit is deleted automatically 60 days after you create it, or straight away when you delete
+          it yourself.
+        </p>
+      </Section>
+
+      <Section title="Your rights">
+        <p>
+          You can view and edit your answers any time, and delete everything from <Link href="/matches">My matches</Link>{" "}
+          → delete. You can also ask us for access, correction or deletion, or withdraw consent, via{" "}
+          <a href={CONTACT_URL}>{CONTACT}</a>. You have the right to complain to your local data protection authority.
+        </p>
+      </Section>
+
+      <Section title="Age">
+        <p>Audio Twin is for people aged 16 and over. Contact exchange is limited to people aged 18 and over.</p>
+      </Section>
+    </LegalPage>
+  );
+}

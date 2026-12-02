@@ -28,13 +28,14 @@ function errorText(t: Dict, e: SubmitError) {
   return t.find.errors[e.error];
 }
 
-export function FindFlow({ initial }: { initial?: Submission }) {
+export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> }) {
   const L = t.find.labels;
   const [twin, setTwin] = useState<Profile>(initial?.twin ?? emptyProfile);
   const [me, setMe] = useState<Profile>(initial?.me ?? emptyProfile);
   const [alias, setAlias] = useState(initial?.alias ?? "");
   const [contact, setContact] = useState(initial?.contact ?? "");
   const [isAdult, setIsAdult] = useState(initial?.isAdult ?? false);
+  const [consent, setConsent] = useState(false);
   // -1 is the intro; editing an existing card skips it
   const [step, setStep] = useState(initial ? 0 : -1);
   const [showErrors, setShowErrors] = useState(false);
@@ -171,7 +172,7 @@ export function FindFlow({ initial }: { initial?: Submission }) {
       eyebrow: t.find.eyebrowMe,
       title: t.find.titles.contact,
       bg: "from-[#111827] via-[#14532d] to-[#1ed760]",
-      missing: () => [],
+      missing: () => (consent ? [] : [L.consentMissing]),
       body: (
         <>
           <Field label={L.alias} hint={L.aliasHint} req="optional">
@@ -206,6 +207,25 @@ export function FindFlow({ initial }: { initial?: Submission }) {
               />
             </Field>
           )}
+          <label className="flex cursor-pointer items-start gap-3 rounded-md bg-black/30 p-3">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className="mt-1 h-4 w-4 shrink-0 accent-[#1ed760]"
+            />
+            <span className="text-sm">
+              {L.consentPre}{" "}
+              <Link href="/privacy" target="_blank" className="font-bold underline">
+                {t.common.privacy}
+              </Link>{" "}
+              {L.consentAnd}{" "}
+              <Link href="/terms" target="_blank" className="font-bold underline">
+                {t.common.terms}
+              </Link>
+              <span className="ml-1 text-white/70">({t.find.required})</span>
+            </span>
+          </label>
         </>
       ),
     },
@@ -260,7 +280,7 @@ export function FindFlow({ initial }: { initial?: Submission }) {
     setError(null);
     startTransition(async () => {
       try {
-        const body: Submission = { twin, me, alias, contact: contact || null, isAdult };
+        const body: Submission = { twin, me, alias, contact: contact || null, isAdult, consent };
         const res = await fetch("/api/submit", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
