@@ -38,11 +38,14 @@ const copy = {
     stepOf: "Step {x} of {y}",
     required: "Required",
     optional: "Optional",
+    closeEnough: "Not sure about something? Your best guess is fine. Most answers right is enough to match.",
     intro: {
       title: "Before you start",
       body: "You'll copy what your Audio Twin card shows, then add a few things about you.",
       both: "Your twin has to do the same here. You can only find each other once you've both submitted — so it can take a while, and sharing the site helps.",
       quick: "No Spotify login. About two minutes.",
+      close:
+        "It doesn't have to be perfect. Matching works on a score, so if most of your answers are right, you'll still find each other.",
       start: "Start",
     },
     eyebrowTwin: "From your twin's card",

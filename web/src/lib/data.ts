@@ -74,28 +74,39 @@ export async function findCandidates(user: User): Promise<Candidate[]> {
       d_theirs: number | null;
     }[]
   >`
-    WITH my AS (
+    WITH mt AS (
+      SELECT c.geog, lower(c.name) AS name, c.country FROM profiles p JOIN cities c ON c.id = p.city_id
+      WHERE p.user_id = ${user.id} AND p.kind = 'twin'
+    ), mm AS (
+      SELECT c.geog, lower(c.name) AS name, c.country FROM profiles p JOIN cities c ON c.id = p.city_id
+      WHERE p.user_id = ${user.id} AND p.kind = 'me'
+    ), my AS (
       SELECT
-        (SELECT c.geog FROM profiles p JOIN cities c ON c.id = p.city_id
-          WHERE p.user_id = ${user.id} AND p.kind = 'twin') AS twin_geog,
-        (SELECT c.geog FROM profiles p JOIN cities c ON c.id = p.city_id
-          WHERE p.user_id = ${user.id} AND p.kind = 'me') AS me_geog
+        (SELECT geog FROM mt) AS twin_geog, (SELECT name FROM mt) AS twin_name, (SELECT country FROM mt) AS twin_country,
+        (SELECT geog FROM mm) AS me_geog, (SELECT name FROM mm) AS me_name, (SELECT country FROM mm) AS me_country
     )
     SELECT u.id, u.alias,
       to_jsonb(bt) - 'user_id' - 'kind' - 'city_id'
         || jsonb_build_object('city', jsonb_build_object('id', ct.id, 'name', ct.name, 'country', ct.country)) AS twin,
       to_jsonb(bm) - 'user_id' - 'kind' - 'city_id'
         || jsonb_build_object('city', jsonb_build_object('id', cm.id, 'name', cm.name, 'country', cm.country)) AS me,
-      ST_Distance(my.twin_geog, cm.geog) / 1000 AS d_mine,
-      ST_Distance(ct.geog, my.me_geog) / 1000 AS d_theirs
+      d.mine AS d_mine,
+      d.theirs AS d_theirs
     FROM my, users u
     JOIN profiles bt ON bt.user_id = u.id AND bt.kind = 'twin'
     JOIN profiles bm ON bm.user_id = u.id AND bm.kind = 'me'
     JOIN cities ct ON ct.id = bt.city_id
     JOIN cities cm ON cm.id = bm.city_id
+    -- Cards show only the city name, so a same-named city in the same country counts as a hit:
+    -- the card filler can't know which Springfield their twin lives in.
+    CROSS JOIN LATERAL (SELECT
+      CASE WHEN my.twin_name = lower(cm.name) AND my.twin_country = cm.country THEN 0
+        ELSE ST_Distance(my.twin_geog, cm.geog) / 1000 END AS mine,
+      CASE WHEN lower(ct.name) = my.me_name AND ct.country = my.me_country THEN 0
+        ELSE ST_Distance(ct.geog, my.me_geog) / 1000 END AS theirs
+    ) d
     WHERE u.id <> ${user.id}
-      AND (ST_DWithin(my.twin_geog, cm.geog, ${RADIUS_KM * 1000})
-        OR ST_DWithin(ct.geog, my.me_geog, ${RADIUS_KM * 1000}))
+      AND (d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM})
     LIMIT 2000`;
 
   return rows
