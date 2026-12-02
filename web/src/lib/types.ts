@@ -7,7 +7,7 @@ export const LISTEN_TIMES = [
   "Early morning", "Morning", "Afternoon", "Early evening", "Evening", "Late night",
 ] as const;
 
-export const LISTENING_AGES = ["10s", "20s", "30s", "40s", "50s", "60s"] as const;
+export const LISTENING_AGES = ["10s", "20s", "30s", "40s", "50s", "60s", "70s", "80s", "90s"] as const;
 
 /** Canonical stored values. Labels are translated in the UI; these never change with language. */
 export type StarSign = (typeof STAR_SIGNS)[number];

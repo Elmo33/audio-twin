@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { t } from "@/lib/copy";
+import { FooterSupport } from "@/components/SupportCard";
 
 export function BetaBanner() {
   return (
@@ -34,15 +36,14 @@ export function Header() {
 export function Footer() {
   return (
     <footer className="px-5 py-8 text-center text-xs text-muted">
-      <div className="mx-auto mb-8 max-w-xl rounded-xl bg-elevated p-5 text-left sm:p-6">
-        <p className="text-lg font-bold text-white">{t.common.supportTitle}</p>
-        <p className="mt-2 text-sm">{t.common.supportBody}</p>
-        <a href={t.common.sponsorUrl} className="btn-ghost mt-4 inline-block text-sm">
-          {t.common.supportCta}
-        </a>
-      </div>
+      <Suspense>
+        <FooterSupport />
+      </Suspense>
       <p>{t.common.footer}</p>
       <nav className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2">
+        <Link href="/how-it-works#faq" className="rounded underline hover:text-white">
+          {t.how.faqTitle}
+        </Link>
         <Link href="/privacy" className="rounded underline hover:text-white">
           {t.common.privacy}
         </Link>

@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
 import { BetaBanner, Footer, Header } from "@/components/SiteChrome";
-import { WebAnalytics } from "@/components/WebAnalytics";
 import { HOME_DESCRIPTION, HOME_TITLE, INDEXABLE, NOINDEX } from "@/lib/seo";
 import { PUBLIC_ORIGIN } from "@/lib/site";
 import "./globals.css";
@@ -28,7 +27,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Header />
         <main className="flex flex-1 flex-col">{children}</main>
         <Footer />
-        <WebAnalytics />
       </body>
     </html>
   );

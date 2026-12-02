@@ -4,7 +4,8 @@ import { sql } from "@/lib/db";
 const CACHE = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
 
 export async function GET(req: NextRequest) {
-  const q = (req.nextUrl.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 60).replace(/[%_\\]/g, "");
+  // "London, England" → "london": people type the country or state after a comma.
+  const q = (req.nextUrl.searchParams.get("q") ?? "").split(",")[0].trim().toLowerCase().slice(0, 60).replace(/[%_\\]/g, "");
   if (q.length < 2) return Response.json([]);
 
   const prefix = q + "%";

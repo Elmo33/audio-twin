@@ -24,6 +24,36 @@ export default function HowItWorks() {
         ))}
       </ol>
 
+      <h2 id="faq" className="mt-14 text-2xl font-black tracking-tight">
+        {t.how.faqTitle}
+      </h2>
+      <div className="mt-4 space-y-3">
+        {t.how.faq.map((f, i) => (
+          <details key={i} className="group rounded-xl bg-elevated p-5">
+            <summary className="cursor-pointer list-none font-bold marker:hidden">
+              <span className="mr-2 inline-block text-muted transition-transform group-open:rotate-90">›</span>
+              {f.q}
+            </summary>
+            <p className="mt-3 text-muted">{f.a}</p>
+          </details>
+        ))}
+      </div>
+      <script
+        type="application/ld+json"
+        // Static copy from copy.ts, not user input.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            mainEntity: t.how.faq.map((f) => ({
+              "@type": "Question",
+              name: f.q,
+              acceptedAnswer: { "@type": "Answer", text: f.a },
+            })),
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
+
       <Link href="/find" className="btn-primary mt-10 inline-block text-lg">
         {t.how.cta}
       </Link>
