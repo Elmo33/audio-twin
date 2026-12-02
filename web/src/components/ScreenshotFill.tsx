@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { fmt, t } from "@/lib/copy";
-import { parseCardText, type CardRead } from "@/lib/cardText";
+import { ocrLines, parseCardText, type CardRead } from "@/lib/cardText";
 import type { City, Profile } from "@/lib/types";
 
 type Status =
@@ -69,8 +69,8 @@ export function ScreenshotFill({ onFill }: { onFill: (fields: Partial<Profile>) 
       let cityCard: CardRead["city"] = null;
       try {
         for (const [i, file] of files.entries()) {
-          const { data } = await worker.recognize(await forOcr(file));
-          const card = parseCardText(data.text);
+          const { data } = await worker.recognize(await forOcr(file), {}, { blocks: true });
+          const card = parseCardText(data.text, ocrLines(data.blocks));
           if (!card.screen || Object.keys(card.fields).length + (card.city ? 1 : 0) === 0) unread++;
           Object.assign(fields, card.fields);
           cityCard = card.city ?? cityCard;

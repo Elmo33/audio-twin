@@ -18,14 +18,44 @@ const MONTHS = [
 // Longest first, so "Early evening" wins over "Evening".
 const LISTENS_BY_LENGTH = [...LISTEN_TIMES].sort((a, b) => b.length - a.length);
 
+/** One OCR line and the median height of its x-height letters (a, e, o…), a stand-in for font size. */
+export type OcrLine = { text: string; size: number | null };
+
+/** The slice of Tesseract's `blocks` output that `ocrLines` reads. */
+export type OcrBlock = {
+  paragraphs: { lines: { text: string; words: { symbols: { text: string; bbox: { y0: number; y1: number } }[] }[] }[] }[];
+};
+
+const X_HEIGHT = /^[acemnorsuvwxz]$/;
+
+export function ocrLines(blocks: OcrBlock[] | null | undefined): OcrLine[] {
+  return (blocks ?? []).flatMap((b) =>
+    b.paragraphs.flatMap((p) =>
+      p.lines.map((l) => {
+        const hs = l.words
+          .flatMap((w) => w.symbols)
+          .filter((s) => X_HEIGHT.test(s.text))
+          .map((s) => s.bbox.y1 - s.bbox.y0)
+          .sort((a, b) => a - b);
+        return { text: l.text.trim(), size: hs.length ? hs[hs.length >> 1] : null };
+      }),
+    ),
+  );
+}
+
+// On narrow screens a two-column value wraps and OCR interleaves the columns:
+// "Early September" / "morning 2011". Allow up to two foreign words inside a value.
+const gapped = (phrase: string) => phrase.toLowerCase().split(" ").join(" (?:\\S+ ){0,2}");
+
 const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 const count = (s: string) => Number(s.replace(/[,.\s]/g, ""));
 
 /**
  * Parses Tesseract output of an English Wrapped 2026 Audio Twin screenshot: the profile screen
  * ("Your audio twin is close to"), "How you're connected", or "From your twin's library".
+ * `sized` (from `ocrLines`) lets the library screen tell a wrapped song title from its artists.
  */
-export function parseCardText(text: string): CardRead {
+export function parseCardText(text: string, sized?: OcrLine[]): CardRead {
   const lines = text
     .replace(/[‘’`]/g, "'")
     .split(/\r?\n/)
@@ -35,7 +65,9 @@ export function parseCardText(text: string): CardRead {
 
   if (/close\s*to/i.test(flat)) return { screen: "profile", ...parseProfile(lines) };
   if (/hop from|how you'?re connected/i.test(flat)) return { screen: "connection", city: null, fields: parseConnection(flat) };
-  if (/twin'?s library|played it \d/i.test(flat)) return { screen: "library", city: null, fields: parseLibrary(lines) };
+  if (/twin'?s library|played it \d/i.test(flat)) {
+    return { screen: "library", city: null, fields: parseLibrary(lines, sized) };
+  }
   return { screen: null, city: null, fields: {} };
 }
 
@@ -49,9 +81,9 @@ function parseProfile(lines: string[]): Omit<CardRead, "screen"> {
 
   const sign = STAR_SIGNS.find((s) => flat.includes(` ${s.toLowerCase()} `));
   if (sign) fields.star_sign = sign;
-  const listens = LISTENS_BY_LENGTH.find((s) => flat.includes(` ${s.toLowerCase()} `));
+  const listens = LISTENS_BY_LENGTH.find((s) => new RegExp(` ${gapped(s)} `).test(flat));
   if (listens) fields.listens = listens;
-  const joined = flat.match(new RegExp(` (${MONTHS.join("|")}) (20[0-3]\\d) `));
+  const joined = flat.match(new RegExp(` (${MONTHS.join("|")}) (?:\\S+ ){0,2}(20[0-3]\\d) `));
   if (joined) {
     fields.joined_month = MONTHS.indexOf(joined[1]) + 1;
     fields.joined_year = Number(joined[2]);
@@ -120,15 +152,39 @@ function parseConnection(flat: string): CardRead["fields"] {
   return fields;
 }
 
-/** Title and artist are the two lines right above "They've played it N times". */
-function parseLibrary(lines: string[]): CardRead["fields"] {
-  const at = lines.findIndex((l) => /played it [\d,]+ times/i.test(l));
+/**
+ * The song title and its artists sit between the "From your twin's library" heading and "They've
+ * played it N times", and either can wrap. With line sizes, the title is the run of big lines and the
+ * artists are the smaller ones under it. Without them, it falls back to the two lines above.
+ */
+function parseLibrary(lines: string[], sized?: OcrLine[]): CardRead["fields"] {
+  const at = lines.findIndex((l) => /played it [\d,]+/i.test(l));
   if (at < 0) return {};
-  const fields: CardRead["fields"] = { gifted_plays: count(lines[at].match(/played it ([\d,]+) times/i)![1]) };
-  const [song, artist] = lines.slice(Math.max(0, at - 2), at);
-  if (song && artist && !/library/i.test(song)) {
-    fields.gifted_song = song;
-    fields.gifted_artist = artist;
+  const fields: CardRead["fields"] = { gifted_plays: count(lines[at].match(/played it ([\d,]+)/i)![1]) };
+  const song = (sized && splitBySize(sized)) ?? lastTwo(lines.slice(0, at));
+  if (song) {
+    fields.gifted_song = song.title;
+    fields.gifted_artist = song.artist;
   }
   return fields;
+}
+
+function lastTwo(above: string[]) {
+  const [title, artist] = above.slice(-2);
+  return title && artist && !/library/i.test(title) ? { title, artist } : null;
+}
+
+function splitBySize(sized: OcrLine[]) {
+  const head = sized.findIndex((l) => /library/i.test(l.text));
+  const plays = sized.findIndex((l) => /played it [\d,]+/i.test(l.text));
+  if (head < 0 || plays <= head + 1) return null;
+  const between = sized.slice(head + 1, plays).filter((l) => l.size != null) as { text: string; size: number }[];
+  const max = Math.max(...between.map((l) => l.size));
+  const big = (l: { size: number }) => l.size >= max * 0.8;
+  const lastBig = between.findLastIndex(big);
+  if (lastBig < 0 || lastBig === between.length - 1) return null;
+  let first = lastBig;
+  while (first > 0 && big(between[first - 1])) first--;
+  const join = (ls: { text: string }[]) => ls.map((l) => l.text).join(" ").replace(/\s+/g, " ").trim();
+  return { title: join(between.slice(first, lastBig + 1)), artist: join(between.slice(lastBig + 1)) };
 }

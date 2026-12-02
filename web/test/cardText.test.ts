@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCardText } from "@/lib/cardText";
+import { parseCardText, type OcrLine } from "@/lib/cardText";
 
 // Real Tesseract output for iPhone screenshots, status bar, now-playing bar and buttons included.
 const PROFILE = `20:29 \\ ull = @&
@@ -91,6 +91,37 @@ describe("parseCardText", () => {
   it("does not take the year or the status-bar time for the age", () => {
     const text = `21:04\nYour audio twin is close to Vienna, Austria\nAge Star sign\nLeo\nUsually listens\nEvening\nJoined Spotify\nMay 2019`;
     expect(parseCardText(text).fields).toEqual({ star_sign: "Leo", listens: "Evening", joined_month: 5, joined_year: 2019 });
+  });
+
+  it("untangles two-column values that wrap on a narrow screen", () => {
+    // Tesseract output for a 320dp-wide re-layout: each column's value wraps, and OCR interleaves them.
+    const text = `Your audio twin is close to\nRio de Janeiro,\nBrazil\nAge Star sign\n41 Sagittarius\nUsually listens Joined Spotify\nEarly September\nmorning 2011`;
+    expect(parseCardText(text)).toEqual({
+      screen: "profile",
+      city: { name: "Rio de Janeiro", country: "Brazil" },
+      fields: { age: 41, star_sign: "Sagittarius", listens: "Early morning", joined_month: 9, joined_year: 2011 },
+    });
+  });
+
+  it("uses line sizes to split a wrapped song title from wrapped artists", () => {
+    // Tesseract lines and x-heights for a 280dp-wide re-layout, the play count wrapped too.
+    const sized: OcrLine[] = [
+      { text: "From your", size: 44 },
+      { text: "twin's library", size: 44 },
+      { text: "Everybody", size: 45 },
+      { text: "Wants to Rule", size: 45 },
+      { text: "the World", size: 45 },
+      { text: "Asaf Avidan, MC Solaar,", size: 30 },
+      { text: "Tears for Fears", size: 30 },
+      { text: "They've played it 1,204", size: 28 },
+      { text: "times. We think you might", size: 28 },
+      { text: "like it too.", size: 28 },
+    ];
+    expect(parseCardText(sized.map((l) => l.text).join("\n"), sized).fields).toEqual({
+      gifted_song: "Everybody Wants to Rule the World",
+      gifted_artist: "Asaf Avidan, MC Solaar, Tears for Fears",
+      gifted_plays: 1204,
+    });
   });
 
   it("recognizes nothing in a screenshot that isn't the card", () => {
