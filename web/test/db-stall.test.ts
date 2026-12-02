@@ -51,6 +51,7 @@ vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { DB_OPTIONS } = await import("@/lib/db");
 const { SESSION_COOKIE, hashToken } = await import("@/lib/data");
+const { ipBucket } = await import("@/lib/ip");
 const { RETRY_AFTER_SECONDS } = await import("@/lib/retry");
 const { GET: cities } = await import("@/app/api/cities/route");
 const { POST: submit } = await import("@/app/api/submit/route");
@@ -78,7 +79,7 @@ const buckets = new Set<string>();
 function newVisitor(ip: string) {
   req.ip = ip;
   req.cookies = new Map();
-  buckets.add(hashToken(ip));
+  buckets.add(hashToken(ipBucket(ip)));
 }
 
 const post = (body: unknown) =>
@@ -135,7 +136,7 @@ describe("when the DB really stalls", { timeout: 15_000 }, () => {
   afterAll(async () => {
     await admin`DELETE FROM users WHERE alias = ${ALIAS}`;
     await admin`DELETE FROM cities WHERE id = ${CITY}`;
-    const keys = [...buckets].map((b) => `submit:${b}`);
+    const keys = [...buckets].flatMap((b) => [`submit:${b}`, `submit:${b}:day`, `submit:try:${b}`]);
     if (keys.length) await admin`DELETE FROM rate_limits WHERE key IN ${admin(keys)}`;
     await app.end({ timeout: 1 });
     await admin.end({ timeout: 1 });

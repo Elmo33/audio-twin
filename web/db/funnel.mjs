@@ -9,6 +9,7 @@ const rows = await sql`
     sum(count) FILTER (WHERE event = 'landing_visit')::int  AS visits,
     sum(count) FILTER (WHERE event = 'form_start')::int     AS form_starts,
     sum(count) FILTER (WHERE event = 'card_submitted')::int AS cards,
+    sum(count) FILTER (WHERE event = 'submit_rate_limited')::int AS rate_limited,
     sum(count) FILTER (WHERE event = 'share_native')::int   AS native_share_used,
     sum(count) FILTER (WHERE event = 'share_copy')::int     AS link_copied,
     sum(count) FILTER (WHERE event = 'share_download')::int AS image_downloaded,

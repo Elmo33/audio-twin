@@ -8,6 +8,7 @@ export const EVENTS = [
   "landing_visit",
   "form_start",
   "card_submitted",
+  "submit_rate_limited",
   "share_native",
   "share_copy",
   "share_download",
