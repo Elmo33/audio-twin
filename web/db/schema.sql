@@ -60,3 +60,23 @@ CREATE TABLE IF NOT EXISTS confirmations (
   created_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (from_user, to_user)
 );
+
+-- campaign slug from the allowlist in src/lib/campaigns.ts, or 'direct' / 'other'
+ALTER TABLE users ADD COLUMN IF NOT EXISTS campaign text NOT NULL DEFAULT 'direct';
+
+-- one row per mutually confirmed pair (user_a < user_b), so the pair is counted once
+CREATE TABLE IF NOT EXISTS confirmed_pairs (
+  user_a      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_b      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_a, user_b)
+);
+
+-- aggregate counters only: no user ids, URLs, tokens or answers
+CREATE TABLE IF NOT EXISTS analytics_daily (
+  day       date NOT NULL,
+  event     text NOT NULL,
+  campaign  text NOT NULL,
+  count     integer NOT NULL,
+  PRIMARY KEY (day, event, campaign)
+);

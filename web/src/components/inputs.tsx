@@ -1,51 +1,83 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { t } from "@/lib/copy";
 
-export function Label({ children, hint }: { children: ReactNode; hint?: string }) {
+export type Req = "required" | "optional" | "counts";
+
+function Badge({ req }: { req: Req }) {
+  const text = req === "required" ? t.find.required : req === "optional" ? t.find.optional : t.find.labels.countsToward;
   return (
-    <span className="mb-2 flex items-baseline justify-between text-sm font-bold">
-      {children}
-      {hint && <span className="text-xs font-normal text-white/60">{hint}</span>}
+    <span
+      className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
+        req === "required" ? "bg-white text-black" : "bg-black/30 text-white/80"
+      }`}
+    >
+      {text}
     </span>
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Label({ children, hint, req, id }: { children: ReactNode; hint?: string; req?: Req; id?: string }) {
+  return (
+    <span id={id} className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-sm font-bold">
+      <span className="flex items-center">
+        {children}
+        {req && <Badge req={req} />}
+      </span>
+      {hint && <span className="text-xs font-normal text-white/70">{hint}</span>}
+    </span>
+  );
+}
+
+export function Field({ label, hint, req, children }: { label: string; hint?: string; req?: Req; children: ReactNode }) {
   return (
     <label className="block">
-      <Label hint={hint}>{label}</Label>
+      <Label hint={hint} req={req}>
+        {label}
+      </Label>
       {children}
     </label>
   );
 }
 
-export function Chips<T extends string | number>({
+export function ChipField<T extends string>({
+  label,
+  req,
   options,
   value,
   onChange,
   render,
 }: {
+  label: string;
+  req?: Req;
   options: readonly T[];
-  value: T | null;
+  value: T | string | null;
   onChange: (v: T | null) => void;
-  render?: (v: T) => string;
+  render: (v: T) => string;
 }) {
+  const id = useId();
   return (
-    <div className="flex flex-wrap gap-2">
-      {options.map((o) => {
-        const active = o === value;
-        return (
-          <button
-            key={String(o)}
-            type="button"
-            onClick={() => onChange(active ? null : o)}
-            className={`chip ${active ? "bg-white text-black" : "bg-black/30 text-white hover:bg-black/50"}`}
-          >
-            {render ? render(o) : String(o)}
-          </button>
-        );
-      })}
+    <div>
+      <Label id={id} req={req}>
+        {label}
+      </Label>
+      <div role="group" aria-labelledby={id} className="flex flex-wrap gap-2">
+        {options.map((o) => {
+          const active = o === value;
+          return (
+            <button
+              key={o}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange(active ? null : o)}
+              className={`chip ${active ? "bg-white text-black" : "bg-black/30 text-white hover:bg-black/50"}`}
+            >
+              {render(o)}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -54,16 +86,19 @@ export function Text({
   value,
   onChange,
   placeholder,
+  required,
 }: {
   value: string | null;
   onChange: (v: string | null) => void;
   placeholder?: string;
+  required?: boolean;
 }) {
   return (
     <input
       className="field"
       value={value ?? ""}
       placeholder={placeholder}
+      aria-required={required || undefined}
       onChange={(e) => onChange(e.target.value || null)}
     />
   );
@@ -75,12 +110,14 @@ export function Num({
   placeholder,
   min,
   max,
+  required,
 }: {
   value: number | null;
   onChange: (v: number | null) => void;
   placeholder?: string;
   min?: number;
   max?: number;
+  required?: boolean;
 }) {
   return (
     <input
@@ -91,6 +128,7 @@ export function Num({
       max={max}
       value={value ?? ""}
       placeholder={placeholder}
+      aria-required={required || undefined}
       onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
     />
   );

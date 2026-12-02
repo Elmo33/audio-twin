@@ -1,10 +1,10 @@
-import { MONTHS, type Profile } from "./types";
+import type { Profile } from "./types";
 
 export const RADIUS_KM = 100;
 
 export type FieldResult = {
+  /** translated in the UI via dict.detail.fields[key] */
   key: string;
-  label: string;
   weight: number;
   ok: boolean;
   detail?: string;
@@ -45,7 +45,7 @@ function compareConnection(a: Profile, b: Profile): FieldResult[] {
     const ok =
       norm(a.song) === norm(b.song) &&
       (!a.song_artist || !b.song_artist || norm(a.song_artist) === norm(b.song_artist));
-    out.push({ key: "song", label: "Shared song", weight: 10, ok, detail: b.song });
+    out.push({ key: "song", weight: 10, ok, detail: b.song });
   }
 
   const pa = [a.artist_a, a.artist_b].filter(Boolean).map(norm);
@@ -56,7 +56,6 @@ function compareConnection(a: Profile, b: Profile): FieldResult[] {
     if (overlap !== 1) {
       out.push({
         key: "artists",
-        label: "Artist hop",
         weight: 8,
         ok: overlap === 2,
         detail: `${b.artist_a} → ${b.artist_b}`,
@@ -65,16 +64,15 @@ function compareConnection(a: Profile, b: Profile): FieldResult[] {
   }
 
   if (a.genre && b.genre) {
-    out.push({ key: "genre", label: "Top genre", weight: 4, ok: norm(a.genre) === norm(b.genre), detail: b.genre });
+    out.push({ key: "genre", weight: 4, ok: norm(a.genre) === norm(b.genre), detail: b.genre });
   }
 
   if (a.play_threshold != null && b.play_threshold != null) {
     out.push({
       key: "plays",
-      label: "Play count",
       weight: 2,
       ok: a.play_threshold === b.play_threshold,
-      detail: `${b.play_threshold}+ plays`,
+      detail: String(b.play_threshold),
     });
   }
   return out;
@@ -85,25 +83,24 @@ function compareProfile(card: Profile, self: Profile, distanceKm: number | null)
 
   if (card.age != null && self.age != null) {
     // Wrapped data is from earlier in the year, so allow a birthday in between
-    fields.push({ key: "age", label: "Age", weight: 4, ok: Math.abs(card.age - self.age) <= 1, detail: String(self.age) });
+    fields.push({ key: "age", weight: 4, ok: Math.abs(card.age - self.age) <= 1, detail: String(self.age) });
   }
   if (card.star_sign && self.star_sign) {
-    fields.push({ key: "sign", label: "Star sign", weight: 4, ok: card.star_sign === self.star_sign, detail: self.star_sign });
+    fields.push({ key: "sign", weight: 4, ok: card.star_sign === self.star_sign, detail: self.star_sign });
   }
   if (card.joined_year != null && self.joined_year != null) {
-    fields.push({ key: "joined_year", label: "Joined year", weight: 3, ok: card.joined_year === self.joined_year, detail: String(self.joined_year) });
+    fields.push({ key: "joined_year", weight: 3, ok: card.joined_year === self.joined_year, detail: String(self.joined_year) });
   }
   if (card.joined_month != null && self.joined_month != null) {
     fields.push({
       key: "joined_month",
-      label: "Joined month",
       weight: 2,
       ok: card.joined_month === self.joined_month,
-      detail: MONTHS[self.joined_month - 1],
+      detail: String(self.joined_month),
     });
   }
   if (card.listens && self.listens) {
-    fields.push({ key: "listens", label: "Listening time", weight: 1, ok: card.listens === self.listens, detail: self.listens });
+    fields.push({ key: "listens", weight: 1, ok: card.listens === self.listens, detail: self.listens });
   }
 
   return {

@@ -27,6 +27,11 @@ html {
   color-scheme: dark;
 }
 
+:where(a, button, select, summary, input[type="checkbox"], [tabindex="0"]):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
 body {
   background: var(--color-base);
   color: #fff;

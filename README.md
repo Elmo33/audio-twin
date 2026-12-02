@@ -58,6 +58,45 @@ npm run dev
 
 Open http://localhost:3000. With seed data, visit http://localhost:3000/r/demo-token to log in as a demo user who already has a mutual twin.
 
+Checks: `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`. Tests need the local Docker DB; they create and use a separate `twin_test` database (override with `TEST_DATABASE_URL`).
+
+## Campaigns & funnel
+
+Give each fan account its own link:
+
+```
+https://audio-twin.vercel.app/?ref=<slug>
+```
+
+To add a fan account, add its slug (lowercase, e.g. `deftones-fanpage`) to `CAMPAIGNS` in `web/src/lib/campaigns.ts` and deploy. Unknown `ref` values are counted as `other`, and visits without one as `direct`. The ref is remembered for 30 days in a first-party cookie and attached to the card when it's submitted. It's never forwarded or put in share links.
+
+To see results per campaign over the last 30 days (pass another number for a different window):
+
+```bash
+cd web
+DATABASE_URL='<neon url>' npm run db:funnel -- 30   # omit DATABASE_URL for the local DB
+```
+
+Or paste this into the Neon SQL editor:
+
+```sql
+SELECT campaign,
+  sum(count) FILTER (WHERE event = 'landing_visit')  AS visits,
+  sum(count) FILTER (WHERE event = 'form_start')     AS form_starts,
+  sum(count) FILTER (WHERE event = 'card_submitted') AS cards,
+  sum(count) FILTER (WHERE event = 'share_native')   AS native_shares,
+  sum(count) FILTER (WHERE event = 'share_copy')     AS links_copied,
+  sum(count) FILTER (WHERE event = 'share_download') AS images_downloaded,
+  sum(count) FILTER (WHERE event = 'pair_confirmed') AS pairs
+FROM analytics_daily
+WHERE day > current_date - 30
+GROUP BY campaign ORDER BY visits DESC NULLS LAST;
+```
+
+These are daily aggregate counters only: no URLs, tokens, contacts, cities or answers. `cards` counts only new cards saved to the database. `pairs` counts each mutual confirmation once. Share columns count share *actions*. A share or download doesn't prove anything was posted.
+
+Set `NEXT_PUBLIC_SITE_URL` if the site moves off `https://audio-twin.vercel.app`. Share links always point to that origin.
+
 ## Deploying
 
 Import the repo in Vercel with **Root Directory** set to `web`, and add a Neon database from the Vercel Storage tab. The `vercel-build` script creates the schema and loads cities on every deploy. It's idempotent, so it's safe to rerun.

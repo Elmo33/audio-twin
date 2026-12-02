@@ -2,37 +2,29 @@
 
 import { useState } from "react";
 
+/** Copies a same-origin path. Used for the private recovery link only, never for public sharing. */
 export function CopyButton({
   path,
   label,
-  share,
+  copiedLabel,
   className = "btn-ghost",
 }: {
   path: string;
   label: string;
-  share?: { title: string; text: string };
+  copiedLabel: string;
   className?: string;
 }) {
   const [done, setDone] = useState(false);
 
   async function go() {
-    const url = new URL(path, window.location.origin).toString();
-    if (share && navigator.share) {
-      try {
-        await navigator.share({ ...share, url });
-        return;
-      } catch {
-        // user cancelled, fall through to copy
-      }
-    }
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(new URL(path, window.location.origin).toString());
     setDone(true);
     setTimeout(() => setDone(false), 1800);
   }
 
   return (
     <button type="button" onClick={go} className={className}>
-      {done ? "Copied!" : label}
+      <span aria-live="polite">{done ? copiedLabel : label}</span>
     </button>
   );
 }

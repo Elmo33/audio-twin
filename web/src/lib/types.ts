@@ -7,9 +7,9 @@ export const LISTEN_TIMES = [
   "Early morning", "Morning", "Afternoon", "Early evening", "Evening", "Late night",
 ] as const;
 
-export const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-] as const;
+/** Canonical stored values. Labels are translated in the UI; these never change with language. */
+export type StarSign = (typeof STAR_SIGNS)[number];
+export type ListenTime = (typeof LISTEN_TIMES)[number];
 
 export type City = { id: number; name: string; country: string };
 

@@ -1,0 +1,29 @@
+import type postgres from "postgres";
+
+/**
+ * Aggregate funnel counters. Only (day, event, campaign, count) is stored.
+ * share_* events mean the user used that control, not that anything was published.
+ */
+export const EVENTS = [
+  "landing_visit",
+  "form_start",
+  "card_submitted",
+  "share_native",
+  "share_copy",
+  "share_download",
+  "pair_confirmed",
+] as const;
+export type AnalyticsEvent = (typeof EVENTS)[number];
+
+/** Events the browser may report. Submissions and confirmations are counted server-side only. */
+export const CLIENT_EVENTS = ["form_start", "share_native", "share_copy", "share_download"] as const;
+export type ClientEvent = (typeof CLIENT_EVENTS)[number];
+
+export const isClientEvent = (v: unknown): v is ClientEvent => (CLIENT_EVENTS as readonly unknown[]).includes(v);
+
+export async function increment(db: postgres.Sql | postgres.TransactionSql, event: AnalyticsEvent, campaign: string) {
+  await db`
+    INSERT INTO analytics_daily (day, event, campaign, count)
+    VALUES (current_date, ${event}, ${campaign}, 1)
+    ON CONFLICT (day, event, campaign) DO UPDATE SET count = analytics_daily.count + 1`;
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { t } from "@/lib/copy";
 import type { City } from "@/lib/types";
 
 const flag = (cc: string) =>
@@ -10,77 +11,144 @@ export function CityPicker({
   value,
   onChange,
   placeholder,
+  required,
 }: {
   value: City | null;
   onChange: (c: City | null) => void;
   placeholder: string;
+  required?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<City[]>([]);
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const seq = useRef(0);
+  const root = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // Closing on blur breaks taps on mobile: the keyboard collapses and the list
+  // unmounts before the click lands. Close only on a press outside the picker.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
   function search(text: string) {
     setQ(text);
+    setActive(-1);
     clearTimeout(timer.current);
+    const id = ++seq.current;
     if (text.trim().length < 2) {
       setResults([]);
+      setOpen(false);
       return;
     }
     timer.current = setTimeout(async () => {
-      const res = await fetch(`/api/cities?q=${encodeURIComponent(text)}`);
-      setResults(await res.json());
-      setOpen(true);
+      try {
+        const res = await fetch(`/api/cities?q=${encodeURIComponent(text)}`);
+        const data: City[] = await res.json();
+        if (id !== seq.current) return;
+        setResults(data);
+        setOpen(true);
+      } catch {
+        if (id === seq.current) setResults([]);
+      }
     }, 180);
+  }
+
+  function pick(c: City) {
+    seq.current++;
+    onChange(c);
+    setQ("");
+    setResults([]);
+    setOpen(false);
+    setActive(-1);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (results.length > 0) pick(results[active >= 0 ? active : 0]);
+      return;
+    }
+    if (!open || results.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((i) => (i + 1) % results.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => (i <= 0 ? results.length - 1 : i - 1));
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
   }
 
   if (value) {
     return (
-      <div className="flex items-center justify-between rounded-md bg-black/30 px-3 py-3 ring-1 ring-white/10">
-        <span className="font-semibold">
+      <div className="flex items-center justify-between gap-2 rounded-md bg-black/30 px-3 py-3 ring-1 ring-white/10">
+        <span className="min-w-0 truncate font-semibold">
           {flag(value.country)} {value.name}, {value.country}
         </span>
-        <button type="button" onClick={() => onChange(null)} className="text-sm font-bold text-white/70 hover:text-white">
-          Change
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className="shrink-0 rounded px-1 text-sm font-bold text-white/80 hover:text-white"
+        >
+          {t.find.labels.change}
         </button>
       </div>
     );
   }
 
   return (
-    <div className="relative">
+    <div ref={root} className="relative">
       <input
         className="field"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-required={required || undefined}
+        aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
         value={q}
         placeholder={placeholder}
         onChange={(e) => search(e.target.value)}
+        onKeyDown={onKeyDown}
         onFocus={() => results.length && setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        enterKeyHint="done"
         autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
       />
       {open && results.length > 0 && (
-        <ul className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-md bg-highlight py-1 shadow-2xl">
-          {results.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                className="w-full px-3 py-2.5 text-left hover:bg-subtle"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onChange(c);
-                  setQ("");
-                  setResults([]);
-                  setOpen(false);
-                }}
-              >
-                {flag(c.country)} <span className="font-semibold">{c.name}</span>
-                <span className="text-muted">, {c.country}</span>
-              </button>
+        <ul id={listId} role="listbox" className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-md bg-highlight py-1 shadow-2xl">
+          {results.map((c, i) => (
+            <li
+              key={c.id}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(c)}
+              className={`cursor-pointer px-3 py-3 ${i === active ? "bg-subtle" : "hover:bg-subtle"}`}
+            >
+              {flag(c.country)} <span className="font-semibold">{c.name}</span>
+              <span className="text-muted">, {c.country}</span>
             </li>
           ))}
         </ul>
+      )}
+      {open && results.length === 0 && (
+        <p role="status" className="mt-1 text-sm text-white/80">
+          {t.find.labels.noCity}
+        </p>
       )}
     </div>
   );

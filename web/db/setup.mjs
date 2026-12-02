@@ -4,6 +4,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 import postgres from "postgres";
 
+const DATASET = "cities1000";
+// GeoNames ids are stable, so a database loaded from a smaller dump is topped up in place.
+const MIN_ROWS = 100_000;
+
 const ci = process.argv.includes("--ci");
 const envUrl = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 if (ci && !envUrl) {
@@ -11,22 +15,22 @@ if (ci && !envUrl) {
   process.exit(0);
 }
 const url = envUrl ?? "postgres://twin:twin@localhost:5433/twin";
-const localCities = new URL("../../data/cities15000.txt", import.meta.url).pathname;
+const localCities = new URL(`../../data/${DATASET}.txt`, import.meta.url).pathname;
 const sql = postgres(url, { max: 1, onnotice: () => {} });
 
 async function readCities() {
   if (existsSync(localCities)) return readFileSync(localCities, "utf8");
-  const res = await fetch("https://download.geonames.org/export/dump/cities15000.zip");
+  const res = await fetch(`https://download.geonames.org/export/dump/${DATASET}.zip`);
   if (!res.ok) throw new Error(`GeoNames download failed: ${res.status}`);
   const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
-  return new TextDecoder().decode(files["cities15000.txt"]);
+  return new TextDecoder().decode(files[`${DATASET}.txt`]);
 }
 
 await sql.file(new URL("./schema.sql", import.meta.url).pathname);
 console.log("schema ok");
 
 const [{ count }] = await sql`SELECT count(*)::int AS count FROM cities`;
-if (count > 0) {
+if (count >= MIN_ROWS) {
   console.log(`cities already loaded (${count})`);
 } else {
   const rows = (await readCities())
@@ -55,9 +59,11 @@ if (count > 0) {
       FROM jsonb_to_recordset(${sql.json(batch)}) AS t(
         id int, name text, ascii_name text, alt_names text, country text,
         population int, lat float8, lon float8)
+      ON CONFLICT (id) DO NOTHING
     `;
   }
-  console.log(`loaded ${rows.length} cities`);
+  const [{ total }] = await sql`SELECT count(*)::int AS total FROM cities`;
+  console.log(`loaded ${DATASET}: ${total} cities`);
 }
 
 await sql.end();
