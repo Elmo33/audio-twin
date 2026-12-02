@@ -1,0 +1,119 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { sql } from "./db";
+import { RADIUS_KM, scoreMatch, type MatchResult } from "./match";
+import type { Profile } from "./types";
+
+export const SESSION_COOKIE = "twin_token";
+
+export type User = { id: string; alias: string; contact: string | null; is_adult: boolean; token: string };
+
+export type Candidate = {
+  id: string;
+  alias: string;
+  twin: Profile;
+  me: Profile;
+  result: MatchResult;
+};
+
+const PROFILE_COLS = sql`
+  p.age, p.star_sign, p.listens, p.joined_month, p.joined_year,
+  p.artist_a, p.artist_b, p.genre, p.song, p.song_artist, p.play_threshold,
+  p.gifted_song, p.gifted_artist, p.gifted_plays,
+  CASE WHEN c.id IS NULL THEN NULL
+       ELSE json_build_object('id', c.id, 'name', c.name, 'country', c.country) END AS city
+`;
+
+export async function currentUser(): Promise<User | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const [user] = await sql<User[]>`
+    SELECT id, alias, contact, is_adult, token FROM users WHERE token = ${token}`;
+  return user ?? null;
+}
+
+export async function getProfiles(userId: string): Promise<{ twin: Profile; me: Profile } | null> {
+  const rows = await sql<(Profile & { kind: "twin" | "me" })[]>`
+    SELECT p.kind, ${PROFILE_COLS}
+    FROM profiles p LEFT JOIN cities c ON c.id = p.city_id
+    WHERE p.user_id = ${userId}`;
+  const twin = rows.find((r) => r.kind === "twin");
+  const me = rows.find((r) => r.kind === "me");
+  return twin && me ? { twin, me } : null;
+}
+
+export async function findCandidates(user: User): Promise<Candidate[]> {
+  const mine = await getProfiles(user.id);
+  if (!mine) return [];
+
+  const rows = await sql<
+    {
+      id: string;
+      alias: string;
+      twin: Profile;
+      me: Profile;
+      d_mine: number | null;
+      d_theirs: number | null;
+    }[]
+  >`
+    WITH my AS (
+      SELECT
+        (SELECT c.geog FROM profiles p JOIN cities c ON c.id = p.city_id
+          WHERE p.user_id = ${user.id} AND p.kind = 'twin') AS twin_geog,
+        (SELECT c.geog FROM profiles p JOIN cities c ON c.id = p.city_id
+          WHERE p.user_id = ${user.id} AND p.kind = 'me') AS me_geog
+    )
+    SELECT u.id, u.alias,
+      to_jsonb(bt) - 'user_id' - 'kind' - 'city_id'
+        || jsonb_build_object('city', jsonb_build_object('id', ct.id, 'name', ct.name, 'country', ct.country)) AS twin,
+      to_jsonb(bm) - 'user_id' - 'kind' - 'city_id'
+        || jsonb_build_object('city', jsonb_build_object('id', cm.id, 'name', cm.name, 'country', cm.country)) AS me,
+      ST_Distance(my.twin_geog, cm.geog) / 1000 AS d_mine,
+      ST_Distance(ct.geog, my.me_geog) / 1000 AS d_theirs
+    FROM my, users u
+    JOIN profiles bt ON bt.user_id = u.id AND bt.kind = 'twin'
+    JOIN profiles bm ON bm.user_id = u.id AND bm.kind = 'me'
+    JOIN cities ct ON ct.id = bt.city_id
+    JOIN cities cm ON cm.id = bm.city_id
+    WHERE u.id <> ${user.id}
+      AND (ST_DWithin(my.twin_geog, cm.geog, ${RADIUS_KM * 1000})
+        OR ST_DWithin(ct.geog, my.me_geog, ${RADIUS_KM * 1000}))
+    LIMIT 2000`;
+
+  return rows
+    .map((r) => ({
+      id: r.id,
+      alias: r.alias,
+      twin: r.twin,
+      me: r.me,
+      result: scoreMatch(mine.twin, mine.me, r.twin, r.me, r.d_mine, r.d_theirs),
+    }))
+    .filter((c) => c.result.ratio > 0)
+    .sort(
+      (a, b) =>
+        Number(b.result.mutual) - Number(a.result.mutual) ||
+        b.result.ratio - a.result.ratio ||
+        b.result.compared - a.result.compared,
+    );
+}
+
+export async function getConfirmations(me: string, other: string) {
+  const rows = await sql<{ from_user: string }[]>`
+    SELECT from_user FROM confirmations
+    WHERE (from_user = ${me} AND to_user = ${other}) OR (from_user = ${other} AND to_user = ${me})`;
+  return {
+    iConfirmed: rows.some((r) => r.from_user === me),
+    theyConfirmed: rows.some((r) => r.from_user === other),
+  };
+}
+
+export async function getUserById(id: string) {
+  const [u] = await sql<{ id: string; alias: string; contact: string | null; is_adult: boolean }[]>`
+    SELECT id, alias, contact, is_adult FROM users WHERE id = ${id}`;
+  return u ?? null;
+}
+
+export async function countSearchers(): Promise<number> {
+  const [{ n }] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users`;
+  return n;
+}

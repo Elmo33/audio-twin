@@ -1,0 +1,48 @@
+export const STAR_SIGNS = [
+  "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+  "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
+] as const;
+
+export const LISTEN_TIMES = [
+  "Early morning", "Morning", "Afternoon", "Early evening", "Evening", "Late night",
+] as const;
+
+export const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
+export type City = { id: number; name: string; country: string };
+
+export type Profile = {
+  city: City | null;
+  age: number | null;
+  star_sign: string | null;
+  listens: string | null;
+  joined_month: number | null;
+  joined_year: number | null;
+  artist_a: string | null;
+  artist_b: string | null;
+  genre: string | null;
+  song: string | null;
+  song_artist: string | null;
+  play_threshold: number | null;
+  gifted_song: string | null;
+  gifted_artist: string | null;
+  gifted_plays: number | null;
+};
+
+export const emptyProfile = (): Profile => ({
+  city: null, age: null, star_sign: null, listens: null,
+  joined_month: null, joined_year: null,
+  artist_a: null, artist_b: null, genre: null,
+  song: null, song_artist: null, play_threshold: null,
+  gifted_song: null, gifted_artist: null, gifted_plays: null,
+});
+
+export type Submission = {
+  twin: Profile;
+  me: Profile;
+  alias: string;
+  contact: string | null;
+  isAdult: boolean;
+};
