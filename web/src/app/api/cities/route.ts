@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
          OR lower(ascii_name) LIKE ${prefix}
          ${alt}
       ORDER BY exact DESC, population DESC
-      LIMIT 15
+      LIMIT 30
     ) c
     LEFT JOIN city_regions r ON r.id = c.id
     ORDER BY c.exact DESC, c.population DESC`;
