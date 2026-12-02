@@ -84,6 +84,19 @@ export async function findCandidates(user: User): Promise<Candidate[]> {
       SELECT
         (SELECT geog FROM mt) AS twin_geog, (SELECT name FROM mt) AS twin_name, (SELECT country FROM mt) AS twin_country,
         (SELECT geog FROM mm) AS me_geog, (SELECT name FROM mm) AS me_name, (SELECT country FROM mm) AS me_country
+    ),
+    -- Narrow to candidates through the cities indexes first. Scoring every user is what ran
+    -- the database out of memory.
+    near_twin AS (
+      SELECT c.id FROM cities c, mt
+      WHERE ST_DWithin(c.geog, mt.geog, ${RADIUS_KM * 1000}) OR (lower(c.name) = mt.name AND c.country = mt.country)
+    ), near_me AS (
+      SELECT c.id FROM cities c, mm
+      WHERE ST_DWithin(c.geog, mm.geog, ${RADIUS_KM * 1000}) OR (lower(c.name) = mm.name AND c.country = mm.country)
+    ), cand AS (
+      SELECT user_id FROM profiles WHERE kind = 'me' AND city_id IN (SELECT id FROM near_twin)
+      UNION
+      SELECT user_id FROM profiles WHERE kind = 'twin' AND city_id IN (SELECT id FROM near_me)
     )
     SELECT u.id, u.alias,
       to_jsonb(bt) - 'user_id' - 'kind' - 'city_id'
@@ -105,7 +118,7 @@ export async function findCandidates(user: User): Promise<Candidate[]> {
       CASE WHEN lower(ct.name) = my.me_name AND ct.country = my.me_country THEN 0
         ELSE ST_Distance(ct.geog, my.me_geog) / 1000 END AS theirs
     ) d
-    WHERE u.id <> ${user.id}
+    WHERE u.id IN (SELECT user_id FROM cand) AND u.id <> ${user.id}
       AND (d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM})
     LIMIT 2000`;
 

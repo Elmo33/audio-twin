@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS city_regions (
 );
 
 CREATE INDEX IF NOT EXISTS users_created_idx ON users (created_at);
+CREATE INDEX IF NOT EXISTS profiles_city_kind_idx ON profiles (city_id, kind);
 
 CREATE TABLE IF NOT EXISTS rate_limits (
   key           text PRIMARY KEY,
