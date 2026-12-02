@@ -4,7 +4,7 @@ import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, type Profile } from "./types"
 /** Twin card fields the server rejects when blank. */
 export const TWIN_REQUIRED = [
   "city", "age", "star_sign", "listens", "joined_month", "joined_year",
-  "artist_a", "artist_b", "song",
+  "artist_a", "artist_b",
 ] as const satisfies readonly (keyof Profile)[];
 
 /** "About you" fields: city is required, plus at least ME_MIN of these. */

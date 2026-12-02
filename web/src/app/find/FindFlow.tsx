@@ -83,7 +83,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       title: t.find.titles.connection,
       bg: "from-[#065f46] via-[#059669] to-[#1ed760]",
       missing: () => [
-        ...needTwin(["artist_a", "artist_b", "song"]),
+        ...needTwin(["artist_a", "artist_b"]),
         ...(sameArtists(twin) ? [t.find.differentArtists] : []),
       ],
       body: (
@@ -110,8 +110,8 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
             render={(v) => v}
           />
           <p className="pt-2 text-sm font-semibold text-white/85">{L.playedLine}</p>
-          <Field label={L.song} req="required">
-            <Text value={twin.song} onChange={tw("song")} placeholder={L.songTitle} required />
+          <Field label={L.song} req="optional">
+            <Text value={twin.song} onChange={tw("song")} placeholder={L.songTitle} />
           </Field>
           <Field label={L.by} req="optional">
             <Text value={twin.song_artist} onChange={tw("song_artist")} placeholder={L.artist} />
