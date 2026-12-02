@@ -24,6 +24,19 @@ vi.mock("@/lib/db", async (importOriginal) => {
   return { sql, DB_OPTIONS };
 });
 
+// One test shortens the city search's own deadline, to reach it before the driver's timeouts.
+const deadline = vi.hoisted(() => ({ ms: 0 }));
+vi.mock("@/lib/retry", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/retry")>();
+  deadline.ms = real.CITY_SEARCH_DEADLINE_MS;
+  return {
+    ...real,
+    get CITY_SEARCH_DEADLINE_MS() {
+      return deadline.ms;
+    },
+  };
+});
+
 // submitProfiles reads the client address and cookies from the request.
 const req = vi.hoisted(() => ({ ip: "", cookies: new Map<string, string>() }));
 vi.mock("next/headers", () => ({
@@ -220,6 +233,53 @@ describe("when the DB really stalls", { timeout: 15_000 }, () => {
       expect(Date.now() - started).toBeLessThan(3_000);
       expect(sockets.size).toBeGreaterThan(0);
     } finally {
+      db.current = app;
+      await hung.end({ timeout: 0 });
+      for (const s of sockets) s.destroy();
+      await new Promise((r) => server.close(r));
+    }
+    expect((await searchCities()).status).toBe(200);
+  });
+
+  it("answers a city search at its own deadline when a sent query never returns, even if cancelling hangs", async () => {
+    // A pooler stuck mid-query: it logs the app in, takes the query, then never answers it, nor the
+    // cancel request the driver sends. The driver's own timeouts are all longer than the deadline.
+    const sockets = new Set<net.Socket>();
+    let queried = false;
+    const server = net.createServer((s) => {
+      sockets.add(s);
+      s.on("error", () => {});
+      s.on("data", (buf) => {
+        // The startup message (protocol 3.0): log in and say we're ready. The query that follows, and
+        // any cancel request, get no answer at all.
+        if (buf.length >= 8 && buf.readInt32BE(4) === 196608) {
+          const authOk = Buffer.from([0x52, 0, 0, 0, 8, 0, 0, 0, 0]);
+          const keyData = Buffer.from([0x4b, 0, 0, 0, 12, 0, 0, 0, 1, 0, 0, 0, 2]);
+          const ready = Buffer.from([0x5a, 0, 0, 0, 5, 0x49]);
+          s.write(Buffer.concat([authOk, keyData, ready]));
+        } else if (buf[0] === 0x50) queried = true; // Parse: the query itself
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as net.AddressInfo;
+    const slow = { ...cfg.FAST, connect_timeout: 10, queue_timeout: 10, query_timeout: 10, fetch_types: false };
+    const hung = postgres(`postgres://twin:twin@127.0.0.1:${port}/twin_test`, { ...DB_OPTIONS, ...slow });
+    const realDeadline = deadline.ms;
+    deadline.ms = 500;
+    db.current = hung;
+    try {
+      const started = Date.now();
+      const res = await searchCities();
+      const took = Date.now() - started;
+      expect(res.status).toBe(503);
+      expect(res.headers.get("retry-after")).toBe(String(RETRY_AFTER_SECONDS));
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(took).toBeGreaterThanOrEqual(450);
+      expect(took).toBeLessThan(2_000);
+      // The query really was sent, so this is the stuck-cancel case, not one still waiting to connect.
+      expect(queried).toBe(true);
+    } finally {
+      deadline.ms = realDeadline;
       db.current = app;
       await hung.end({ timeout: 0 });
       for (const s of sockets) s.destroy();
