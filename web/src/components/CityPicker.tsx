@@ -9,6 +9,8 @@ const cache = new Map<string, City[]>();
 const flag = (cc: string) =>
   String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 
+const where = (c: City) => (c.region && c.region !== c.name ? `${c.region}, ${c.country}` : c.country);
+
 export function CityPicker({
   value,
   onChange,
@@ -105,7 +107,7 @@ export function CityPicker({
     return (
       <div className="flex items-center justify-between gap-2 rounded-md bg-black/30 px-3 py-3 ring-1 ring-white/10">
         <span className="min-w-0 truncate font-semibold">
-          {flag(value.country)} {value.name}, {value.country}
+          {flag(value.country)} {value.name}, {where(value)}
         </span>
         <button
           type="button"
@@ -176,7 +178,7 @@ export function CityPicker({
               className={`cursor-pointer px-3 py-3 ${i === active ? "bg-subtle" : "hover:bg-subtle"}`}
             >
               {flag(c.country)} <span className="font-semibold">{c.name}</span>
-              <span className="text-muted">, {c.country}</span>
+              <span className="text-muted">, {where(c)}</span>
             </li>
           ))}
         </ul>

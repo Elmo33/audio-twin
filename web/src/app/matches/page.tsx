@@ -6,6 +6,7 @@ import { deleteMe } from "../actions";
 import { Avatar } from "@/components/Avatar";
 import { CopyButton } from "@/components/CopyButton";
 import { ShareSearch } from "@/components/ShareSearch";
+import { SupportCard } from "@/components/SupportCard";
 import { currentUser, findCandidates, getProfiles, type Candidate } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
 
@@ -62,6 +63,7 @@ async function Matches() {
             </div>
           </section>
           {privateLink}
+          <SupportCard />
         </div>
       ) : (
         <>
@@ -87,6 +89,7 @@ async function Matches() {
             {mutual.length > 0 && <Section t={t} title={t.matches.mutual} items={mutual} offset={0} />}
             {possible.length > 0 && <Section t={t} title={t.matches.possible} items={possible} offset={mutual.length} />}
             {privateLink}
+            <SupportCard />
           </div>
         </>
       )}

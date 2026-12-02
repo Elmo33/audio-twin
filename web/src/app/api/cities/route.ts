@@ -15,13 +15,17 @@ export async function GET(req: NextRequest) {
       ? sql`OR (lower(alt_names) LIKE ${"%" + q + "%"} AND (',' || lower(alt_names)) LIKE ${"%," + prefix})`
       : sql``;
   const rows = await sql`
-    SELECT id, name, country
-    FROM cities
-    WHERE lower(name) LIKE ${prefix}
-       OR lower(ascii_name) LIKE ${prefix}
-       ${alt}
-    ORDER BY (lower(name) = ${q} OR lower(ascii_name) = ${q}) DESC,
-             population DESC
-    LIMIT 8`;
+    SELECT c.id, c.name, c.country, r.region
+    FROM (
+      SELECT id, name, country, population, (lower(name) = ${q} OR lower(ascii_name) = ${q}) AS exact
+      FROM cities
+      WHERE lower(name) LIKE ${prefix}
+         OR lower(ascii_name) LIKE ${prefix}
+         ${alt}
+      ORDER BY exact DESC, population DESC
+      LIMIT 8
+    ) c
+    LEFT JOIN city_regions r ON r.id = c.id
+    ORDER BY c.exact DESC, c.population DESC`;
   return Response.json(rows, { headers: { "Cache-Control": CACHE } });
 }

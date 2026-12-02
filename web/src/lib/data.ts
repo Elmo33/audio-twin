@@ -69,7 +69,7 @@ export const CANDIDATE_LIMIT = 500;
  * card only shows a name and the person filling it can't tell which Springfield is meant.
  *
  * Nearby cities are found first through the cities' spatial and name indexes, then only the profiles in
- * those cities (profiles_kind_city_idx), so the cost depends on how many people are nearby, not on how
+ * those cities (profiles_city_kind_idx), so the cost depends on how many people are nearby, not on how
  * many signed up. Rows are ranked by a rough score in SQL before the cut, so the cut drops the weakest
  * candidates, and the order is stable across page loads (ties by id). `scoreMatch` does the real scoring.
  *

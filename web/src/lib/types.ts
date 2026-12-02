@@ -13,7 +13,7 @@ export const LISTENING_AGES = ["10s", "20s", "30s", "40s", "50s", "60s"] as cons
 export type StarSign = (typeof STAR_SIGNS)[number];
 export type ListenTime = (typeof LISTEN_TIMES)[number];
 
-export type City = { id: number; name: string; country: string };
+export type City = { id: number; name: string; country: string; region?: string | null };
 
 export type Profile = {
   city: City | null;

@@ -40,6 +40,7 @@ export default function Privacy() {
         </ul>
         <p>
           We don&apos;t ask for a Spotify login, we never store screenshots, and we don&apos;t sell data or show ads.
+          Donations go through GitHub Sponsors, and we never see your payment details.
         </p>
       </Section>
 

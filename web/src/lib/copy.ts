@@ -11,6 +11,17 @@ const copy = {
     terms: "Terms",
     openSource: "Open source on GitHub · PRs welcome",
     cityData: "City data:",
+    sponsor: "Help cover hosting ☕",
+    supportTitle: "Free, no ads, no data selling",
+    supportBody:
+      "Audio Twin is built and run by one person. There are no ads or trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
+    supportCta: "Sponsor on GitHub ☕",
+    askTitle: "Hey, quick one 👋",
+    askBody:
+      "Audio Twin runs on free hosting tiers, and today's traffic is eating through the limits fast. Upgrading costs about $20 a month. If you want to help keep it online, any amount helps.",
+    donate: [{ label: "Sponsor on GitHub ☕", url: "https://github.com/sponsors/Elmo33" }],
+    dismiss: "Dismiss",
+    sponsorUrl: "https://github.com/sponsors/Elmo33",
     betaTag: "Beta",
     beta: "Thousands of you showed up in the first hour, and we're fixing things live. If something fails, refresh and try again. Your matches show up once your twin adds their card.",
     footer: "Not affiliated with Spotify. We store only the fields you type — never screenshots.",
