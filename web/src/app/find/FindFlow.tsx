@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import Link from "next/link";
 import { trackEvent } from "../actions";
 import { CityPicker } from "@/components/CityPicker";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
@@ -217,7 +218,12 @@ export function FindFlow({ initial }: { initial?: Submission }) {
           <h1 className="text-3xl font-black leading-tight tracking-tight">{t.find.intro.title}</h1>
           <p className="mt-4 text-white/95">{t.find.intro.body}</p>
           <p className="mt-4 rounded-md bg-black/25 p-3 font-semibold">{t.find.intro.both}</p>
-          <p className="mt-4 text-white/95">{t.find.intro.close}</p>
+          <p className="mt-4 text-white/95">
+            {t.find.intro.close}{" "}
+            <Link href="/how-it-works" target="_blank" className="font-bold underline">
+              {t.common.howItWorks}
+            </Link>
+          </p>
           <p className="mt-4 text-sm text-white/85">{t.find.intro.quick}</p>
         </section>
         <div className="mt-6 flex justify-end">

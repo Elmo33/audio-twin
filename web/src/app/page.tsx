@@ -53,6 +53,9 @@ export default function Home() {
             </li>
           ))}
         </ol>
+        <Link href="/how-it-works" className="mt-4 inline-block rounded text-sm font-bold text-muted hover:text-white">
+          {t.landing.howMore}
+        </Link>
       </section>
 
       <section className="rounded-xl bg-elevated p-6 sm:p-8">

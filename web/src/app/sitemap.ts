@@ -3,5 +3,8 @@ import { PUBLIC_ORIGIN } from "@/lib/site";
 
 // Public landing pages only. Never list matches, recovery links or anything user-generated.
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: PUBLIC_ORIGIN, changeFrequency: "weekly", priority: 1 }];
+  return [
+    { url: PUBLIC_ORIGIN, changeFrequency: "weekly", priority: 1 },
+    { url: `${PUBLIC_ORIGIN}/how-it-works`, changeFrequency: "monthly", priority: 0.6 },
+  ];
 }

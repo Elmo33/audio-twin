@@ -19,9 +19,14 @@ export function Header() {
         <Logo />
         audio twin
       </Link>
-      <Link href="/matches" className="rounded text-sm font-bold text-muted hover:text-white">
-        {t.common.myMatches}
-      </Link>
+      <nav className="flex items-center gap-3 sm:gap-5">
+        <Link href="/how-it-works" className="whitespace-nowrap rounded text-xs font-bold text-muted hover:text-white sm:text-sm">
+          {t.common.howItWorks}
+        </Link>
+        <Link href="/matches" className="whitespace-nowrap rounded text-xs font-bold text-muted hover:text-white sm:text-sm">
+          {t.common.myMatches}
+        </Link>
+      </nav>
     </header>
   );
 }

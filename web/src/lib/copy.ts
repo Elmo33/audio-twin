@@ -6,6 +6,7 @@ export const fmt = (s: string, vars: Record<string, string | number>) =>
 const copy = {
   common: {
     myMatches: "My matches",
+    howItWorks: "How it works",
     betaTag: "Beta",
     beta: "Thousands of you showed up in the first hour, and we're fixing things live. If something fails, refresh and try again. Your matches show up once your twin adds their card.",
     footer: "Not affiliated with Spotify. We store only the fields you type — never screenshots.",
@@ -33,6 +34,40 @@ const copy = {
     trollTitle: "Why trolls can't fake it",
     trollBody:
       "The “How you're connected” screen — the shared song, the artist hop, the genre — is the same on both twins' cards. You can't guess it without the card, and it's the heaviest signal in our matching.",
+    howMore: "How matching works →",
+  },
+  how: {
+    title: "How matching works",
+    description:
+      "Audio Twin matches Spotify Wrapped cards on a score, not a checklist. Typos and a wrong guess or two won't stop you finding your twin.",
+    lede: "Your twin won't type their card exactly like you do. Typos, a guessed star sign, the wrong city: that's expected. Matching is a score, not a checklist.",
+    sections: [
+      {
+        t: "It checks both directions",
+        d: "Your twin's card is compared with what they say about themselves, and their card is compared with what you say about yourself. The “How you're connected” screen is the same on both cards, so it's compared directly.",
+      },
+      {
+        t: "Most right is enough",
+        d: "Every field you both filled in is compared. Matches add points, misses take some away, and blanks are skipped. The connection screen (shared song, artist hop, shared artists, genre) counts the most. Results are ranked by score, so a few wrong answers just move you down the list instead of hiding you.",
+      },
+      {
+        t: "Some slack is built in",
+        d: "Age can be off by one, because Wrapped data is from earlier in the year. Song and artist names ignore capitals, accents, and “feat.” bits.",
+      },
+      {
+        t: "Location is the one hard rule",
+        d: "You only see someone if at least one of you got the location right: within 100 km of the city on the card, or a city with the same name in the same country. A card that says “Springfield” finds every Springfield in that country.",
+      },
+      {
+        t: "Not sure about a field?",
+        d: "For required fields, put your best guess. For optional ones, leave it blank if you really don't know: blanks are skipped, wrong answers cost a little.",
+      },
+      {
+        t: "Your twin has to join too",
+        d: "You can only find each other once you've both added your cards, so sharing the site helps. A match becomes confirmed when you both say “that's me”. Contact details stay hidden until then, and contact exchange is 18+ only.",
+      },
+    ],
+    cta: "Find my twin",
   },
   find: {
     stepOf: "Step {x} of {y}",
