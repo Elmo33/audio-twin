@@ -56,11 +56,14 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'profiles' AND column_name = 'listening_age') THEN
     ALTER TABLE profiles ADD COLUMN listening_age text;
   END IF;
-  -- state/province name; '' when GeoNames has none, NULL until backfilled
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'cities' AND column_name = 'region') THEN
-    ALTER TABLE cities ADD COLUMN region text;
-  END IF;
 END $$;
+
+-- State/province names, kept apart from cities: rewriting cities' rows means updating its
+-- trigram indexes too, which runs a small Neon compute out of memory.
+CREATE TABLE IF NOT EXISTS city_regions (
+  id      integer PRIMARY KEY,
+  region  text NOT NULL
+);
 
 CREATE INDEX IF NOT EXISTS users_created_idx ON users (created_at);
 

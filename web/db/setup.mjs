@@ -75,35 +75,34 @@ await sql`SET statement_timeout = '120s'`;
 await sql.file(new URL("./schema.sql", import.meta.url).pathname);
 console.log("schema ok");
 
-const [{ count, missingRegion }] = await sql`
-  SELECT count(*)::int AS count, EXISTS (SELECT 1 FROM cities WHERE region IS NULL) AS "missingRegion" FROM cities`;
+const [{ cities, regions }] = await sql`
+  SELECT (SELECT count(*)::int FROM cities) AS cities, (SELECT count(*)::int FROM city_regions) AS regions`;
 
-if (count >= MIN_ROWS && !missingRegion) {
-  console.log(`cities already loaded (${count})`);
+if (cities >= MIN_ROWS && regions >= MIN_ROWS) {
+  console.log(`cities already loaded (${cities}, ${regions} with regions)`);
 } else {
   const rows = await parseCities();
   for (let i = 0; i < rows.length; i += 2000) {
-    const batch = sql.json(rows.slice(i, i + 2000));
-    if (count < MIN_ROWS) {
+    const batch = rows.slice(i, i + 2000);
+    if (cities < MIN_ROWS) {
       await sql`
-        INSERT INTO cities (id, name, ascii_name, alt_names, country, region, population, geog)
-        SELECT id, name, ascii_name, alt_names, country, region, population,
+        INSERT INTO cities (id, name, ascii_name, alt_names, country, population, geog)
+        SELECT id, name, ascii_name, alt_names, country, population,
                ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography
-        FROM jsonb_to_recordset(${batch}) AS t(
-          id int, name text, ascii_name text, alt_names text, country text, region text,
+        FROM jsonb_to_recordset(${sql.json(batch)}) AS t(
+          id int, name text, ascii_name text, alt_names text, country text,
           population int, lat float8, lon float8)
         ON CONFLICT (id) DO NOTHING`;
     }
-    // Row-level updates only, so live searches keep working while this runs.
+    const named = batch.filter((r) => r.region).map(({ id, region }) => ({ id, region }));
     await sql`
-      UPDATE cities c SET region = t.region
-      FROM jsonb_to_recordset(${batch}) AS t(id int, region text)
-      WHERE c.id = t.id AND c.region IS NULL`;
+      INSERT INTO city_regions (id, region)
+      SELECT id, region FROM jsonb_to_recordset(${sql.json(named)}) AS t(id int, region text)
+      ON CONFLICT (id) DO NOTHING`;
   }
-  // Rows not in the current dump (removed by GeoNames) get no region rather than blocking future runs.
-  await sql`UPDATE cities SET region = '' WHERE region IS NULL`;
-  const [{ total }] = await sql`SELECT count(*)::int AS total FROM cities`;
-  console.log(`cities ready: ${total}, regions backfilled`);
+  const [{ total, withRegion }] = await sql`
+    SELECT (SELECT count(*)::int FROM cities) AS total, (SELECT count(*)::int FROM city_regions) AS "withRegion"`;
+  console.log(`cities ready: ${total}, ${withRegion} with regions`);
 }
 
 await sql.end();

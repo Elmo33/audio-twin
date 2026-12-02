@@ -23,7 +23,7 @@ const PROFILE_COLS = sql`
   p.shared_artists, p.listening_age,
   p.gifted_song, p.gifted_artist, p.gifted_plays,
   CASE WHEN c.id IS NULL THEN NULL
-       ELSE json_build_object('id', c.id, 'name', c.name, 'country', c.country, 'region', NULLIF(c.region, '')) END AS city
+       ELSE json_build_object('id', c.id, 'name', c.name, 'country', c.country, 'region', (SELECT region FROM city_regions r WHERE r.id = c.id)) END AS city
 `;
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
