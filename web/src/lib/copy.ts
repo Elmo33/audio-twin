@@ -6,6 +6,8 @@ export const fmt = (s: string, vars: Record<string, string | number>) =>
 const copy = {
   common: {
     myMatches: "My matches",
+    betaTag: "Beta",
+    beta: "Thousands of you showed up in the first hour, and we're fixing things live. If something fails, refresh and try again. Your matches show up once your twin adds their card.",
     footer: "Not affiliated with Spotify. We store only the fields you type — never screenshots.",
   },
   landing: {
