@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
       ? sql`OR (lower(alt_names) LIKE ${"%" + q + "%"} AND (',' || lower(alt_names)) LIKE ${"%," + prefix})`
       : sql``;
   const rows = await sql`
-    SELECT id, name, country
+    SELECT id, name, country, NULLIF(region, '') AS region
     FROM cities
     WHERE lower(name) LIKE ${prefix}
        OR lower(ascii_name) LIKE ${prefix}
