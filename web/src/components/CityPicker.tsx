@@ -140,6 +140,10 @@ export function CityPicker({
     seq.current++;
     clearTimeout(timer.current);
     inflight.current?.abort();
+    // The next search starts clean: no leftover failure notice or disabled Retry.
+    clearTimeout(coolTimer.current);
+    setFailed(false);
+    setCooling(false);
     onChange(c);
     setQ("");
     setResults([]);
@@ -153,6 +157,11 @@ export function CityPicker({
       if (results.length > 0) pick(results[active >= 0 ? active : 0]);
       return;
     }
+    // Closes the "No match" and failure notices too, not just the list.
+    if (e.key === "Escape") {
+      if (open) setOpen(false);
+      return;
+    }
     if (!open || results.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -160,8 +169,6 @@ export function CityPicker({
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => (i <= 0 ? results.length - 1 : i - 1));
-    } else if (e.key === "Escape") {
-      setOpen(false);
     }
   }
 
@@ -196,7 +203,8 @@ export function CityPicker({
         placeholder={placeholder}
         onChange={(e) => search(e.target.value)}
         onKeyDown={onKeyDown}
-        onFocus={() => results.length && setOpen(true)}
+        // Brings back the failure notice and its Retry too, not only results.
+        onFocus={() => (results.length > 0 || failed) && setOpen(true)}
         enterKeyHint="done"
         name={`place-search-${listId}`}
         // Chrome ignores "off" for fields it thinks are addresses and overlays its own autofill.
