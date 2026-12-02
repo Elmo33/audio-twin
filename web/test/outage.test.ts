@@ -40,6 +40,7 @@ vi.mock("@/lib/retry", async (importOriginal) => {
 vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { GET: cities } = await import("@/app/api/cities/route");
+const { GET: privateLink } = await import("@/app/r/[token]/route");
 const realDeadline = deadline.ms;
 
 afterEach(() => {
@@ -100,5 +101,34 @@ describe("when the DB is down", () => {
     const res = await cities(new NextRequest("http://localhost/api/cities?q=lo"));
     expect(res.status).toBe(200);
     expect(Array.isArray(await res.json())).toBe(true);
+  });
+
+  it("a private link that can't be checked answers 503 instead of redirecting home like an invalid one", async () => {
+    down.on = true;
+    const token = "Zk3QpR7uSECRETtoken000";
+    const res = await privateLink(new Request(`http://localhost/r/${token}`), {
+      params: Promise.resolve({ token }),
+    } as RouteContext<"/r/[token]">);
+    expect(res.status).toBe(503);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(res.headers.get("retry-after")).toBe(String(RETRY_AFTER_SECONDS));
+    const body = await res.text();
+    expect(body).not.toContain(token);
+  });
+
+  it("a private link lookup that fails for a reason other than an outage answers 500, without Retry-After", async () => {
+    down.bug = true;
+    const token = "Zk3QpR7uSECRETtoken000";
+    const res = await privateLink(new Request(`http://localhost/r/${token}`), {
+      params: Promise.resolve({ token }),
+    } as RouteContext<"/r/[token]">);
+    expect(res.status).toBe(500);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(res.headers.get("retry-after")).toBeNull();
+    const body = await res.text();
+    expect(body).not.toContain(token);
+    expect(body).not.toContain("database");
   });
 });

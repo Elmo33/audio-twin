@@ -240,6 +240,8 @@ const copy = {
     reference: "Reference: {id}",
     citySearch: "City search isn't responding right now.",
     citySearchRetry: "Retry",
+    linkTitle: "We can't open your link right now",
+    linkBody: "We couldn't reach our database, so we can't check your link just now. Try again in a moment.",
   },
   options: {
     signs: {
