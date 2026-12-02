@@ -2,9 +2,16 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "@/lib/copy";
+import { CITY_SEARCH_TIMEOUT_MS, jitter, retryAfterSeconds } from "@/lib/retry";
 import type { City } from "@/lib/types";
 
 const cache = new Map<string, City[]>();
+// After a failed search, every picker on the page stops calling the API until this time, so
+// typing during an outage doesn't send a request per pause. Cached answers still show.
+let blockedUntil = 0;
+// A search normally answers in well under a second. One that takes CITY_SEARCH_TIMEOUT_MS is treated as
+// an outage, rather than leaving the picker waiting on a request that may never answer. It's longer than
+// the route's own DB deadline, so a struggling DB normally reaches the picker as a 503 with Retry-After.
 
 const flag = (cc: string) =>
   String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)));
@@ -26,13 +33,26 @@ export function CityPicker({
   const [results, setResults] = useState<City[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  // The search failed (as opposed to finding nothing), and whether Retry is still cooling down.
+  const [failed, setFailed] = useState(false);
+  const [cooling, setCooling] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const coolTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const seq = useRef(0);
+  // The search in flight, aborted once a newer one replaces it so obsolete requests don't keep running.
+  const inflight = useRef<AbortController>(undefined);
   const root = useRef<HTMLDivElement>(null);
   const touch = useRef<{ y: number; moved: boolean } | null>(null);
   const listId = useId();
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      clearTimeout(coolTimer.current);
+      inflight.current?.abort();
+    },
+    [],
+  );
 
   // Closing on blur breaks taps on mobile: the keyboard collapses and the list
   // unmounts before the click lands. Close only on a press outside the picker.
@@ -49,9 +69,11 @@ export function CityPicker({
     setQ(text);
     setActive(-1);
     clearTimeout(timer.current);
+    inflight.current?.abort();
     const id = ++seq.current;
     if (text.trim().length < 2) {
       setResults([]);
+      setFailed(false);
       setOpen(false);
       return;
     }
@@ -59,25 +81,69 @@ export function CityPicker({
     const show = (data: City[]) => {
       if (id !== seq.current) return;
       setResults(data);
+      setFailed(false);
       setOpen(true);
+    };
+    // Shown instead of "No match", which would tell people their city doesn't exist.
+    const showFailure = () => {
+      if (id !== seq.current) return;
+      setResults([]);
+      setFailed(true);
+      setOpen(true);
+      const wait = blockedUntil - Date.now();
+      if (wait > 0) {
+        setCooling(true);
+        clearTimeout(coolTimer.current);
+        coolTimer.current = setTimeout(() => setCooling(false), wait);
+      }
     };
     const hit = cache.get(key);
     if (hit) return show(hit);
+    if (Date.now() < blockedUntil) return showFailure();
     timer.current = setTimeout(async () => {
+      let retryAfter: string | null = null;
+      // Only a network error, a timeout or a 502/503/504 means the service is struggling. A 500 is a bug
+      // that retrying won't fix, and a 4xx or a bad body isn't the service either, so none of those
+      // pause the other pickers.
+      let outage = true;
+      const ctrl = new AbortController();
+      inflight.current = ctrl;
+      let timedOut = false;
+      const timeout = setTimeout(() => {
+        timedOut = true;
+        ctrl.abort();
+      }, CITY_SEARCH_TIMEOUT_MS);
       try {
-        const res = await fetch(`/api/cities?q=${encodeURIComponent(key)}`);
+        const res = await fetch(`/api/cities?q=${encodeURIComponent(key)}`, { signal: ctrl.signal });
+        retryAfter = res.headers.get("retry-after");
+        outage = res.status === 502 || res.status === 503 || res.status === 504;
         if (!res.ok) throw new Error(String(res.status));
+        outage = false;
         const data: City[] = await res.json();
         cache.set(key, data);
         show(data);
       } catch {
-        if (id === seq.current) setResults([]);
+        // Replaced by a newer search or the picker went away: nothing failed.
+        if (ctrl.signal.aborted && !timedOut) return;
+        // An outage blocks further searches, even if it arrives as the user types on: showFailure only
+        // skips showing a stale one.
+        if (outage) blockedUntil = Date.now() + jitter(retryAfterSeconds(retryAfter)) * 1000;
+        showFailure();
+      } finally {
+        clearTimeout(timeout);
+        if (inflight.current === ctrl) inflight.current = undefined;
       }
     }, 300);
   }
 
   function pick(c: City) {
     seq.current++;
+    clearTimeout(timer.current);
+    inflight.current?.abort();
+    // The next search starts clean: no leftover failure notice or disabled Retry.
+    clearTimeout(coolTimer.current);
+    setFailed(false);
+    setCooling(false);
     onChange(c);
     setQ("");
     setResults([]);
@@ -91,6 +157,11 @@ export function CityPicker({
       if (results.length > 0) pick(results[active >= 0 ? active : 0]);
       return;
     }
+    // Closes the "No match" and failure notices too, not just the list.
+    if (e.key === "Escape") {
+      if (open) setOpen(false);
+      return;
+    }
     if (!open || results.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -98,8 +169,6 @@ export function CityPicker({
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => (i <= 0 ? results.length - 1 : i - 1));
-    } else if (e.key === "Escape") {
-      setOpen(false);
     }
   }
 
@@ -134,7 +203,8 @@ export function CityPicker({
         placeholder={placeholder}
         onChange={(e) => search(e.target.value)}
         onKeyDown={onKeyDown}
-        onFocus={() => results.length && setOpen(true)}
+        // Brings back the failure notice and its Retry too, not only results.
+        onFocus={() => (results.length > 0 || failed) && setOpen(true)}
         enterKeyHint="done"
         name={`place-search-${listId}`}
         // Chrome ignores "off" for fields it thinks are addresses and overlays its own autofill.
@@ -183,7 +253,20 @@ export function CityPicker({
           ))}
         </ul>
       )}
-      {open && results.length === 0 && (
+      {open && failed && (
+        <p role="status" className="mt-1 text-sm text-white/80">
+          {t.outage.citySearch}{" "}
+          <button
+            type="button"
+            onClick={() => search(q)}
+            disabled={cooling}
+            className="rounded font-bold underline disabled:no-underline disabled:opacity-50"
+          >
+            {t.outage.citySearchRetry}
+          </button>
+        </p>
+      )}
+      {open && !failed && results.length === 0 && (
         <p role="status" className="mt-1 text-sm text-white/80">
           {t.find.labels.noCity}
         </p>
