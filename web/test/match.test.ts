@@ -33,6 +33,30 @@ describe("connection scoring", () => {
     }
   });
 
+  it("tells apart titles and artists with no letters left after cleanup", () => {
+    const song = (x: string, y: string) =>
+      scoreMatch(profile({ song: x }), profile({}), profile({ song: y }), profile({}), null, null).connection.find(
+        (f) => f.key === "song",
+      )?.ok;
+    expect(song("🔥🔥", "💀")).toBe(false);
+    expect(song("(Intro)", "[Live]")).toBe(false);
+    expect(song("🔥🔥", " 🔥🔥 ")).toBe(true);
+    expect(song("!!!", "?")).toBe(false);
+
+    const artists = (x: string, y: string) =>
+      scoreMatch(
+        profile({ artist_a: x, artist_b: "Suki Waterhouse" }),
+        profile({}),
+        profile({ artist_a: y, artist_b: "Suki Waterhouse" }),
+        profile({}),
+        null,
+        null,
+      ).connection.find((f) => f.key === "artists");
+    // one of two matching is skipped, so a false match would show up as ok: true
+    expect(artists("!!!", "???")).toBeUndefined();
+    expect(artists("!!!", "!!!")?.ok).toBe(true);
+  });
+
   it("skips fields one card doesn't show", () => {
     const r = scoreMatch(profile({ ...card, song: "Ribs" }), profile({}), profile(card), profile({}), null, null);
     expect(r.connection.map((f) => f.key)).toEqual(["artists"]);

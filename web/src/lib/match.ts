@@ -28,16 +28,20 @@ export type MatchResult = {
   mutual: boolean;
 };
 
-export const norm = (s: string | null | undefined) =>
-  (s ?? "")
+export const norm = (s: string | null | undefined) => {
+  const raw = s ?? "";
+  const out = raw
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/\(.*?\)|\[.*?\]/g, "")
     .replace(/\b(feat|ft|featuring)\b.*$/, "")
     // keep letters in every script (Hangul, Greek, Arabic, ...), plus marks that scripts like Hindi need
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "")
-    .trim();
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
+  // titles that are all emoji, punctuation or brackets ("\ud83d\udd25\ud83d\udd25", "!!!", "(Intro)") would all become ""
+  // and match each other, so compare those by their text instead
+  return out || raw.toLowerCase().replace(/\s+/g, "");
+};
 
 function compareConnection(a: Profile, b: Profile): FieldResult[] {
   const out: FieldResult[] = [];
