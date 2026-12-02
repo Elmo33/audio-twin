@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { t } from "@/lib/copy";
 import type { City } from "@/lib/types";
 
+const cache = new Map<string, City[]>();
+
 const flag = (cc: string) =>
   String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 
@@ -50,17 +52,25 @@ export function CityPicker({
       setOpen(false);
       return;
     }
+    const key = text.trim().toLowerCase();
+    const show = (data: City[]) => {
+      if (id !== seq.current) return;
+      setResults(data);
+      setOpen(true);
+    };
+    const hit = cache.get(key);
+    if (hit) return show(hit);
     timer.current = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/cities?q=${encodeURIComponent(text)}`);
+        const res = await fetch(`/api/cities?q=${encodeURIComponent(key)}`);
+        if (!res.ok) throw new Error(String(res.status));
         const data: City[] = await res.json();
-        if (id !== seq.current) return;
-        setResults(data);
-        setOpen(true);
+        cache.set(key, data);
+        show(data);
       } catch {
         if (id === seq.current) setResults([]);
       }
-    }, 180);
+    }, 300);
   }
 
   function pick(c: City) {

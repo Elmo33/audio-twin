@@ -1,20 +1,27 @@
 import type { NextRequest } from "next/server";
 import { sql } from "@/lib/db";
 
+const CACHE = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
+
 export async function GET(req: NextRequest) {
-  const q = (req.nextUrl.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 60);
+  const q = (req.nextUrl.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 60).replace(/[%_\\]/g, "");
   if (q.length < 2) return Response.json([]);
 
-  const prefix = q.replace(/[%_\\]/g, "") + "%";
+  const prefix = q + "%";
+  // Every branch must stay index-backed (prefix btree / trigram); a seq scan here takes the site down.
+  // Trigrams need 3+ chars, so alt names are only searched from 3 chars on.
+  const alt =
+    q.length >= 3
+      ? sql`OR (lower(alt_names) LIKE ${"%" + q + "%"} AND (',' || lower(alt_names)) LIKE ${"%," + prefix})`
+      : sql``;
   const rows = await sql`
     SELECT id, name, country
     FROM cities
     WHERE lower(name) LIKE ${prefix}
        OR lower(ascii_name) LIKE ${prefix}
-       OR (',' || lower(alt_names)) LIKE ${"%," + prefix}
-    ORDER BY (lower(name) = ${q} OR lower(ascii_name) = ${q}
-              OR (',' || lower(alt_names) || ',') LIKE ${"%," + q.replace(/[%_\\]/g, "") + ",%"}) DESC,
+       ${alt}
+    ORDER BY (lower(name) = ${q} OR lower(ascii_name) = ${q}) DESC,
              population DESC
     LIMIT 8`;
-  return Response.json(rows);
+  return Response.json(rows, { headers: { "Cache-Control": CACHE } });
 }

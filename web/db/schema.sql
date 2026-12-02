@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS cities (
 CREATE INDEX IF NOT EXISTS cities_geog_idx ON cities USING gist (geog);
 CREATE INDEX IF NOT EXISTS cities_ascii_trgm ON cities USING gin (lower(ascii_name) gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS cities_alt_trgm ON cities USING gin (lower(alt_names) gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS cities_name_prefix ON cities (lower(name) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS cities_ascii_prefix ON cities (lower(ascii_name) text_pattern_ops);
 
 CREATE TABLE IF NOT EXISTS users (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
