@@ -27,6 +27,7 @@ export function CityPicker({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const seq = useRef(0);
   const root = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ y: number; moved: boolean } | null>(null);
   const listId = useId();
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -149,10 +150,24 @@ export function CityPicker({
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
-              // Mouse picks on press: a click is lost if anything shifts under the cursor before
-              // release. Touch keeps click, or the tap would land on whatever replaces the list.
+              // Mouse picks on press and touch on lift (unless the finger scrolled the list), so
+              // nothing depends on a click that can be lost when the keyboard or layout shifts.
+              // Cancelling touchend also stops the follow-up click from hitting what replaces the list.
               onPointerDown={(e) => {
                 if (e.pointerType !== "mouse") return;
+                e.preventDefault();
+                pick(c);
+              }}
+              onTouchStart={(e) => {
+                touch.current = { y: e.touches[0].clientY, moved: false };
+              }}
+              onTouchMove={(e) => {
+                if (touch.current && Math.abs(e.touches[0].clientY - touch.current.y) > 8) touch.current.moved = true;
+              }}
+              onTouchEnd={(e) => {
+                const tap = touch.current && !touch.current.moved;
+                touch.current = null;
+                if (!tap) return;
                 e.preventDefault();
                 pick(c);
               }}
