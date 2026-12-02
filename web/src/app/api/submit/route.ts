@@ -1,3 +1,4 @@
+import { RETRY_AFTER_SECONDS, isOutage } from "@/lib/retry";
 import { submitProfiles } from "@/lib/submit";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -29,6 +30,19 @@ export async function POST(req: Request) {
     return Response.json({ error: "bad_request" }, { status: 400, headers: NO_STORE });
   }
 
-  const err = await submitProfiles(input as Parameters<typeof submitProfiles>[0]);
+  let err;
+  try {
+    err = await submitProfiles(input as Parameters<typeof submitProfiles>[0]);
+  } catch (e) {
+    console.error("submit failed", e);
+    // Anything else (a bad city id, a bug) fails the same way on every retry, so it isn't an outage.
+    if (!isOutage(e)) return Response.json({ error: "generic" }, { status: 500, headers: NO_STORE });
+    // The DB being down or overloaded. A 503 with Retry-After tells the form to say so and to space
+    // out the retry.
+    return Response.json(
+      { error: "unavailable" },
+      { status: 503, headers: { ...NO_STORE, "Retry-After": String(RETRY_AFTER_SECONDS) } },
+    );
+  }
   return Response.json(err ?? { ok: true }, { status: err ? 422 : 200, headers: NO_STORE });
 }

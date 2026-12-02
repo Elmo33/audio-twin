@@ -37,10 +37,16 @@ vi.mock("@/lib/retry", async (importOriginal) => {
     },
   };
 });
+vi.mock("@/lib/submit", () => ({
+  submitProfiles: vi.fn(async () => {
+    throw Object.assign(new Error("write CONNECT_TIMEOUT"), { code: "CONNECT_TIMEOUT" });
+  }),
+}));
 vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { GET: cities } = await import("@/app/api/cities/route");
 const { GET: privateLink } = await import("@/app/r/[token]/route");
+const { POST: submit } = await import("@/app/api/submit/route");
 const realDeadline = deadline.ms;
 
 afterEach(() => {
@@ -130,5 +136,19 @@ describe("when the DB is down", () => {
     const body = await res.text();
     expect(body).not.toContain(token);
     expect(body).not.toContain("database");
+  });
+
+  it("submit answers 503 with Retry-After instead of an empty 500", async () => {
+    const res = await submit(
+      new Request("http://localhost/api/submit", {
+        method: "POST",
+        headers: { origin: "http://localhost", host: "localhost", "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "unavailable" });
+    expect(res.headers.get("retry-after")).toBe(String(RETRY_AFTER_SECONDS));
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
   });
 });

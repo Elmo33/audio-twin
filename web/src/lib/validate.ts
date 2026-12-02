@@ -19,6 +19,9 @@ export type SubmitError =
 
 export const MIN_AGE = 16;
 
+/** The random key a new card's save carries across retries (see submit.ts). */
+export const SUBMIT_KEY = /^[A-Za-z0-9_-]{16,64}$/;
+
 const str = (v: unknown, max = 120) => {
   if (typeof v !== "string") return null;
   const t = v.trim().slice(0, max);

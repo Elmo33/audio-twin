@@ -21,6 +21,7 @@ const OUTAGE_CODES = new Set([
   "CONNECT_TIMEOUT", "QUERY_TIMEOUT", "QUEUE_TIMEOUT", "CONNECTION_CLOSED", "CONNECTION_ENDED", "CONNECTION_DESTROYED",
   "ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EPIPE", "ENOTFOUND", "EAI_AGAIN",
   "57P01", "57P02", "57P03", "57014",
+  "SAVE_TIMEOUT", // our own save deadline (submit.ts)
 ]);
 
 // Neon proxy errors with no documented SQLSTATE (the proxy's generic code is XX000), so they're
