@@ -14,7 +14,7 @@ const copy = {
     sponsor: "Help cover hosting ☕",
     supportTitle: "Free, no ads, no data selling",
     supportBody:
-      "Audio Twin is built and run by one person. There are no ads or trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
+      "Audio Twin is a small open-source project with no company behind it. There are no ads or trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
     supportCta: "Sponsor on GitHub ☕",
     askTitle: "Hey, quick one 👋",
     askBody:
