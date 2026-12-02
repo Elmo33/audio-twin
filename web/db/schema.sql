@@ -88,6 +88,15 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+-- sha256 of the random key the form sends with a new card, so a retry after a lost response updates
+-- that card instead of adding a duplicate (see submit.ts)
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'submit_key_hash') THEN
+    ALTER TABLE users ADD COLUMN submit_key_hash text;
+  END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS users_submit_key_idx ON users (submit_key_hash);
+
 -- one row per mutually confirmed pair (user_a < user_b), so the pair is counted once
 CREATE TABLE IF NOT EXISTS confirmed_pairs (
   user_a      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

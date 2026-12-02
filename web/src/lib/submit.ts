@@ -10,6 +10,22 @@ import type { Submission } from "@/lib/types";
 
 const RETENTION_DAYS = 60;
 
+// The form stops waiting after 30s (SUBMIT_TIMEOUT_MS). A save that isn't done by this point is rolled
+// back rather than committed, so a save the form gave up on rarely lands. One that lands anyway (its
+// commit was slow, or the response was lost) is caught by the submission key below.
+export const SAVE_DEADLINE_MS = 20_000;
+
+// A new card carries a random key the form keeps until the save succeeds. A retry with the same key
+// updates the card the first try saved, instead of adding a duplicate, and takes over its session
+// (the first try's cookie never arrived). Only honoured for this long after the card was created:
+// retries come within minutes, and the window limits what a leaked key can do.
+const SUBMIT_KEY_TTL_SEC = 600;
+const SUBMIT_KEY = /^[A-Za-z0-9_-]{16,64}$/;
+
+class SaveTimeout extends Error {
+  code = "SAVE_TIMEOUT";
+}
+
 const ADJ = ["Velvet", "Neon", "Lo-fi", "Midnight", "Electric", "Cosmic", "Vinyl", "Golden", "Static", "Echo"];
 const NOUN = ["Otter", "Fox", "Moth", "Heron", "Lynx", "Comet", "Panda", "Raven", "Koi", "Owl"];
 const randomAlias = () =>
@@ -17,6 +33,7 @@ const randomAlias = () =>
 
 /** Saves both cards and sets the session cookie. Returns a validation/rate-limit error, or null on success. */
 export async function submitProfiles(input: Submission): Promise<SubmitError | null> {
+  const deadline = Date.now() + SAVE_DEADLINE_MS;
   const twin = cleanProfile(input?.twin);
   const me = cleanProfile(input?.me);
   const invalid = validateProfiles(twin, me);
@@ -27,6 +44,7 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
   const isAdult = input?.isAdult === true && (me.age == null || me.age >= 18);
   const alias = cleanString(input?.alias, 32) ?? randomAlias();
   const contact = isAdult ? cleanString(input?.contact, 120) : null;
+  const submitKey = typeof input?.submitKey === "string" && SUBMIT_KEY.test(input.submitKey) ? input.submitKey : null;
 
   const existing = await currentUser();
   if (!existing) {
@@ -36,17 +54,34 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
   const token = existing?.token ?? randomBytes(24).toString("base64url");
   const store = await cookies();
   const campaign = campaignFromCookie(store.get(CAMPAIGN_COOKIE)?.value);
+  // People with a session already update their card through it, so only new cards use the key.
+  const keyHash = !existing && submitKey ? hashToken(submitKey) : null;
 
   await sql`DELETE FROM users WHERE created_at < now() - make_interval(days => ${RETENTION_DAYS})`;
   await sql`DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'`;
 
+  if (Date.now() > deadline) throw new SaveTimeout();
   await sql.begin(async (tx) => {
-    const [{ id, inserted }] = await tx<{ id: string; inserted: boolean }[]>`
-      INSERT INTO users (token_hash, alias, contact, is_adult, campaign)
-      VALUES (${hashToken(token)}, ${alias}, ${contact}, ${isAdult}, ${campaign})
-      ON CONFLICT (token_hash) DO UPDATE
-        SET alias = EXCLUDED.alias, contact = EXCLUDED.contact, is_adult = EXCLUDED.is_adult
-      RETURNING id, (xmax = 0) AS inserted`;
+    // An expired key starts a new card: free it from the old one first.
+    if (keyHash)
+      await tx`
+        UPDATE users SET submit_key_hash = NULL
+        WHERE submit_key_hash = ${keyHash} AND created_at < now() - make_interval(secs => ${SUBMIT_KEY_TTL_SEC})`;
+    // A concurrent retry waits here on the first try's row and, once that commits, updates it.
+    const [{ id, inserted }] = keyHash
+      ? await tx<{ id: string; inserted: boolean }[]>`
+          INSERT INTO users (token_hash, alias, contact, is_adult, campaign, submit_key_hash)
+          VALUES (${hashToken(token)}, ${alias}, ${contact}, ${isAdult}, ${campaign}, ${keyHash})
+          ON CONFLICT (submit_key_hash) DO UPDATE
+            SET token_hash = EXCLUDED.token_hash, alias = EXCLUDED.alias, contact = EXCLUDED.contact,
+                is_adult = EXCLUDED.is_adult
+          RETURNING id, (xmax = 0) AS inserted`
+      : await tx<{ id: string; inserted: boolean }[]>`
+          INSERT INTO users (token_hash, alias, contact, is_adult, campaign)
+          VALUES (${hashToken(token)}, ${alias}, ${contact}, ${isAdult}, ${campaign})
+          ON CONFLICT (token_hash) DO UPDATE
+            SET alias = EXCLUDED.alias, contact = EXCLUDED.contact, is_adult = EXCLUDED.is_adult
+          RETURNING id, (xmax = 0) AS inserted`;
 
     for (const [kind, p] of [["twin", twin], ["me", me]] as const) {
       const { city, ...rest } = p;
@@ -58,6 +93,9 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
 
     // Inside the transaction: only counted if the card is actually persisted. Edits aren't new cards.
     if (inserted) await increment(tx, "card_submitted", campaign);
+
+    // The last step before the commit. Past the deadline, roll back instead of committing.
+    if (Date.now() > deadline) throw new SaveTimeout();
   });
 
   store.set(SESSION_COOKIE, token, {

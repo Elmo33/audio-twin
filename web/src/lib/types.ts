@@ -52,4 +52,6 @@ export type Submission = {
   isAdult: boolean;
   /** 16+ and agreed to the privacy policy and terms */
   consent: boolean;
+  /** Random per new card, reused on retries so a save whose response was lost isn't duplicated */
+  submitKey?: string | null;
 };

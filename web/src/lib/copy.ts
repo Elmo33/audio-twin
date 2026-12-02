@@ -230,7 +230,11 @@ const copy = {
       consent: "Please confirm you're 16 or older and agree to the Privacy Policy and Terms.",
       too_young: "Sorry, you need to be 16 or older to use Audio Twin.",
       generic: "Something went wrong. Your answers are still here — try again.",
+      unavailable: "We couldn't reach our servers, so your card may not be saved. Your answers are still here — try again in a moment.",
     },
+    retryIn: "Try again in {s}s",
+    draftRestored: "We kept the answers you hadn't saved yet.",
+    startOver: "Start over",
   },
   outage: {
     title: "We're having trouble right now",
