@@ -29,6 +29,25 @@ async function lookupCity(card: NonNullable<CardRead["city"]>): Promise<City | n
   return sameCountry.find((c) => c.name.toLowerCase() === name) ?? (country ? sameCountry[0] : null) ?? null;
 }
 
+// Tesseract misreads small or heavily compressed text (a 720px JPEG read "28" as "p:]").
+// Upscaling narrow screenshots to a phone-sized width fixes that.
+const OCR_WIDTH = 1080;
+
+async function forOcr(file: File): Promise<File | HTMLCanvasElement> {
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap || bitmap.width >= OCR_WIDTH) return file;
+  const scale = Math.min(3, OCR_WIDTH / bitmap.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return file;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas;
+}
+
 /**
  * Reads the twin's card from one or more Wrapped screenshots (profile, "How you're connected",
  * "From your twin's library") with Tesseract running in the browser, so images never leave the
@@ -50,7 +69,7 @@ export function ScreenshotFill({ onFill }: { onFill: (fields: Partial<Profile>) 
       let cityCard: CardRead["city"] = null;
       try {
         for (const [i, file] of files.entries()) {
-          const { data } = await worker.recognize(file);
+          const { data } = await worker.recognize(await forOcr(file));
           const card = parseCardText(data.text);
           if (!card.screen || Object.keys(card.fields).length + (card.city ? 1 : 0) === 0) unread++;
           Object.assign(fields, card.fields);
