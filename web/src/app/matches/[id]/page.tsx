@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { confirmTwin } from "../../actions";
 import { Avatar } from "@/components/Avatar";
-import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
+import { currentUser, findCandidate, getConfirmations, getUserById } from "@/lib/data";
 import { fieldDetail } from "@/lib/format";
 import { fmt, t, type Dict } from "@/lib/copy";
 import type { Direction, FieldResult } from "@/lib/match";
@@ -25,7 +25,7 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   const user = await currentUser();
   if (!user) notFound();
 
-  const candidate = (await findCandidates(user)).find((c) => c.id === id);
+  const candidate = await findCandidate(user, id);
   if (!candidate) notFound();
 
   const [{ iConfirmed, theyConfirmed }, other] = await Promise.all([getConfirmations(user.id, id), getUserById(id)]);

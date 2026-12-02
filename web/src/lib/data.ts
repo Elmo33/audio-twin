@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import type postgres from "postgres";
 import { sql } from "./db";
@@ -67,7 +68,8 @@ export async function atLimit(key: string, limit: number, windowSec: number): Pr
   return row !== undefined;
 }
 
-export async function getProfiles(userId: string): Promise<{ twin: Profile; me: Profile } | null> {
+/** Cached per request: the matches pages and the candidate search both need it. */
+export const getProfiles = cache(async (userId: string): Promise<{ twin: Profile; me: Profile } | null> => {
   const rows = await sql<(Profile & { kind: "twin" | "me" })[]>`
     SELECT p.kind, ${PROFILE_COLS}
     FROM profiles p LEFT JOIN cities c ON c.id = p.city_id
@@ -75,28 +77,29 @@ export async function getProfiles(userId: string): Promise<{ twin: Profile; me: 
   const twin = rows.find((r) => r.kind === "twin");
   const me = rows.find((r) => r.kind === "me");
   return twin && me ? { twin, me } : null;
-}
+});
 
-export async function findCandidates(user: User): Promise<Candidate[]> {
-  const mine = await getProfiles(user.id);
-  if (!mine) return [];
+type CandidateRow = {
+  id: string;
+  alias: string;
+  twin: Profile;
+  me: Profile;
+  d_mine: number | null;
+  d_theirs: number | null;
+};
 
-  const rows = await sql<
-    {
-      id: string;
-      alias: string;
-      twin: Profile;
-      me: Profile;
-      d_mine: number | null;
-      d_theirs: number | null;
-    }[]
-  >`
+/**
+ * Users within RADIUS_KM of `userId` in either direction. With `only`, just that user, skipping the
+ * candidate search: Postgres doesn't run CTEs the query never references.
+ */
+function candidateRows(userId: string, only?: string) {
+  return sql<CandidateRow[]>`
     WITH mt AS (
       SELECT c.geog, lower(c.name) AS name, c.country FROM profiles p JOIN cities c ON c.id = p.city_id
-      WHERE p.user_id = ${user.id} AND p.kind = 'twin'
+      WHERE p.user_id = ${userId} AND p.kind = 'twin'
     ), mm AS (
       SELECT c.geog, lower(c.name) AS name, c.country FROM profiles p JOIN cities c ON c.id = p.city_id
-      WHERE p.user_id = ${user.id} AND p.kind = 'me'
+      WHERE p.user_id = ${userId} AND p.kind = 'me'
     ), my AS (
       SELECT
         (SELECT geog FROM mt) AS twin_geog, (SELECT name FROM mt) AS twin_name, (SELECT country FROM mt) AS twin_country,
@@ -135,10 +138,12 @@ export async function findCandidates(user: User): Promise<Candidate[]> {
       CASE WHEN lower(ct.name) = my.me_name AND ct.country = my.me_country THEN 0
         ELSE ST_Distance(ct.geog, my.me_geog) / 1000 END AS theirs
     ) d
-    WHERE u.id IN (SELECT user_id FROM cand) AND u.id <> ${user.id}
+    WHERE ${only ? sql`u.id = ${only}` : sql`u.id IN (SELECT user_id FROM cand)`} AND u.id <> ${userId}
       AND (d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM})
     LIMIT 2000`;
+}
 
+function scoreRows(mine: { twin: Profile; me: Profile }, rows: CandidateRow[]): Candidate[] {
   return rows
     .map((r) => ({
       id: r.id,
@@ -147,13 +152,28 @@ export async function findCandidates(user: User): Promise<Candidate[]> {
       me: r.me,
       result: scoreMatch(mine.twin, mine.me, r.twin, r.me, r.d_mine, r.d_theirs),
     }))
-    .filter((c) => c.result.ratio > 0)
-    .sort(
-      (a, b) =>
-        Number(b.result.mutual) - Number(a.result.mutual) ||
-        b.result.ratio - a.result.ratio ||
-        b.result.compared - a.result.compared,
-    );
+    .filter((c) => c.result.ratio > 0);
+}
+
+export async function findCandidates(user: User): Promise<Candidate[]> {
+  const [mine, rows] = await Promise.all([getProfiles(user.id), candidateRows(user.id)]);
+  if (!mine) return [];
+  return scoreRows(mine, rows).sort(
+    (a, b) =>
+      Number(b.result.mutual) - Number(a.result.mutual) ||
+      b.result.ratio - a.result.ratio ||
+      b.result.compared - a.result.compared,
+  );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** One candidate, or null if they wouldn't appear in `findCandidates`. */
+export async function findCandidate(user: User, otherId: string): Promise<Candidate | null> {
+  if (!UUID.test(otherId)) return null;
+  const [mine, rows] = await Promise.all([getProfiles(user.id), candidateRows(user.id, otherId)]);
+  if (!mine) return null;
+  return scoreRows(mine, rows)[0] ?? null;
 }
 
 export async function getConfirmations(me: string, other: string) {
