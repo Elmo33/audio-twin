@@ -238,6 +238,8 @@ const copy = {
     retry: "Try again",
     home: "Back to home",
     reference: "Reference: {id}",
+    citySearch: "City search isn't responding right now.",
+    citySearchRetry: "Retry",
   },
   options: {
     signs: {
