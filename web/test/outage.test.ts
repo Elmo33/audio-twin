@@ -3,12 +3,14 @@ import { NextRequest } from "next/server";
 import { CITY_SEARCH_DEADLINE_MS, CITY_SEARCH_TIMEOUT_MS, RETRY_AFTER_SECONDS, jitter, retryAfterSeconds } from "@/lib/retry";
 
 // Simulates the DB being unreachable for the routes under test. Everything else uses the real modules.
-const down = vi.hoisted(() => ({ on: false, stall: false, cancelled: false }));
+const down = vi.hoisted(() => ({ on: false, stall: false, bug: false, cancelled: false }));
 vi.mock("@/lib/db", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/db")>();
   const sql = new Proxy(real.sql, {
     apply(target, self, args) {
       if (down.on) throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
+      // A bug rather than an outage: Postgres rejecting the query itself.
+      if (down.bug) throw Object.assign(new Error('syntax error at or near "FROM"'), { code: "42601" });
       // A pooler that stops answering: the query never settles, even once it's cancelled.
       if (down.stall)
         return {
@@ -43,6 +45,7 @@ const realDeadline = deadline.ms;
 afterEach(() => {
   down.on = false;
   down.stall = false;
+  down.bug = false;
   down.cancelled = false;
   deadline.ms = realDeadline;
 });
@@ -68,7 +71,7 @@ describe("when the DB is down", () => {
     down.on = true;
     const res = await cities(new NextRequest("http://localhost/api/cities?q=london"));
     expect(res.status).toBe(503);
-    expect(res.headers.get("retry-after")).toBe("5");
+    expect(res.headers.get("retry-after")).toBe(String(RETRY_AFTER_SECONDS));
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
@@ -77,8 +80,16 @@ describe("when the DB is down", () => {
     deadline.ms = 50;
     const res = await cities(new NextRequest("http://localhost/api/cities?q=london"));
     expect(res.status).toBe(503);
-    expect(res.headers.get("retry-after")).toBe("5");
+    expect(res.headers.get("retry-after")).toBe(String(RETRY_AFTER_SECONDS));
     expect(down.cancelled).toBe(true);
+  });
+
+  it("city search answers a plain 500 for an error that isn't an outage, so the picker doesn't pause", async () => {
+    down.bug = true;
+    const res = await cities(new NextRequest("http://localhost/api/cities?q=london"));
+    expect(res.status).toBe(500);
+    expect(res.headers.get("retry-after")).toBeNull();
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
   it("the picker waits longer than the route's deadline, so it gets the 503 instead of timing out first", () => {

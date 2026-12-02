@@ -1,10 +1,11 @@
 import type { NextRequest } from "next/server";
 import { sql } from "@/lib/db";
-import { CITY_SEARCH_DEADLINE_MS } from "@/lib/retry";
+import { CITY_SEARCH_DEADLINE_MS, RETRY_AFTER_SECONDS, isOutage } from "@/lib/retry";
 
 const CACHE = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
-// Short: the picker waits this long (plus jitter) before searching again. Never cached.
-const UNAVAILABLE = { "Cache-Control": "no-store", "Retry-After": "5" };
+// Errors are never cached. On an outage the picker waits Retry-After (plus jitter) before searching again.
+const NO_STORE = { "Cache-Control": "no-store" };
+const UNAVAILABLE = { ...NO_STORE, "Retry-After": String(RETRY_AFTER_SECONDS) };
 
 export async function GET(req: NextRequest) {
   // "London, England" → "london": people type the country or state after a comma.
@@ -18,6 +19,8 @@ export async function GET(req: NextRequest) {
     return Response.json(await search(q, signal), { headers: { "Cache-Control": CACHE } });
   } catch (err) {
     console.error("cities search failed", err);
+    // Anything else (a bug, a bad query) fails the same way on every retry, so it isn't an outage.
+    if (!isOutage(err)) return Response.json({ error: "generic" }, { status: 500, headers: NO_STORE });
     return Response.json({ error: "unavailable" }, { status: 503, headers: UNAVAILABLE });
   }
 }

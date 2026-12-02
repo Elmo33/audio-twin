@@ -102,7 +102,9 @@ export function CityPicker({
     if (Date.now() < blockedUntil) return showFailure();
     timer.current = setTimeout(async () => {
       let retryAfter: string | null = null;
-      // Only a network error, a timeout or a 5xx means the service is struggling. A 4xx or a bad body doesn't.
+      // Only a network error, a timeout or a 502/503/504 means the service is struggling. A 500 is a bug
+      // that retrying won't fix, and a 4xx or a bad body isn't the service either, so none of those
+      // pause the other pickers.
       let outage = true;
       const ctrl = new AbortController();
       inflight.current = ctrl;
@@ -114,7 +116,7 @@ export function CityPicker({
       try {
         const res = await fetch(`/api/cities?q=${encodeURIComponent(key)}`, { signal: ctrl.signal });
         retryAfter = res.headers.get("retry-after");
-        outage = res.status >= 500;
+        outage = res.status === 502 || res.status === 503 || res.status === 504;
         if (!res.ok) throw new Error(String(res.status));
         outage = false;
         const data: City[] = await res.json();
@@ -125,7 +127,7 @@ export function CityPicker({
         if (ctrl.signal.aborted && !timedOut) return;
         // An outage blocks further searches, even if it arrives as the user types on: showFailure only
         // skips showing a stale one.
-        if (outage) blockedUntil = Date.now() + jitter(retryAfterSeconds(retryAfter, 5)) * 1000;
+        if (outage) blockedUntil = Date.now() + jitter(retryAfterSeconds(retryAfter)) * 1000;
         showFailure();
       } finally {
         clearTimeout(timeout);
