@@ -1,11 +1,13 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
-import { SESSION_COOKIE, currentUser } from "@/lib/data";
+import { SESSION_COOKIE, currentUser, hashToken, rateLimited } from "@/lib/data";
+
+const RETENTION_DAYS = 60;
 import { LISTEN_TIMES, STAR_SIGNS, type Profile, type Submission } from "@/lib/types";
 
 const str = (v: unknown, max = 120) => {
@@ -66,13 +68,22 @@ export async function submitProfiles(input: Submission): Promise<{ error: string
   const contact = isAdult ? str(input?.contact, 120) : null;
 
   const existing = await currentUser();
+  if (!existing) {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
+    if (await rateLimited(`submit:${hashToken(ip)}`, 5, 3600)) {
+      return { error: "Too many submissions from your network. Try again in an hour." };
+    }
+  }
   const token = existing?.token ?? randomBytes(24).toString("base64url");
+
+  await sql`DELETE FROM users WHERE created_at < now() - make_interval(days => ${RETENTION_DAYS})`;
+  await sql`DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'`;
 
   await sql.begin(async (tx) => {
     const [{ id }] = await tx<{ id: string }[]>`
-      INSERT INTO users (token, alias, contact, is_adult)
-      VALUES (${token}, ${alias}, ${contact}, ${isAdult})
-      ON CONFLICT (token) DO UPDATE
+      INSERT INTO users (token_hash, alias, contact, is_adult)
+      VALUES (${hashToken(token)}, ${alias}, ${contact}, ${isAdult})
+      ON CONFLICT (token_hash) DO UPDATE
         SET alias = EXCLUDED.alias, contact = EXCLUDED.contact, is_adult = EXCLUDED.is_adult
       RETURNING id`;
 

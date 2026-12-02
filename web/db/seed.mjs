@@ -1,4 +1,5 @@
 // Dev only: fake listeners around Vienna. Log in as the demo user via /r/demo-token
+import { createHash } from "node:crypto";
 import postgres from "postgres";
 
 const sql = postgres(process.env.DATABASE_URL ?? "postgres://twin:twin@localhost:5433/twin", { onnotice: () => {} });
@@ -58,10 +59,11 @@ const users = [
 ];
 
 for (const u of users) {
-  await sql`DELETE FROM users WHERE token = ${u.token}`;
+  const tokenHash = createHash("sha256").update(u.token).digest("hex");
+  await sql`DELETE FROM users WHERE token_hash = ${tokenHash}`;
   const [{ id }] = await sql`
-    INSERT INTO users (token, alias, contact, is_adult)
-    VALUES (${u.token}, ${u.alias}, ${u.contact ?? null}, ${u.adult}) RETURNING id`;
+    INSERT INTO users (token_hash, alias, contact, is_adult)
+    VALUES (${tokenHash}, ${u.alias}, ${u.contact ?? null}, ${u.adult}) RETURNING id`;
   await sql`INSERT INTO profiles ${sql({ user_id: id, kind: "twin", ...u.twin })}`;
   await sql`INSERT INTO profiles ${sql({ user_id: id, kind: "me", ...u.me })}`;
 }

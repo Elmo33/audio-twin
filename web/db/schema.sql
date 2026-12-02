@@ -17,7 +17,7 @@ CREATE INDEX IF NOT EXISTS cities_alt_trgm ON cities USING gin (lower(alt_names)
 
 CREATE TABLE IF NOT EXISTS users (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  token       text UNIQUE NOT NULL,
+  token_hash  text UNIQUE NOT NULL,
   alias       text NOT NULL,
   contact     text,
   is_adult    boolean NOT NULL DEFAULT false,
@@ -44,6 +44,14 @@ CREATE TABLE IF NOT EXISTS profiles (
   gifted_artist   text,
   gifted_plays    integer,
   PRIMARY KEY (user_id, kind)
+);
+
+CREATE INDEX IF NOT EXISTS users_created_idx ON users (created_at);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key           text PRIMARY KEY,
+  window_start  timestamptz NOT NULL,
+  count         integer NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS confirmations (

@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { sql } from "./db";
 import { RADIUS_KM, scoreMatch, type MatchResult } from "./match";
@@ -24,12 +25,28 @@ const PROFILE_COLS = sql`
        ELSE json_build_object('id', c.id, 'name', c.name, 'country', c.country) END AS city
 `;
 
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
 export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const [user] = await sql<User[]>`
-    SELECT id, alias, contact, is_adult, token FROM users WHERE token = ${token}`;
-  return user ?? null;
+  const [user] = await sql<Omit<User, "token">[]>`
+    SELECT id, alias, contact, is_adult FROM users WHERE token_hash = ${hashToken(token)}`;
+  return user ? { ...user, token } : null;
+}
+
+/** Fixed-window counter in Postgres, so it holds across serverless instances. */
+export async function rateLimited(key: string, limit: number, windowSec: number): Promise<boolean> {
+  const [{ count }] = await sql<{ count: number }[]>`
+    INSERT INTO rate_limits (key, window_start, count)
+    VALUES (${key}, now(), 1)
+    ON CONFLICT (key) DO UPDATE SET
+      count = CASE WHEN rate_limits.window_start < now() - make_interval(secs => ${windowSec})
+                   THEN 1 ELSE rate_limits.count + 1 END,
+      window_start = CASE WHEN rate_limits.window_start < now() - make_interval(secs => ${windowSec})
+                          THEN now() ELSE rate_limits.window_start END
+    RETURNING count`;
+  return count > limit;
 }
 
 export async function getProfiles(userId: string): Promise<{ twin: Profile; me: Profile } | null> {
