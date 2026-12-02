@@ -1,10 +1,26 @@
-// Usage: node db/setup.mjs [path/to/cities15000.txt]
-import { readFileSync } from "node:fs";
+// Usage: node db/setup.mjs [--ci]
+// Idempotent. --ci (Vercel build) skips when no database is configured and downloads GeoNames if needed.
+import { existsSync, readFileSync } from "node:fs";
+import { unzipSync } from "fflate";
 import postgres from "postgres";
 
-const url = process.env.DATABASE_URL ?? "postgres://twin:twin@localhost:5433/twin";
-const citiesFile = process.argv[2] ?? new URL("../../data/cities15000.txt", import.meta.url).pathname;
+const ci = process.argv.includes("--ci");
+const envUrl = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+if (ci && !envUrl) {
+  console.log("db setup skipped: no DATABASE_URL");
+  process.exit(0);
+}
+const url = envUrl ?? "postgres://twin:twin@localhost:5433/twin";
+const localCities = new URL("../../data/cities15000.txt", import.meta.url).pathname;
 const sql = postgres(url, { max: 1, onnotice: () => {} });
+
+async function readCities() {
+  if (existsSync(localCities)) return readFileSync(localCities, "utf8");
+  const res = await fetch("https://download.geonames.org/export/dump/cities15000.zip");
+  if (!res.ok) throw new Error(`GeoNames download failed: ${res.status}`);
+  const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+  return new TextDecoder().decode(files["cities15000.txt"]);
+}
 
 await sql.file(new URL("./schema.sql", import.meta.url).pathname);
 console.log("schema ok");
@@ -13,7 +29,7 @@ const [{ count }] = await sql`SELECT count(*)::int AS count FROM cities`;
 if (count > 0) {
   console.log(`cities already loaded (${count})`);
 } else {
-  const rows = readFileSync(citiesFile, "utf8")
+  const rows = (await readCities())
     .split("\n")
     .filter(Boolean)
     .map((line) => {
