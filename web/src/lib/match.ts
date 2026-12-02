@@ -35,23 +35,26 @@ export const norm = (s: string | null | undefined) =>
     .toLowerCase()
     .replace(/\(.*?\)|\[.*?\]/g, "")
     .replace(/\b(feat|ft|featuring)\b.*$/, "")
-    .replace(/[^a-z0-9\u0400-\u04ff\u3040-\u30ff\u4e00-\u9fff]+/g, "")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, "")
     .trim();
 
 function compareConnection(a: Profile, b: Profile): FieldResult[] {
   const out: FieldResult[] = [];
 
-  if (a.song && b.song) {
-    const ok =
-      norm(a.song) === norm(b.song) &&
-      (!a.song_artist || !b.song_artist || norm(a.song_artist) === norm(b.song_artist));
-    out.push({ key: "song", weight: 10, ok, detail: b.song });
+  const sa = norm(a.song);
+  const sb = norm(b.song);
+  if (sa && sb) {
+    const saa = norm(a.song_artist);
+    const sba = norm(b.song_artist);
+    const ok = sa === sb && (!saa || !sba || saa === sba);
+    out.push({ key: "song", weight: 10, ok, detail: b.song ?? undefined });
   }
 
-  const pa = [a.artist_a, a.artist_b].filter(Boolean).map(norm);
-  const pb = [b.artist_a, b.artist_b].filter(Boolean).map(norm);
+  const pa = [...new Set([a.artist_a, a.artist_b].map(norm).filter(Boolean))];
+  const pb = [...new Set([b.artist_a, b.artist_b].map(norm).filter(Boolean))];
   if (pa.length === 2 && pb.length === 2) {
-    const overlap = pa.filter((x) => pb.includes(x)).length;
+    const setB = new Set(pb);
+    const overlap = pa.filter((x) => setB.has(x)).length;
     // one of two matching is ambiguous (likely a typo), so it's skipped
     if (overlap !== 1) {
       out.push({
@@ -76,8 +79,10 @@ function compareConnection(a: Profile, b: Profile): FieldResult[] {
     out.push({ key: "listening_age", weight: 2, ok: a.listening_age === b.listening_age, detail: b.listening_age });
   }
 
-  if (a.genre && b.genre) {
-    out.push({ key: "genre", weight: 4, ok: norm(a.genre) === norm(b.genre), detail: b.genre });
+  const ga = norm(a.genre);
+  const gb = norm(b.genre);
+  if (ga && gb) {
+    out.push({ key: "genre", weight: 4, ok: ga === gb, detail: b.genre ?? undefined });
   }
 
   if (a.play_threshold != null && b.play_threshold != null) {
