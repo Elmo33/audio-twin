@@ -18,7 +18,7 @@ const copy = {
     supportCta: "Sponsor on GitHub ☕",
     askTitle: "Hey, quick one 👋",
     askBody:
-      "Audio Twin runs on free hosting tiers, and today's traffic is eating through the limits fast. Upgrading costs about $20 a month. If you want to help keep it online, any amount helps.",
+      "Audio Twin outgrew its free hosting on day one, so it now runs on a paid plan out of my own pocket ($20+ a month, more as traffic grows). If you want to help keep it online, any amount helps.",
     donate: [{ label: "Sponsor on GitHub ☕", url: "https://github.com/sponsors/Elmo33" }],
     dismiss: "Dismiss",
     sponsorUrl: "https://github.com/sponsors/Elmo33",
@@ -83,6 +83,49 @@ const copy = {
       },
     ],
     cta: "Find my twin",
+    faqTitle: "FAQ",
+    faq: [
+      {
+        q: "I'm not sure which city Spotify thinks I'm in. Which one do I pick?",
+        a: "Nobody outside Spotify knows for sure. Pick the place you listened from most this year. Anything within 100 km still counts, so a small town next to a bigger city or metro area is usually covered either way.",
+      },
+      {
+        q: "I spent the year in several cities. What now?",
+        a: "Pick the one where you listened the most. Location only has to be right on one side: if your twin picks the city on your card correctly, you'll still find each other.",
+      },
+      {
+        q: "The city on my twin's card doesn't show up in the search.",
+        a: "Type just the city name, without the state or country, and try the local or English spelling (e.g. Munich or München). Very small towns may be missing; pick the nearest bigger town instead, since anything within 100 km counts.",
+      },
+      {
+        q: "There are several cities with the same name. Which one is right?",
+        a: "Results show the state or region, so pick yours if you know it. For your twin's card, just pick any of them: a city with the same name in the same country counts as a match.",
+      },
+      {
+        q: "My card doesn't show shared artists, hours, or a song. Do I need them?",
+        a: "No. Cards differ, so those fields are optional. Fill in only what your card actually shows.",
+      },
+      {
+        q: "Some required fields I'm not sure about. Should I guess?",
+        a: "Yes, put your best guess. Matching is a score, so a wrong guess or two won't hide you. For optional fields, leave them blank if you really don't know.",
+      },
+      {
+        q: "My listening age isn't in the list.",
+        a: "Listening ages now go up to the 90s. If yours is still missing, refresh the page.",
+      },
+      {
+        q: "Spotify has hundreds of millions of users. Will I actually find my twin?",
+        a: "Honestly, only if your twin finds this site too. Every card makes the next match more likely, so sharing the site is the best thing you can do.",
+      },
+      {
+        q: "How do I get back to my matches on another device?",
+        a: "Use the private link on your matches page. Keep it to yourself: anyone with it can see your matches.",
+      },
+      {
+        q: "Is this made by Spotify? Do I need to log in?",
+        a: "No and no. It's an independent, open-source hobby project. No Spotify login, and we only store what you type.",
+      },
+    ],
   },
   find: {
     stepOf: "Step {x} of {y}",

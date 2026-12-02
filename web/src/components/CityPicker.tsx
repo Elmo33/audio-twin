@@ -55,7 +55,7 @@ export function CityPicker({
       setOpen(false);
       return;
     }
-    const key = text.trim().toLowerCase();
+    const key = text.split(",")[0].trim().toLowerCase();
     const show = (data: City[]) => {
       if (id !== seq.current) return;
       setResults(data);

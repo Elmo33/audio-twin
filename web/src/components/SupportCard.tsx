@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import { t } from "@/lib/copy";
 
 const DISMISSED = "support-card-dismissed";
@@ -16,6 +17,21 @@ const wasDismissed = () => {
     return false;
   }
 };
+
+/** Site-wide footer ask. The matches page has its own SupportCard, so it's hidden there. */
+export function FooterSupport() {
+  const pathname = usePathname();
+  if (pathname.startsWith("/matches")) return null;
+  return (
+    <div className="mx-auto mb-8 max-w-xl rounded-xl bg-elevated p-5 text-left sm:p-6">
+      <p className="text-lg font-bold text-white">{t.common.supportTitle}</p>
+      <p className="mt-2 text-sm">{t.common.supportBody}</p>
+      <a href={t.common.sponsorUrl} className="btn-ghost mt-4 inline-block text-sm">
+        {t.common.supportCta}
+      </a>
+    </div>
+  );
+}
 
 export function SupportCard() {
   // Hidden during SSR so it never flashes for people who already dismissed it.
