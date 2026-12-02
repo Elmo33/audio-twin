@@ -72,3 +72,7 @@ web/
   src/components/
 docker-compose.yml   local PostGIS
 ```
+
+## License
+
+[MIT](LICENSE). City data from [GeoNames](https://www.geonames.org/) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
