@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 export const LEGAL_UPDATED = "2 December 2026";
-export const CONTACT = "u/elmo-- on Reddit";
-export const CONTACT_URL = "https://www.reddit.com/user/elmo--/";
+export const CONTACT = "GitHub (Elmo33/audio-twin)";
+export const CONTACT_URL = "https://github.com/Elmo33/audio-twin/issues";
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
