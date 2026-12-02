@@ -37,6 +37,16 @@ function clearDraft() {
 // No fetch timeout by default. Longer than the server's save deadline (SAVE_DEADLINE_MS, 20s), which
 // rolls back a save that isn't done in time, so a save the form gave up on rarely lands.
 const SUBMIT_TIMEOUT_MS = 30_000;
+// Matches the new-card limit's one-minute window (SUBMIT_WINDOW_SEC in submit.ts).
+const RATE_LIMIT_COOLDOWN_SECONDS = 60;
+
+// AbortSignal.timeout is missing before Safari 16 (iOS 15 devices), where calling it would throw.
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const ctrl = new AbortController();
+  setTimeout(() => ctrl.abort(), ms);
+  return ctrl.signal;
+}
 
 // Identifies this card's save across retries, so one whose response was lost isn't saved twice.
 const newSubmitKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -370,7 +380,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
+          signal: timeoutSignal(SUBMIT_TIMEOUT_MS),
         });
         const data = await res.json().catch(() => null);
         if (res.ok && data?.ok) {
@@ -386,6 +396,8 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
           return;
         }
         setError(res.status === 422 && data?.error ? data : "generic");
+        // The server's shortest limit window is a minute, so retrying sooner is refused again.
+        if (res.status === 422 && data?.error === "rate_limited") setCooldown(jitter(RATE_LIMIT_COOLDOWN_SECONDS));
       } catch {
         // Offline, timed out, or the connection dropped: the same advice applies.
         setError("unavailable");

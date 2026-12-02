@@ -14,7 +14,7 @@ const copy = {
     sponsor: "Help cover hosting ☕",
     supportTitle: "Free, no ads, no data selling",
     supportBody:
-      "Audio Twin is built and run by one person. There are no ads or trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
+      "Audio Twin is built and run by a small team. There are no ads or trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
     supportCta: "Sponsor on GitHub ☕",
     askTitle: "Hey, quick one 👋",
     askBody:
@@ -226,7 +226,7 @@ const copy = {
     errors: {
       twin_missing: "Your twin's card is missing: {list}",
       me_min: "About you: add your city and at least 2 of age, star sign, listening time or year joined.",
-      rate_limited: "Too many submissions from your network. Try again in an hour.",
+      rate_limited: "Too many submissions from your network. Try again later.",
       consent: "Please confirm you're 16 or older and agree to the Privacy Policy and Terms.",
       too_young: "Sorry, you need to be 16 or older to use Audio Twin.",
       generic: "Something went wrong. Your answers are still here — try again.",
