@@ -7,6 +7,10 @@ import { currentUser, findCandidates, getConfirmations, getUserById } from "@/li
 import { fieldDetail } from "@/lib/format";
 import { fmt, t, type Dict } from "@/lib/copy";
 import type { Direction, FieldResult } from "@/lib/match";
+import type { Metadata } from "next";
+import { NOINDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "Match", robots: NOINDEX };
 
 export default function MatchPage(props: PageProps<"/matches/[id]">) {
   return (

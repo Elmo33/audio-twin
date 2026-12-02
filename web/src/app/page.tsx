@@ -1,9 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { HOME_DESCRIPTION, HOME_TITLE } from "@/lib/seo";
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
 import { VisitTracker } from "@/components/VisitTracker";
 import { countSearchers } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
+
+export const metadata: Metadata = {
+  title: { absolute: HOME_TITLE },
+  description: HOME_DESCRIPTION,
+  // Campaign visits (/?ref=…) keep attribution client-side but declare the clean URL.
+  alternates: { canonical: "/" },
+  openGraph: { url: "/", title: HOME_TITLE, description: HOME_DESCRIPTION, siteName: "Audio Twin", type: "website" },
+};
 
 const STEP_COLORS = ["from-[#1e3264] to-[#2d46b9]", "from-[#0d73ec] to-[#1ed760]", "from-[#e13300] to-[#f59b23]"];
 

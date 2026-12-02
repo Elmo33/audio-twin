@@ -12,7 +12,7 @@ const copy = {
   },
   landing: {
     eyebrow: "Wrapped 2026",
-    title: "Your Audio Twin is out there.",
+    title: "Find your Spotify Wrapped Audio Twin",
     subtitle:
       "Wrapped matched you with one listener and told you nothing else. Type in what your card shows. When your twin does the same, you find each other.",
     cta: "Find my twin",

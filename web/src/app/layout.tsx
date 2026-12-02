@@ -2,16 +2,20 @@ import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
 import { BetaBanner, Footer, Header } from "@/components/SiteChrome";
 import { WebAnalytics } from "@/components/WebAnalytics";
+import { HOME_DESCRIPTION, HOME_TITLE, INDEXABLE, NOINDEX } from "@/lib/seo";
 import { PUBLIC_ORIGIN } from "@/lib/site";
 import "./globals.css";
 
 const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin", "latin-ext"], weight: ["400", "600", "700", "800", "900"] });
 
+const verification = process.env.GOOGLE_SITE_VERIFICATION;
+
 export const metadata: Metadata = {
   metadataBase: new URL(PUBLIC_ORIGIN),
-  title: "Audio Twin Finder — find the listener Wrapped matched you with",
-  description:
-    "Wrapped 2026 gave you an Audio Twin but no way to reach them. Enter what your card shows and find each other.",
+  title: { default: HOME_TITLE, template: "%s | Audio Twin" },
+  description: HOME_DESCRIPTION,
+  robots: INDEXABLE ? { index: true, follow: true } : NOINDEX,
+  ...(verification ? { verification: { google: verification } } : {}),
 };
 
 export const viewport: Viewport = { themeColor: "#121212" };

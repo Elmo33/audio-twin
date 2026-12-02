@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { NOINDEX } from "@/lib/seo";
 import { deleteMe } from "../actions";
 import { Avatar } from "@/components/Avatar";
 import { CopyButton } from "@/components/CopyButton";
@@ -8,7 +9,7 @@ import { ShareSearch } from "@/components/ShareSearch";
 import { currentUser, findCandidates, getProfiles, type Candidate } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
 
-export const metadata: Metadata = { title: "My twin matches" };
+export const metadata: Metadata = { title: "My twin matches", robots: NOINDEX };
 
 export default function MatchesPage() {
   return (
