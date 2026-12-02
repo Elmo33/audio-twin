@@ -35,7 +35,8 @@ export const norm = (s: string | null | undefined) =>
     .toLowerCase()
     .replace(/\(.*?\)|\[.*?\]/g, "")
     .replace(/\b(feat|ft|featuring)\b.*$/, "")
-    .replace(/[^a-z0-9\u0400-\u04ff\u3040-\u30ff\u4e00-\u9fff]+/g, "")
+    // keep letters in every script (Hangul, Greek, Arabic, ...), plus marks that scripts like Hindi need
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "")
     .trim();
 
 function compareConnection(a: Profile, b: Profile): FieldResult[] {
