@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { unstable_rethrow } from "next/navigation";
-import { submitProfiles, trackEvent } from "../actions";
+import { trackEvent } from "../actions";
 import { CityPicker } from "@/components/CityPicker";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
 import { fmt, t, type Dict } from "@/lib/copy";
@@ -254,10 +253,21 @@ export function FindFlow({ initial }: { initial?: Submission }) {
     setError(null);
     startTransition(async () => {
       try {
-        const res = await submitProfiles({ twin, me, alias, contact: contact || null, isAdult });
-        if (res) setError(res);
-      } catch (e) {
-        unstable_rethrow(e);
+        const body: Submission = { twin, me, alias, contact: contact || null, isAdult };
+        const res = await fetch("/api/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.ok) {
+          // Full load so a tab opened before a deploy picks up the new build.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.assign("/matches");
+          return;
+        }
+        setError(res.status === 422 && data?.error ? data : "generic");
+      } catch {
         setError("generic");
       }
     });
