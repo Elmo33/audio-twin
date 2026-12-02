@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import Link from "next/link";
 import { CityPicker } from "@/components/CityPicker";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
+import { ScreenshotFill } from "@/components/ScreenshotFill";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { DRAFT_VERSION, parseDraft, type Draft } from "@/lib/draft";
 import { RETRY_AFTER_SECONDS, jitter, retryAfterSeconds } from "@/lib/retry";
@@ -144,6 +145,8 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
   const signLabel = (v: (typeof STAR_SIGNS)[number]) => t.options.signs[v];
   const listenLabel = (v: (typeof LISTEN_TIMES)[number]) => t.options.listens[v];
 
+  const screenshotFill = <ScreenshotFill onFill={(fields) => setTwin((p) => ({ ...p, ...fields }))} />;
+
   const steps: Step[] = [
     {
       eyebrow: t.find.eyebrowTwin,
@@ -152,6 +155,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       missing: () => needTwin(["city", "age", "star_sign", "listens", "joined_month", "joined_year"]),
       body: (
         <>
+          {screenshotFill}
           <Field label={L.twinCity} hint={L.twinCityHint} req="required">
             <CityPicker value={twin.city} onChange={tw("city")} placeholder={L.cityPlaceholder} required />
           </Field>
@@ -171,6 +175,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       missing: () => needTwin(["artist_a", "artist_b"]),
       body: (
         <>
+          {screenshotFill}
           <p className="text-sm text-white/85">{L.connectionHint}</p>
           <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
             <Field label={L.hopFrom} req="required">
@@ -215,6 +220,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       missing: () => [],
       body: (
         <>
+          {screenshotFill}
           <p className="text-sm text-white/90">{L.giftedIntro}</p>
           <Field label={L.giftedSong} req="optional">
             <Text value={twin.gifted_song} onChange={tw("gifted_song")} placeholder={L.songTitle} />

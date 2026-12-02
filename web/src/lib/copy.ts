@@ -169,6 +169,16 @@ const copy = {
         "It doesn't have to be perfect. Matching works on a score, so if most of your answers are right, you'll still find each other.",
       start: "Start",
     },
+    screenshot: {
+      button: "📷 Fill in from screenshots",
+      reading: "Reading your screenshots…",
+      progress: "Read {x} of {y}…",
+      hint: "Pick any of your twin's 3 Wrapped screens, one or all at once. Read on your device, never uploaded or stored.",
+      filled: "Filled in {n} fields. Check them on each step before you continue.",
+      cityMissed: "Pick the city by hand.",
+      unread: "{n} screenshot(s) weren't an Audio Twin screen.",
+      failed: "Couldn't read these screenshots. Fill the card in by hand.",
+    },
     eyebrowTwin: "From your twin's card",
     eyebrowMe: "About you",
     titles: {
