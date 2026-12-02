@@ -6,6 +6,7 @@ import { trackEvent } from "../actions";
 import { CityPicker } from "@/components/CityPicker";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
 import { fmt, t, type Dict } from "@/lib/copy";
+import { DRAFT_VERSION, parseDraft, type Draft } from "@/lib/draft";
 import { RETRY_AFTER_SECONDS, jitter, retryAfterSeconds } from "@/lib/retry";
 import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, emptyProfile, type Profile, type Submission } from "@/lib/types";
 import { ME_MIN, TWIN_REQUIRED, meFilledCount, type SubmitError } from "@/lib/validate";
@@ -18,12 +19,10 @@ type TwinKey = (typeof TWIN_REQUIRED)[number];
 // tab closes. The contact field and consent are deliberately left out. submitKey is kept so a retry after
 // a reload still matches a save whose response was lost.
 const DRAFT_KEY = "find-draft";
-type Draft = { twin: Profile; me: Profile; alias: string; isAdult: boolean; step: number; submitKey: string | null };
 
 function readDraft(): Draft | null {
   try {
-    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null");
-    return d && typeof d === "object" && typeof d.step === "number" ? d : null;
+    return parseDraft(sessionStorage.getItem(DRAFT_KEY));
   } catch {
     return null;
   }
@@ -97,12 +96,12 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
     const d = readDraft();
     if (!d) return;
     /* eslint-disable react-hooks/set-state-in-effect -- reading browser storage after hydration */
-    setTwin({ ...emptyProfile, ...d.twin });
-    setMe({ ...emptyProfile, ...d.me });
-    setAlias(typeof d.alias === "string" ? d.alias : "");
-    setIsAdult(d.isAdult === true);
-    setStep(Math.max(0, Math.trunc(d.step)));
-    setSubmitKey(typeof d.submitKey === "string" ? d.submitKey : null);
+    setTwin(d.twin);
+    setMe(d.me);
+    setAlias(d.alias);
+    setIsAdult(d.isAdult);
+    setStep(d.step);
+    setSubmitKey(d.submitKey);
     setRestored(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [initial]);
@@ -110,7 +109,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
   useEffect(() => {
     if (initial || step < 0) return;
     try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ twin, me, alias, isAdult, step, submitKey } satisfies Draft));
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ v: DRAFT_VERSION, twin, me, alias, isAdult, step, submitKey } satisfies Draft));
     } catch {}
   }, [initial, twin, me, alias, isAdult, step, submitKey]);
 

@@ -5,7 +5,7 @@ import { sql } from "@/lib/db";
 import { SESSION_COOKIE, currentUser, hashToken, rateLimited } from "@/lib/data";
 import { increment } from "@/lib/analytics";
 import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
-import { MIN_AGE, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
+import { MIN_AGE, SUBMIT_KEY, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
 import type { Submission } from "@/lib/types";
 
 const RETENTION_DAYS = 60;
@@ -20,7 +20,6 @@ export const SAVE_DEADLINE_MS = 20_000;
 // (the first try's cookie never arrived). Only honoured for this long after the card was created:
 // retries come within minutes, and the window limits what a leaked key can do.
 const SUBMIT_KEY_TTL_SEC = 600;
-const SUBMIT_KEY = /^[A-Za-z0-9_-]{16,64}$/;
 
 class SaveTimeout extends Error {
   code = "SAVE_TIMEOUT";
