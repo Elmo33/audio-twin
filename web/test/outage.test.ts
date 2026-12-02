@@ -1,25 +1,50 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { RETRY_AFTER_SECONDS, jitter, retryAfterSeconds } from "@/lib/retry";
+import { CITY_SEARCH_DEADLINE_MS, CITY_SEARCH_TIMEOUT_MS, RETRY_AFTER_SECONDS, jitter, retryAfterSeconds } from "@/lib/retry";
 
 // Simulates the DB being unreachable for the routes under test. Everything else uses the real modules.
-const down = vi.hoisted(() => ({ on: false }));
+const down = vi.hoisted(() => ({ on: false, stall: false, cancelled: false }));
 vi.mock("@/lib/db", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/db")>();
   const sql = new Proxy(real.sql, {
     apply(target, self, args) {
       if (down.on) throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
+      // A pooler that stops answering: the query never settles, even once it's cancelled.
+      if (down.stall)
+        return {
+          signal(signal: AbortSignal) {
+            signal.addEventListener("abort", () => (down.cancelled = true), { once: true });
+            return new Promise(() => {});
+          },
+        };
       return Reflect.apply(target, self, args);
     },
   });
   return { sql };
 });
+// The stall test shortens the route's deadline so it doesn't wait the real one out. Every other test
+// keeps the real one: a live query can take longer than a few ms on a fresh connection.
+const deadline = vi.hoisted(() => ({ ms: 0 }));
+vi.mock("@/lib/retry", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/retry")>();
+  deadline.ms = real.CITY_SEARCH_DEADLINE_MS;
+  return {
+    ...real,
+    get CITY_SEARCH_DEADLINE_MS() {
+      return deadline.ms;
+    },
+  };
+});
 vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { GET: cities } = await import("@/app/api/cities/route");
+const realDeadline = deadline.ms;
 
 afterEach(() => {
   down.on = false;
+  down.stall = false;
+  down.cancelled = false;
+  deadline.ms = realDeadline;
 });
 
 describe("retry spacing", () => {
@@ -45,6 +70,19 @@ describe("when the DB is down", () => {
     expect(res.status).toBe(503);
     expect(res.headers.get("retry-after")).toBe("5");
     expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("city search answers 503 at its own deadline when the DB stalls, and cancels the query", async () => {
+    down.stall = true;
+    deadline.ms = 50;
+    const res = await cities(new NextRequest("http://localhost/api/cities?q=london"));
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBe("5");
+    expect(down.cancelled).toBe(true);
+  });
+
+  it("the picker waits longer than the route's deadline, so it gets the 503 instead of timing out first", () => {
+    expect(CITY_SEARCH_TIMEOUT_MS).toBeGreaterThan(CITY_SEARCH_DEADLINE_MS);
   });
 
   it("city search still works when it's up", async () => {

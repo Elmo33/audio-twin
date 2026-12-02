@@ -2,16 +2,16 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "@/lib/copy";
-import { jitter, retryAfterSeconds } from "@/lib/retry";
+import { CITY_SEARCH_TIMEOUT_MS, jitter, retryAfterSeconds } from "@/lib/retry";
 import type { City } from "@/lib/types";
 
 const cache = new Map<string, City[]>();
 // After a failed search, every picker on the page stops calling the API until this time, so
 // typing during an outage doesn't send a request per pause. Cached answers still show.
 let blockedUntil = 0;
-// A search normally answers in well under a second. One that takes this long is treated as an outage,
-// rather than leaving the picker waiting on a request that may never answer.
-const SEARCH_TIMEOUT_MS = 8_000;
+// A search normally answers in well under a second. One that takes CITY_SEARCH_TIMEOUT_MS is treated as
+// an outage, rather than leaving the picker waiting on a request that may never answer. It's longer than
+// the route's own DB deadline, so a struggling DB normally reaches the picker as a 503 with Retry-After.
 
 const flag = (cc: string) =>
   String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)));
@@ -110,7 +110,7 @@ export function CityPicker({
       const timeout = setTimeout(() => {
         timedOut = true;
         ctrl.abort();
-      }, SEARCH_TIMEOUT_MS);
+      }, CITY_SEARCH_TIMEOUT_MS);
       try {
         const res = await fetch(`/api/cities?q=${encodeURIComponent(key)}`, { signal: ctrl.signal });
         retryAfter = res.headers.get("retry-after");
