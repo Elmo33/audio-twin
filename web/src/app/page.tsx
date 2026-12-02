@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { VisitTracker } from "@/components/VisitTracker";
 import { countSearchers } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
@@ -53,9 +53,15 @@ export default function Home() {
   );
 }
 
+// Cached so the most-visited page never waits on the database.
+async function cachedCount() {
+  "use cache";
+  cacheLife("minutes");
+  return countSearchers();
+}
+
 async function Counter({ t }: { t: Dict }) {
-  await connection();
-  const n = await countSearchers();
+  const n = await cachedCount();
   if (n < 5) return <p className="mt-4 h-5" />;
   return (
     <p className="mt-4 text-sm font-semibold text-white/90">

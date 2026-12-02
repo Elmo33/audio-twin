@@ -48,8 +48,15 @@ CREATE TABLE IF NOT EXISTS profiles (
   PRIMARY KEY (user_id, kind)
 );
 
-ALTER TABLE profiles ADD COLUMN IF NOT EXISTS shared_artists integer;
-ALTER TABLE profiles ADD COLUMN IF NOT EXISTS listening_age  text;
+-- ALTER TABLE locks the table even when the column exists, so only run it when needed.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'profiles' AND column_name = 'shared_artists') THEN
+    ALTER TABLE profiles ADD COLUMN shared_artists integer;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'profiles' AND column_name = 'listening_age') THEN
+    ALTER TABLE profiles ADD COLUMN listening_age text;
+  END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS users_created_idx ON users (created_at);
 
@@ -67,7 +74,11 @@ CREATE TABLE IF NOT EXISTS confirmations (
 );
 
 -- campaign slug from the allowlist in src/lib/campaigns.ts, or 'direct' / 'other'
-ALTER TABLE users ADD COLUMN IF NOT EXISTS campaign text NOT NULL DEFAULT 'direct';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'campaign') THEN
+    ALTER TABLE users ADD COLUMN campaign text NOT NULL DEFAULT 'direct';
+  END IF;
+END $$;
 
 -- one row per mutually confirmed pair (user_a < user_b), so the pair is counted once
 CREATE TABLE IF NOT EXISTS confirmed_pairs (

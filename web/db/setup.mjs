@@ -26,6 +26,10 @@ async function readCities() {
   return new TextDecoder().decode(files[`${DATASET}.txt`]);
 }
 
+// The schema's ALTER TABLEs take exclusive locks even when they're no-ops. Without a
+// timeout, one stuck deploy queues every app query behind it and the site hangs.
+await sql`SET lock_timeout = '5s'`;
+await sql`SET statement_timeout = '120s'`;
 await sql.file(new URL("./schema.sql", import.meta.url).pathname);
 console.log("schema ok");
 
