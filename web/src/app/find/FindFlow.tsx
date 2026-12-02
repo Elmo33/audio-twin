@@ -6,7 +6,7 @@ import { submitProfiles, trackEvent } from "../actions";
 import { CityPicker } from "@/components/CityPicker";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
 import { fmt, t, type Dict } from "@/lib/copy";
-import { LISTEN_TIMES, STAR_SIGNS, emptyProfile, type Profile, type Submission } from "@/lib/types";
+import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, emptyProfile, type Profile, type Submission } from "@/lib/types";
 import { ME_MIN, TWIN_REQUIRED, meFilledCount, type SubmitError } from "@/lib/validate";
 
 const YEARS = Array.from({ length: new Date().getFullYear() - 2007 }, (_, i) => new Date().getFullYear() - i);
@@ -84,6 +84,7 @@ export function FindFlow({ initial }: { initial?: Submission }) {
       missing: () => needTwin(["artist_a", "artist_b"]),
       body: (
         <>
+          <p className="text-sm text-white/85">{L.connectionHint}</p>
           <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
             <Field label={L.hopFrom} req="required">
               <Text value={twin.artist_a} onChange={tw("artist_a")} placeholder={L.artist} required />
@@ -93,9 +94,17 @@ export function FindFlow({ initial }: { initial?: Submission }) {
               <Text value={twin.artist_b} onChange={tw("artist_b")} placeholder={L.artist} required />
             </Field>
           </div>
-          <Field label={L.genre} req="optional">
-            <Text value={twin.genre} onChange={tw("genre")} placeholder={L.genrePlaceholder} />
+          <Field label={L.sharedArtists} hint={L.sharedArtistsHint} req="optional">
+            <Num value={twin.shared_artists} onChange={tw("shared_artists")} placeholder="13" min={1} max={100} />
           </Field>
+          <ChipField
+            label={L.listeningAge}
+            req="optional"
+            options={LISTENING_AGES}
+            value={twin.listening_age}
+            onChange={tw("listening_age")}
+            render={(v) => v}
+          />
           <p className="pt-2 text-sm font-semibold text-white/85">{L.playedLine}</p>
           <Field label={L.song} req="optional">
             <Text value={twin.song} onChange={tw("song")} placeholder={L.songTitle} />
@@ -105,6 +114,9 @@ export function FindFlow({ initial }: { initial?: Submission }) {
           </Field>
           <Field label={L.moreThan} req="optional">
             <Num value={twin.play_threshold} onChange={tw("play_threshold")} placeholder="50" min={1} />
+          </Field>
+          <Field label={L.genre} req="optional">
+            <Text value={twin.genre} onChange={tw("genre")} placeholder={L.genrePlaceholder} />
           </Field>
         </>
       ),

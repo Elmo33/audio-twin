@@ -1,4 +1,4 @@
-import { LISTEN_TIMES, STAR_SIGNS, type Profile } from "./types";
+import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, type Profile } from "./types";
 
 /** Twin card fields the server rejects when blank. */
 export const TWIN_REQUIRED = [
@@ -45,6 +45,8 @@ export function cleanProfile(p: Partial<Profile> | undefined): Profile {
     song: str(p?.song),
     song_artist: str(p?.song_artist),
     play_threshold: int(p?.play_threshold, 1, 100000),
+    shared_artists: int(p?.shared_artists, 1, 100),
+    listening_age: oneOf(p?.listening_age, LISTENING_AGES),
     gifted_song: str(p?.gifted_song),
     gifted_artist: str(p?.gifted_artist),
     gifted_plays: int(p?.gifted_plays, 1, 100000),

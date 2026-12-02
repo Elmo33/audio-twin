@@ -7,6 +7,8 @@ export const LISTEN_TIMES = [
   "Early morning", "Morning", "Afternoon", "Early evening", "Evening", "Late night",
 ] as const;
 
+export const LISTENING_AGES = ["10s", "20s", "30s", "40s", "50s", "60s"] as const;
+
 /** Canonical stored values. Labels are translated in the UI; these never change with language. */
 export type StarSign = (typeof STAR_SIGNS)[number];
 export type ListenTime = (typeof LISTEN_TIMES)[number];
@@ -26,6 +28,8 @@ export type Profile = {
   song: string | null;
   song_artist: string | null;
   play_threshold: number | null;
+  shared_artists: number | null;
+  listening_age: string | null;
   gifted_song: string | null;
   gifted_artist: string | null;
   gifted_plays: number | null;
@@ -36,6 +40,7 @@ export const emptyProfile = (): Profile => ({
   joined_month: null, joined_year: null,
   artist_a: null, artist_b: null, genre: null,
   song: null, song_artist: null, play_threshold: null,
+  shared_artists: null, listening_age: null,
   gifted_song: null, gifted_artist: null, gifted_plays: null,
 });
 

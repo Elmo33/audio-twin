@@ -63,6 +63,19 @@ function compareConnection(a: Profile, b: Profile): FieldResult[] {
     }
   }
 
+  if (a.shared_artists != null && b.shared_artists != null) {
+    out.push({
+      key: "shared_artists",
+      weight: 6,
+      ok: a.shared_artists === b.shared_artists,
+      detail: String(b.shared_artists),
+    });
+  }
+
+  if (a.listening_age && b.listening_age) {
+    out.push({ key: "listening_age", weight: 2, ok: a.listening_age === b.listening_age, detail: b.listening_age });
+  }
+
   if (a.genre && b.genre) {
     out.push({ key: "genre", weight: 4, ok: norm(a.genre) === norm(b.genre), detail: b.genre });
   }

@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS profiles (
   PRIMARY KEY (user_id, kind)
 );
 
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS shared_artists integer;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS listening_age  text;
+
 CREATE INDEX IF NOT EXISTS users_created_idx ON users (created_at);
 
 CREATE TABLE IF NOT EXISTS rate_limits (
