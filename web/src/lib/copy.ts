@@ -232,6 +232,13 @@ const copy = {
       generic: "Something went wrong. Your answers are still here — try again.",
     },
   },
+  outage: {
+    title: "We're having trouble right now",
+    body: "Something went wrong on our side. It's usually temporary, and anything you already saved is safe.",
+    retry: "Try again",
+    home: "Back to home",
+    reference: "Reference: {id}",
+  },
   options: {
     signs: {
       Aries: "Aries", Taurus: "Taurus", Gemini: "Gemini", Cancer: "Cancer", Leo: "Leo", Virgo: "Virgo",
