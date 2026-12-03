@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "@/lib/db";
-import { findCandidates, type User } from "@/lib/data";
+import { KEEP_PER_RANKING, findCandidates, type User } from "@/lib/data";
 
 const CITIES = [
   { id: 990001, name: "Springfield", country: "US", lat: 39.8, lon: -89.64 }, // Illinois
@@ -9,17 +9,39 @@ const CITIES = [
   { id: 990003, name: "Seattle", country: "US", lat: 47.61, lon: -122.33 },
   { id: 990004, name: "Miami", country: "US", lat: 25.77, lon: -80.19 },
   { id: 990005, name: "Chicago", country: "US", lat: 41.88, lon: -87.63 },
+  { id: 990006, name: "Tacoma", country: "US", lat: 47.25, lon: -122.44 },
+  { id: 990007, name: "Denver", country: "US", lat: 39.74, lon: -104.99 },
+  { id: 990008, name: "Atlanta", country: "US", lat: 33.75, lon: -84.39 },
+  { id: 990009, name: "Portland", country: "US", lat: 45.52, lon: -122.68 },
+  { id: 990010, name: "Boston", country: "US", lat: 42.36, lon: -71.06 },
 ];
 
-async function makeUser(twinCity: number, meCity: number): Promise<User> {
-  const token = randomUUID();
-  const [{ id }] = await sql<{ id: string }[]>`
-    INSERT INTO users (token_hash, alias) VALUES (${token}, 'cand-test') RETURNING id`;
-  for (const [kind, city] of [["twin", twinCity], ["me", meCity]] as const) {
-    await sql`INSERT INTO profiles (user_id, kind, city_id, age, joined_year) VALUES (${id}, ${kind}, ${city}, 25, 2015)`;
-  }
-  return { id, alias: "cand-test", contact: null, is_adult: false, token };
+type Fields = Record<string, string | number | null>;
+type Person = { twinCity: number; meCity: number; twin?: Fields; me?: Fields };
+
+/** Inserts everyone in a few statements, so a test can fill a city with hundreds of people. */
+async function makeUsers(people: Person[]): Promise<User[]> {
+  const users = people.map(() => ({ token_hash: randomUUID(), alias: "cand-test" }));
+  const ids = await sql<{ id: string; token_hash: string }[]>`
+    INSERT INTO users ${sql(users)} RETURNING id, token_hash`;
+  const idOf = new Map(ids.map((r) => [r.token_hash, r.id]));
+  const blank = {
+    age: null, star_sign: null, listens: null, joined_month: null, joined_year: null,
+    artist_a: null, artist_b: null, shared_artists: null,
+  };
+  const profiles = people.flatMap((p, i) => {
+    const user_id = idOf.get(users[i].token_hash)!;
+    return [
+      { ...blank, user_id, kind: "twin", city_id: p.twinCity, ...(p.twin ?? { age: 25, joined_year: 2015 }) },
+      { ...blank, user_id, kind: "me", city_id: p.meCity, ...(p.me ?? { age: 25, joined_year: 2015 }) },
+    ];
+  });
+  await sql`INSERT INTO profiles ${sql(profiles)}`;
+  return users.map((u) => ({ id: idOf.get(u.token_hash)!, alias: u.alias, contact: null, is_adult: false, token: u.token_hash }));
 }
+
+const makeUser = async (twinCity: number, meCity: number, twin?: Fields, me?: Fields) =>
+  (await makeUsers([{ twinCity, meCity, twin, me }]))[0];
 
 describe("candidate search", () => {
   beforeAll(async () => {
@@ -44,5 +66,57 @@ describe("candidate search", () => {
     const ids = (await findCandidates(me)).map((c) => c.id);
     expect(ids).toContain(twin.id);
     expect(ids).not.toContain(stranger.id);
+  });
+
+  // Each test below uses its own pair of cities, far from the others', so their crowds don't mix.
+  const card = { age: 31, star_sign: "Leo", listens: "Morning", joined_month: 4, joined_year: 2013, artist_a: "Bon Iver", artist_b: "Big Thief" };
+  const self = { age: 27, star_sign: "Libra", joined_year: 2016 };
+
+  it("keeps the real twin when a city holds more people than the search loads", async () => {
+    // Each of these agrees with my card on one thing, so without ranking any of them could fill the list.
+    const crowd = await makeUsers(
+      Array.from({ length: KEEP_PER_RANKING * 2 + 100 }, () => ({
+        twinCity: 990004, meCity: 990006, twin: {}, me: { star_sign: "Leo" },
+      })),
+    );
+    const me = await makeUser(990006, 990004, card, self);
+    const twin = await makeUser(990004, 990006, { ...self, joined_month: 9, listens: "Evening", artist_a: "big thief", artist_b: "Bon  Iver!" }, {
+      age: 30, star_sign: "Leo", joined_year: 2013,
+    });
+
+    const found = await findCandidates(me);
+    expect(found.length).toBeGreaterThanOrEqual(KEEP_PER_RANKING);
+    expect(found.length).toBeLessThanOrEqual(KEEP_PER_RANKING * 2);
+    expect(found[0].id).toBe(twin.id);
+    expect(found[0].result.mutual).toBe(true);
+    expect(crowd.map((c) => c.id)).toEqual(expect.arrayContaining([found[1].id]));
+  });
+
+  it("keeps a twin who mistyped both artists, behind a crowd that shares them", async () => {
+    // Same artists as my card and nothing else to compare: each outranks the twin once artists count.
+    await makeUsers(
+      Array.from({ length: KEEP_PER_RANKING + 50 }, () => ({
+        twinCity: 990008, meCity: 990007, twin: { artist_a: "Bon Iver", artist_b: "Big Thief" }, me: {},
+      })),
+    );
+    const me = await makeUser(990007, 990008, card, self);
+    const twin = await makeUser(990008, 990007, { ...self, joined_month: 9, listens: "Evening", artist_a: "Bonny Bear", artist_b: "Large Thief" }, {
+      age: 31, star_sign: "Leo", joined_year: 2013,
+    });
+
+    expect((await findCandidates(me)).map((c) => c.id)).toContain(twin.id);
+  });
+
+  it("counts a card that names one of my artists twice as sharing one artist, not both", async () => {
+    const me = await makeUser(990009, 990010, card, self);
+    // The crowd shares one artist too, and edges ahead on listening time: only a full pair beats it.
+    const crowd = { twinCity: 990010, meCity: 990009, twin: { artist_a: "Bon Iver", artist_b: "Else" }, me: { listens: "Morning" } };
+    await makeUsers(Array.from({ length: KEEP_PER_RANKING * 2 }, () => crowd));
+    const both = await makeUser(990010, 990009, { artist_a: "Big Thief", artist_b: "Bon Iver" }, {});
+    const twice = await makeUser(990010, 990009, { artist_a: "Bon Iver", artist_b: "bon iver" }, {});
+
+    const ids = (await findCandidates(me)).map((c) => c.id);
+    expect(ids).toContain(both.id);
+    expect(ids).not.toContain(twice.id);
   });
 });

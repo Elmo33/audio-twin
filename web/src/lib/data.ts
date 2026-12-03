@@ -109,6 +109,13 @@ async function candidatesFor(userId: string): Promise<Candidate[]> {
 }
 
 /**
+ * How many people each of the search's two rankings keeps (see the query in computeCandidates), so a
+ * list holds at most twice this. Far more than anyone reads, and it keeps the cost of loading and
+ * scoring full cards the same in a city with a hundred people as in one with a hundred thousand.
+ */
+export const KEEP_PER_RANKING = 150;
+
+/**
  * The live search, never cached. Anything that is counted or can't be undone (the perfect-match
  * counter) must use this, not findCandidates: the cached list can be minutes old, and the other
  * person's edits don't clear it.
@@ -128,10 +135,15 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
     }[]
   >`
     WITH mt AS (
-      SELECT c.geog, lower(c.name) AS name, c.country FROM profiles p JOIN cities c ON c.id = p.city_id
+      SELECT c.geog, lower(c.name) AS name, c.country,
+        p.age, p.star_sign, p.listens, p.joined_month, p.joined_year, p.artist_a, p.artist_b,
+        p.shared_artists, p.listening_age, p.play_threshold
+      FROM profiles p JOIN cities c ON c.id = p.city_id
       WHERE p.user_id = ${userId} AND p.kind = 'twin'
     ), mm AS (
-      SELECT c.geog, lower(c.name) AS name, c.country FROM profiles p JOIN cities c ON c.id = p.city_id
+      SELECT c.geog, lower(c.name) AS name, c.country,
+        p.age, p.star_sign, p.listens, p.joined_month, p.joined_year
+      FROM profiles p JOIN cities c ON c.id = p.city_id
       WHERE p.user_id = ${userId} AND p.kind = 'me'
     ), my AS (
       SELECT
@@ -146,10 +158,57 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
     ), near_me AS (
       SELECT c.id FROM cities c, mm
       WHERE ST_DWithin(c.geog, mm.geog, ${RADIUS_KM * 1000}) OR (lower(c.name) = mm.name AND c.country = mm.country)
+    ),
+    -- Everyone in range is ranked before any cut, so a busy city can't push a real twin out. The
+    -- ranking reads only profiles_match_idx and the artist indexes, never the rows themselves, and
+    -- uses the weights in match.ts: agree adds, conflict subtracts, blank is skipped.
+    -- It only picks who gets loaded. scoreMatch still decides what is shown.
+    by_my_card AS (  -- my card against what they say about themselves
+      SELECT p.user_id,
+        CASE WHEN p.age IS NULL OR mt.age IS NULL THEN 0 WHEN abs(p.age - mt.age) <= 1 THEN 4 ELSE -4 END
+        + CASE WHEN p.star_sign IS NULL OR mt.star_sign IS NULL THEN 0 WHEN p.star_sign = mt.star_sign THEN 4 ELSE -4 END
+        + CASE WHEN p.joined_year IS NULL OR mt.joined_year IS NULL THEN 0 WHEN p.joined_year = mt.joined_year THEN 3 ELSE -3 END
+        + CASE WHEN p.joined_month IS NULL OR mt.joined_month IS NULL THEN 0 WHEN p.joined_month = mt.joined_month THEN 2 ELSE -2 END
+        + CASE WHEN p.listens IS NULL OR mt.listens IS NULL THEN 0 WHEN p.listens = mt.listens THEN 1 ELSE -1 END AS score
+      FROM profiles p, mt
+      WHERE p.kind = 'me' AND p.city_id IN (SELECT id FROM near_twin)
+    ), by_their_card AS (  -- their card against what I say about myself, and against my card's numbers
+      SELECT p.user_id,
+        CASE WHEN p.age IS NULL OR mm.age IS NULL THEN 0 WHEN abs(p.age - mm.age) <= 1 THEN 4 ELSE -4 END
+        + CASE WHEN p.star_sign IS NULL OR mm.star_sign IS NULL THEN 0 WHEN p.star_sign = mm.star_sign THEN 4 ELSE -4 END
+        + CASE WHEN p.joined_year IS NULL OR mm.joined_year IS NULL THEN 0 WHEN p.joined_year = mm.joined_year THEN 3 ELSE -3 END
+        + CASE WHEN p.joined_month IS NULL OR mm.joined_month IS NULL THEN 0 WHEN p.joined_month = mm.joined_month THEN 2 ELSE -2 END
+        + CASE WHEN p.listens IS NULL OR mm.listens IS NULL THEN 0 WHEN p.listens = mm.listens THEN 1 ELSE -1 END
+        + CASE WHEN p.shared_artists IS NULL OR mt.shared_artists IS NULL THEN 0 WHEN p.shared_artists = mt.shared_artists THEN 6 ELSE -6 END
+        + CASE WHEN p.listening_age IS NULL OR mt.listening_age IS NULL THEN 0 WHEN p.listening_age = mt.listening_age THEN 2 ELSE -2 END
+        + CASE WHEN p.play_threshold IS NULL OR mt.play_threshold IS NULL THEN 0 WHEN p.play_threshold = mt.play_threshold THEN 2 ELSE -2 END AS score
+      FROM profiles p, mm, mt
+      WHERE p.kind = 'twin' AND p.city_id IN (SELECT id FROM near_me)
+    ), my_artists AS (
+      SELECT DISTINCT k FROM mt, LATERAL (VALUES (artist_key(mt.artist_a)), (artist_key(mt.artist_b))) v(k)
+      WHERE k <> ''
+    ), same_artists AS (  -- cards anywhere that name one or both of my card's artists
+      -- A card has at most one row per branch. Two rows with the same key are one artist named
+      -- twice, which shares one artist with my card, not two. The key is taken from my side so
+      -- both branches stay index-only scans.
+      SELECT user_id, CASE WHEN count(*) = 2 AND min(k) <> max(k) THEN 2 ELSE 1 END AS hits FROM (
+        SELECT m.k, p.user_id FROM my_artists m JOIN profiles p ON p.kind = 'twin' AND artist_key(p.artist_a) = m.k
+        UNION ALL
+        SELECT m.k, p.user_id FROM my_artists m JOIN profiles p ON p.kind = 'twin' AND artist_key(p.artist_b) = m.k
+      ) x GROUP BY user_id
+    ), ranked AS (
+      SELECT user_id,
+        coalesce(a.score, 0) + coalesce(b.score, 0) AS fields,
+        -- as in compareConnection: both artists agree, neither does, or one does (skipped as a likely typo)
+        CASE coalesce(s.hits, 0) WHEN 0 THEN -8 WHEN 1 THEN 0 ELSE 8 END AS artists
+      FROM by_my_card a FULL JOIN by_their_card b USING (user_id) LEFT JOIN same_artists s USING (user_id)
+      WHERE user_id <> ${userId}
     ), cand AS (
-      SELECT user_id FROM profiles WHERE kind = 'me' AND city_id IN (SELECT id FROM near_twin)
+      (SELECT user_id FROM ranked ORDER BY fields + artists DESC, user_id LIMIT ${KEEP_PER_RANKING})
       UNION
-      SELECT user_id FROM profiles WHERE kind = 'twin' AND city_id IN (SELECT id FROM near_me)
+      -- A twin who mistyped both artists ranks below everyone who shares one by chance, so the
+      -- other fields get a ranking of their own.
+      (SELECT user_id FROM ranked ORDER BY fields DESC, user_id LIMIT ${KEEP_PER_RANKING})
     )
     SELECT u.id, u.alias,
       to_jsonb(bt) - 'user_id' - 'kind' - 'city_id'
@@ -171,9 +230,8 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
       CASE WHEN lower(ct.name) = my.me_name AND ct.country = my.me_country THEN 0
         ELSE ST_Distance(ct.geog, my.me_geog) / 1000 END AS theirs
     ) d
-    WHERE u.id IN (SELECT user_id FROM cand) AND u.id <> ${userId}
-      AND (d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM})
-    LIMIT 2000`;
+    WHERE u.id IN (SELECT user_id FROM cand)
+      AND (d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM})`;
 
   return rows
     .map((r) => ({
@@ -188,7 +246,9 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
       (a, b) =>
         Number(b.result.mutual) - Number(a.result.mutual) ||
         b.result.ratio - a.result.ratio ||
-        b.result.compared - a.result.compared,
+        b.result.compared - a.result.compared ||
+        // the query returns rows in no set order: without this, ties would reshuffle between visits
+        (a.id < b.id ? -1 : 1),
     );
 }
 
