@@ -6,6 +6,7 @@ import { cacheLife } from "next/cache";
 import { CampaignRef } from "@/components/CampaignRef";
 import { countPerfectPairs, countSearchers } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
+import { FEATURED_POST_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
@@ -59,6 +60,27 @@ export default function Home() {
         <Link href="/how-it-works" prefetch={false} className="mt-4 inline-block rounded text-sm font-bold text-muted hover:text-white">
           {t.landing.howMore}
         </Link>
+      </section>
+
+      <section className="rounded-xl bg-elevated p-6 sm:p-8">
+        <h2 className="text-xl font-bold">{t.landing.realTitle}</h2>
+        <figure className="mt-3 max-w-2xl space-y-2 border-l-4 border-accent pl-4">
+          {t.landing.realLines.map((l) => (
+            <p key={l}>{l}</p>
+          ))}
+          <p className="font-semibold text-white">🎧 {t.landing.realSong}</p>
+          <p className="text-muted">{t.landing.realBody}</p>
+        </figure>
+        {FEATURED_POST_URL && (
+          <a
+            href={FEATURED_POST_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-block rounded text-sm font-bold text-muted hover:text-white"
+          >
+            {t.landing.realLink}
+          </a>
+        )}
       </section>
 
       <section className="rounded-xl bg-elevated p-6 sm:p-8">
