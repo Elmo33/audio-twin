@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { navigation } from "next/cache";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
+import { getMatchStats } from "@/lib/stats";
 import { deleteMe } from "../actions";
 import { Avatar } from "@/components/Avatar";
 import { CopyButton } from "@/components/CopyButton";
@@ -25,6 +26,9 @@ export default function MatchesPage() {
   );
 }
 
+// Below this, a number reads as an empty site, so the box keeps its wording without one.
+const COME_BACK_MIN_COUNT = 5;
+
 async function Matches() {
   // Everything below reads the session, so it waits for the click. Prefetches of /matches (the header
   // links to it from every page) are then served from static output instead of running this per page view.
@@ -42,7 +46,7 @@ async function Matches() {
     );
   }
 
-  const [candidates, mine] = await Promise.all([findCandidates(user), getProfiles(user.id)]);
+  const [candidates, mine, stats] = await Promise.all([findCandidates(user), getProfiles(user.id), getMatchStats()]);
   const mutual = candidates.filter((c) => c.result.mutual);
   const possible = candidates.filter((c) => !c.result.mutual);
   const twinCardCity = mine?.twin.city?.name ?? null;
@@ -51,7 +55,11 @@ async function Matches() {
     // Most people submit once and never return, so this doubles as the reason to come back.
     <section className="rounded-xl border border-[#ff6ad5]/30 bg-elevated p-5 sm:p-6">
       <h2 className="text-lg font-bold">{t.matches.comeBackTitle}</h2>
-      <p className="mt-1 max-w-xl">{t.matches.comeBackBody}</p>
+      <p className="mt-1 max-w-xl">
+        {stats && stats.waiting >= COME_BACK_MIN_COUNT
+          ? fmt(t.matches.comeBackBodyCount, { n: stats.waiting.toLocaleString() })
+          : t.matches.comeBackBody}
+      </p>
       <p className="mt-3 max-w-xl text-sm text-muted">
         {t.matches.comeBackLinkHint} {t.matches.privateBody}
       </p>

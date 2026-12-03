@@ -1,0 +1,114 @@
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { countPerfectPairs, countSearchers } from "./data";
+import { sql } from "./db";
+import { RADIUS_KM, isPerfect, scoreMatch } from "./match";
+import type { Profile } from "./types";
+
+export type MatchStats = {
+  /** people with a card right now */
+  searchers: number;
+  /** perfect pairs that have both confirmed, ever (the home page counter; outlives deleted cards) */
+  met: number;
+  /** perfect pairs on the site right now where at least one of the two hasn't confirmed */
+  waiting: number;
+  /** perfect pairs on the site right now, met or not */
+  perfectNow: number;
+};
+
+// The same loose artist comparison norm() makes in match.ts, done in SQL so the database can pair up
+// cards by it: accents, brackets, "feat. …", spaces and punctuation don't count. It only picks which
+// pairs get scored; scoreMatch then decides, exactly as on the match page.
+const ARTIST = (col: string) => `
+  regexp_replace(regexp_replace(lower(unaccent(regexp_replace(p.${col}, '\\(.*?\\)|\\[.*?\\]', '', 'g'))),
+    '\\m(feat|ft|featuring)\\M.*$', ''), '[[:space:][:punct:]]+', '', 'g')`;
+
+/**
+ * Every pair on the site that's a perfect match right now (see isPerfect), with whether each has
+ * confirmed. A perfect pair always names the same two top artists, so cards are paired up by those
+ * first, then by distance, and only those pairs are scored. Bounded by a statement timeout, so a
+ * slow run fails quietly instead of tying up the database.
+ */
+export async function findPerfectPairs(): Promise<{ a: string; b: string; met: boolean }[]> {
+  const rows = await sql.begin(async (tx) => {
+    await tx`SET LOCAL statement_timeout = '20s'`;
+    return tx<
+      {
+        a: string;
+        b: string;
+        a_twin: Profile;
+        a_me: Profile;
+        b_twin: Profile;
+        b_me: Profile;
+        d_mine: number;
+        d_theirs: number;
+        met: boolean;
+      }[]
+    >`
+      WITH twin AS MATERIALIZED (
+        SELECT p.user_id, p.city_id,
+          least(x.a, x.b) || '|' || greatest(x.a, x.b) AS akey,
+          jsonb_strip_nulls(to_jsonb(p) - 'user_id' - 'kind' - 'city_id') AS profile
+        FROM profiles p
+        CROSS JOIN LATERAL (SELECT ${tx.unsafe(ARTIST("artist_a"))} AS a, ${tx.unsafe(ARTIST("artist_b"))} AS b) x
+        WHERE p.kind = 'twin' AND x.a <> '' AND x.b <> ''
+      )
+      SELECT at.user_id AS a, bt.user_id AS b,
+        at.profile AS a_twin, bt.profile AS b_twin,
+        jsonb_strip_nulls(to_jsonb(am) - 'user_id' - 'kind' - 'city_id') AS a_me,
+        jsonb_strip_nulls(to_jsonb(bm) - 'user_id' - 'kind' - 'city_id') AS b_me,
+        d.mine AS d_mine, d.theirs AS d_theirs,
+        EXISTS (SELECT 1 FROM confirmed_pairs cp WHERE cp.user_a = at.user_id AND cp.user_b = bt.user_id) AS met
+      FROM twin at
+      JOIN twin bt ON bt.akey = at.akey AND bt.user_id > at.user_id
+      JOIN profiles am ON am.user_id = at.user_id AND am.kind = 'me'
+      JOIN profiles bm ON bm.user_id = bt.user_id AND bm.kind = 'me'
+      JOIN cities c_at ON c_at.id = at.city_id
+      JOIN cities c_bt ON c_bt.id = bt.city_id
+      JOIN cities c_am ON c_am.id = am.city_id
+      JOIN cities c_bm ON c_bm.id = bm.city_id
+      -- distances as in computeCandidates: a same-named city in the same country counts as 0
+      CROSS JOIN LATERAL (SELECT
+        CASE WHEN lower(c_at.name) = lower(c_bm.name) AND c_at.country = c_bm.country THEN 0
+             ELSE ST_Distance(c_at.geog, c_bm.geog) / 1000 END AS mine,
+        CASE WHEN lower(c_bt.name) = lower(c_am.name) AND c_bt.country = c_am.country THEN 0
+             ELSE ST_Distance(c_bt.geog, c_am.geog) / 1000 END AS theirs
+      ) d
+      WHERE d.mine <= ${RADIUS_KM} AND d.theirs <= ${RADIUS_KM}`;
+  });
+  return rows
+    .filter((r) => isPerfect(scoreMatch(r.a_twin, r.a_me, r.b_twin, r.b_me, r.d_mine, r.d_theirs)))
+    .map((r) => ({ a: r.a, b: r.b, met: r.met }));
+}
+
+export async function computeMatchStats(): Promise<MatchStats> {
+  const [searchers, met, pairs] = await Promise.all([countSearchers(), countPerfectPairs(), findPerfectPairs()]);
+  return { searchers, met, waiting: pairs.filter((p) => !p.met).length, perfectNow: pairs.length };
+}
+
+/**
+ * The stats, shared by every page and instance and recomputed at most every 10 minutes, the same
+ * rhythm as the match lists. Null if they couldn't be computed: the pages then fall back to text
+ * without numbers.
+ */
+export async function getMatchStats(): Promise<MatchStats | null> {
+  try {
+    return await cachedStats();
+  } catch (err) {
+    console.error("match stats failed", err);
+    return null;
+  }
+}
+
+async function cachedStats(): Promise<MatchStats> {
+  "use cache: remote";
+  cacheTag("match-stats");
+  cacheLife({ stale: 60, revalidate: 600, expire: 3600 });
+  return computeMatchStats();
+}
+
+/** "1 in N" people with a card who already have a perfect twin on the site, or null if none. */
+export function oneIn(stats: MatchStats): number | null {
+  const withTwin = stats.perfectNow * 2;
+  return withTwin > 0 ? Math.max(1, Math.round(stats.searchers / withTwin)) : null;
+}

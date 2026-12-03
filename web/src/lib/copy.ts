@@ -46,7 +46,12 @@ const copy = {
     realSong: "Their song: “it's like i'm not even here” by mthu",
     realBody: "Audio Twin matched them. Yours could be anywhere.",
     realLink: "See the post on X →",
-    perfectMany: "{n} pairs of twins found a perfect match",
+    statsMet: "{n} pairs of perfect twins have found each other",
+    statsMetOne: "{n} pair of perfect twins has found each other",
+    statsWaiting: "{n} more perfect pairs are here and haven't found each other yet.",
+    statsWaitingOne: "{n} more perfect pair is here and hasn't found each other yet.",
+    statsCheck: "Is one of them you?",
+    statsOdds: "1 in {n} people here already has a perfect twin on the site.",
     howTitle: "How it works",
     steps: [
       { t: "Copy your card", d: "City, age, star sign, and the 'How you're connected' screen. Takes about two minutes." },
@@ -316,6 +321,8 @@ const copy = {
     colScore: "Score",
     fieldsCount: "{a}/{b} fields",
     comeBackTitle: "Come back and check 👀",
+    comeBackBodyCount:
+      "{n} pairs of perfect twins are on Audio Twin right now and still haven't found each other, because one of them never came back to look 😭. New cards arrive all the time, so check back in a day or two.",
     comeBackBody:
       "Some perfect twins are already on Audio Twin and still haven't found each other, because one of them never came back to look 😭. New cards arrive all the time, so check back in a day or two.",
     comeBackLinkHint: "Save your private link first.",
