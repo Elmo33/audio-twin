@@ -61,6 +61,30 @@ describe("mutual confirmation is counted exactly once", () => {
     expect(await pairCount()).toBe(1);
   });
 
+  it("counts a perfect pair once, and only when the pair is flagged perfect", async () => {
+    const perfectCount = async () =>
+      (await sql<{ n: number }[]>`
+        SELECT coalesce(sum(count), 0)::int AS n FROM analytics_daily
+        WHERE event = 'perfect_pair_confirmed' AND campaign = ${CAMPAIGN}`)[0].n;
+
+    const [a, b, c, d] = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+
+    // not perfect: counted as a pair, not as a perfect one
+    await confirmPair(a, b, CAMPAIGN, { perfect: false });
+    await confirmPair(b, a, CAMPAIGN, { perfect: false });
+    expect(await pairCount()).toBe(1);
+    expect(await perfectCount()).toBe(0);
+
+    // perfect: the first confirmation counts nothing, the second counts the pair once, retries add nothing
+    await confirmPair(c, d, CAMPAIGN, { perfect: true });
+    expect(await perfectCount()).toBe(0);
+    await confirmPair(d, c, CAMPAIGN, { perfect: true });
+    await confirmPair(d, c, CAMPAIGN, { perfect: true });
+    await confirmPair(c, d, CAMPAIGN, { perfect: true });
+    expect(await pairCount()).toBe(2);
+    expect(await perfectCount()).toBe(1);
+  });
+
   it("counts once per pair under concurrent confirmations and retries", async () => {
     const pairs = await Promise.all(Array.from({ length: 15 }, async () => [await makeUser(), await makeUser()] as const));
     await Promise.all(

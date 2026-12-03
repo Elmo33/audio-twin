@@ -4,7 +4,7 @@ import { HOME_DESCRIPTION, HOME_TITLE } from "@/lib/seo";
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
 import { CampaignRef } from "@/components/CampaignRef";
-import { countSearchers } from "@/lib/data";
+import { countPerfectPairs, countSearchers } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
 
 export const metadata: Metadata = {
@@ -40,6 +40,9 @@ export default function Home() {
         <Suspense fallback={<p className="mt-4 h-5" />}>
           <Counter t={t} />
         </Suspense>
+        <Suspense>
+          <PerfectCounter t={t} />
+        </Suspense>
       </section>
 
       <section>
@@ -71,6 +74,26 @@ async function cachedCount() {
   "use cache";
   cacheLife("minutes");
   return countSearchers();
+}
+
+async function cachedPerfectCount() {
+  "use cache";
+  cacheLife("minutes");
+  return countPerfectPairs();
+}
+
+// Unlike the searcher count, this shows from the first pair on: each one is a story.
+async function PerfectCounter({ t }: { t: Dict }) {
+  const n = await cachedPerfectCount();
+  if (n < 1) return null;
+  return (
+    <p className="mt-2 text-sm font-semibold text-white/90">
+      <span aria-hidden className="mr-2">
+        ✨
+      </span>
+      {n === 1 ? t.landing.perfectOne : fmt(t.landing.perfectMany, { n: n.toLocaleString() })}
+    </p>
+  );
 }
 
 async function Counter({ t }: { t: Dict }) {

@@ -9,8 +9,12 @@ export async function confirmPair(
   fromId: string,
   toId: string,
   campaign: string,
-  /** test seam: runs inside the transaction just before commit */
-  opts: { beforeCommit?: () => Promise<void> } = {},
+  opts: {
+    /** whether this pair is a perfect (mutual) match; counted once, together with the pair itself */
+    perfect?: boolean;
+    /** test seam: runs inside the transaction just before commit */
+    beforeCommit?: () => Promise<void>;
+  } = {},
 ) {
   const [a, b] = fromId < toId ? [fromId, toId] : [toId, fromId];
   const result = await sql.begin(async (tx) => {
@@ -26,7 +30,10 @@ export async function confirmPair(
       const inserted = await tx`
         INSERT INTO confirmed_pairs (user_a, user_b) VALUES (${a}, ${b})
         ON CONFLICT DO NOTHING RETURNING 1`;
-      if (inserted.length > 0) await increment(tx, "pair_confirmed", campaign);
+      if (inserted.length > 0) {
+        await increment(tx, "pair_confirmed", campaign);
+        if (opts.perfect) await increment(tx, "perfect_pair_confirmed", campaign);
+      }
       outcome = { mutual: true, counted: inserted.length > 0 };
     }
     await opts.beforeCommit?.();

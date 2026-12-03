@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
-import { SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, forgetAllCandidates } from "@/lib/data";
+import { SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, forgetAllCandidates, isPerfectMatch } from "@/lib/data";
 import { increment, isClientEvent } from "@/lib/analytics";
 import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
 import { confirmPair } from "@/lib/pairs";
@@ -17,7 +17,8 @@ export async function confirmTwin(otherId: string) {
   const user = await currentUser();
   if (!user || user.id === otherId || !UUID.test(otherId)) return;
   const [row] = await sql<{ campaign: string }[]>`SELECT campaign FROM users WHERE id = ${user.id}`;
-  await confirmPair(user.id, otherId, row?.campaign ?? "direct");
+  const perfect = await isPerfectMatch(user, otherId);
+  await confirmPair(user.id, otherId, row?.campaign ?? "direct", { perfect });
   refresh();
 }
 

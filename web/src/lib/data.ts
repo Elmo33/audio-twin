@@ -4,7 +4,7 @@ import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
 import type postgres from "postgres";
 import { sql } from "./db";
-import { RADIUS_KM, scoreMatch, type MatchResult } from "./match";
+import { RADIUS_KM, isPerfect, scoreMatch, type MatchResult } from "./match";
 import type { Profile } from "./types";
 
 export const SESSION_COOKIE = "twin_token";
@@ -183,6 +183,21 @@ async function candidatesFor(userId: string): Promise<Candidate[]> {
     );
 }
 
+/**
+ * Whether `otherId` is a perfect match for `user` (see isPerfect in match.ts): every field both sides
+ * filled in agrees in both directions, and the connection screen is strong enough to count. Same
+ * scoring as the match page.
+ * Best effort: if scoring fails the pair simply isn't counted as perfect, and confirming still works.
+ */
+export async function isPerfectMatch(user: User, otherId: string): Promise<boolean> {
+  try {
+    const match = (await findCandidates(user)).find((c) => c.id === otherId);
+    return match ? isPerfect(match.result) : false;
+  } catch {
+    return false;
+  }
+}
+
 export async function getConfirmations(me: string, other: string) {
   const rows = await sql<{ from_user: string }[]>`
     SELECT from_user FROM confirmations
@@ -201,5 +216,13 @@ export async function getUserById(id: string) {
 
 export async function countSearchers(): Promise<number> {
   const [{ n }] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users`;
+  return n;
+}
+
+/** Lifetime number of confirmed pairs that were perfect matches. Counters outlive deleted user data. */
+export async function countPerfectPairs(): Promise<number> {
+  const [{ n }] = await sql<{ n: number }[]>`
+    SELECT coalesce(sum(count), 0)::int AS n FROM analytics_daily
+    WHERE event IN ('perfect_pair_confirmed', 'perfect_pair_backfilled')`;
   return n;
 }
