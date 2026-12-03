@@ -5,6 +5,23 @@ export const INDEXABLE = process.env.VERCEL_ENV === "production";
 
 export const NOINDEX: Metadata["robots"] = { index: false, follow: false };
 
-export const HOME_TITLE = "Spotify Wrapped Audio Twin Finder | Audio Twin";
+export const SITE_NAME = "Audio Twin";
+
+export const HOME_TITLE = "Spotify Wrapped 2026 Audio Twin Finder | Audio Twin";
 export const HOME_DESCRIPTION =
   "Looking for the listener on your Spotify Wrapped Audio Twin card? Enter your card’s clues. If your twin joins too, you can both confirm the match.";
+
+// Keep the alt text in step with app/opengraph-image.alt.txt.
+const SHARE_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "Find your Wrapped 2026 Audio Twin" };
+
+/**
+ * Canonical URL and link-preview tags for a public page. A page that sets `openGraph` replaces the
+ * layout's whole object, preview image included, so the image is repeated here.
+ */
+export function publicPage(path: string, title: string, description: string, type: "website" | "article" = "website"): Metadata {
+  return {
+    description,
+    alternates: { canonical: path },
+    openGraph: { url: path, title, description, siteName: SITE_NAME, type, images: [SHARE_IMAGE] },
+  };
+}

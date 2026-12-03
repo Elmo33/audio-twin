@@ -8,5 +8,7 @@ export const X_HANDLE: string | null = "AudioTwinApp";
 
 export const X_URL = X_HANDLE ? `https://x.com/${X_HANDLE}` : null;
 
+export const REPO_URL = "https://github.com/Elmo33/audio-twin";
+
 /** The X post shown as a quote on the home page (the real match, with no names or places). */
 export const FEATURED_POST_URL: string | null = "https://x.com/AudioTwinApp/status/2128306495263539464";

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { CityPicker } from "@/components/CityPicker";
+import { FindIntro } from "./FindIntro";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { DRAFT_VERSION, parseDraft, type Draft } from "@/lib/draft";
@@ -317,35 +318,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
     },
   ];
 
-  if (step === -1) {
-    return (
-      <div className="mx-auto w-full max-w-md px-4 pb-10">
-        <section className="animate-[fadeIn_.35s_ease-out] rounded-2xl bg-gradient-to-br from-[#7b2ff7] via-[#c23cc9] to-[#ff6a3d] p-6 shadow-2xl">
-          <h1 className="text-3xl font-black leading-tight tracking-tight">{t.find.intro.title}</h1>
-          <p className="mt-4 text-white/95">{t.find.intro.body}</p>
-          <p className="mt-4 rounded-md bg-black/25 p-3 font-semibold">{t.find.intro.both}</p>
-          <p className="mt-4 text-white/95">
-            {t.find.intro.close}{" "}
-            <Link href="/how-it-works" target="_blank" prefetch={false} className="font-bold underline">
-              {t.common.howItWorks}
-            </Link>
-          </p>
-          <p className="mt-4 text-sm text-white/85">{t.find.intro.quick}</p>
-        </section>
-        <div className="mt-6 flex justify-end">
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => {
-              setStep(0);
-            }}
-          >
-            {t.find.intro.start}
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (step === -1) return <FindIntro onStart={() => setStep(0)} />;
 
   // A draft saved by an older version of the form can point past the last step.
   if (step >= steps.length) {

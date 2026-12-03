@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { t } from "@/lib/copy";
-import { X_URL } from "@/lib/site";
+import { REPO_URL, X_URL } from "@/lib/site";
 import { FooterSupport } from "@/components/SupportCard";
 
 export function BetaBanner() {
   return (
-    <div role="note" className="bg-[#2a2140] px-4 py-2 text-center text-xs leading-relaxed text-white/90 sm:text-sm">
+    // data-nosnippet: it's the first text on every page, and it shouldn't become the search result snippet.
+    <div role="note" data-nosnippet="" className="bg-[#2a2140] px-4 py-2 text-center text-xs leading-relaxed text-white/90 sm:text-sm">
       <span className="mr-2 rounded-full bg-[#ff6ad5] px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-black">
         {t.common.betaTag}
       </span>
@@ -51,7 +52,7 @@ export function Footer() {
         <Link href="/terms" prefetch={false} className="rounded underline hover:text-white">
           {t.common.terms}
         </Link>
-        <a href="https://github.com/Elmo33/audio-twin" className="rounded underline hover:text-white">
+        <a href={REPO_URL} className="rounded underline hover:text-white">
           {t.common.openSource}
         </a>
         {X_URL && (

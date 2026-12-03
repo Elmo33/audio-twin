@@ -1,19 +1,38 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { HOME_DESCRIPTION, HOME_TITLE } from "@/lib/seo";
+import { HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, publicPage } from "@/lib/seo";
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
 import { CampaignRef } from "@/components/CampaignRef";
+import { JsonLd } from "@/components/JsonLd";
 import { countPerfectPairs, countSearchers } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
-import { FEATURED_POST_URL } from "@/lib/site";
+import { FEATURED_POST_URL, PUBLIC_ORIGIN, REPO_URL, X_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
-  description: HOME_DESCRIPTION,
   // Campaign visits (/?ref=…) keep attribution client-side but declare the clean URL.
-  alternates: { canonical: "/" },
-  openGraph: { url: "/", title: HOME_TITLE, description: HOME_DESCRIPTION, siteName: "Audio Twin", type: "website" },
+  ...publicPage("/", HOME_TITLE, HOME_DESCRIPTION),
+};
+
+// Tells search engines the site's name (otherwise they may show the host) and which profiles are ours.
+const SITE_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": `${PUBLIC_ORIGIN}/#site`, url: `${PUBLIC_ORIGIN}/`, name: SITE_NAME, description: HOME_DESCRIPTION, inLanguage: "en" },
+    {
+      "@type": "WebApplication",
+      "@id": `${PUBLIC_ORIGIN}/#app`,
+      url: `${PUBLIC_ORIGIN}/`,
+      name: SITE_NAME,
+      description: HOME_DESCRIPTION,
+      applicationCategory: "SocialNetworkingApplication",
+      operatingSystem: "Any",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      sameAs: [X_URL, REPO_URL].filter(Boolean),
+    },
+  ],
 };
 
 const STEP_COLORS = ["from-[#1e3264] to-[#2d46b9]", "from-[#0d73ec] to-[#1ed760]", "from-[#e13300] to-[#f59b23]"];
@@ -21,6 +40,7 @@ const STEP_COLORS = ["from-[#1e3264] to-[#2d46b9]", "from-[#0d73ec] to-[#1ed760]
 export default function Home() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-4 pb-16 pt-4 sm:px-5 sm:pt-6">
+      <JsonLd data={SITE_LD} />
       <Suspense>
         <CampaignRef />
       </Suspense>
