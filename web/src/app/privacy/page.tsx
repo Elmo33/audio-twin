@@ -35,6 +35,10 @@ export default function Privacy() {
             which link brought you here (30 days), used only for aggregate counts.
           </li>
           <li>
+            <b>Missing city reports:</b> if you tell us a town is missing from the search, we keep the town, country and
+            region you typed and how many people reported it, not who did.
+          </li>
+          <li>
             <b>Abuse protection:</b> a one-way hash of your IP address for rate limiting, kept for up to 1 day.
           </li>
         </ul>

@@ -113,3 +113,17 @@ CREATE TABLE IF NOT EXISTS analytics_daily (
   count     integer NOT NULL,
   PRIMARY KEY (day, event, campaign)
 );
+
+-- "Can't find my city" reports from the city picker, merged by name and country. Aggregate counts
+-- only: nothing links a report to a person, a card or a network.
+CREATE TABLE IF NOT EXISTS city_reports (
+  name_key     text NOT NULL,
+  country_key  text NOT NULL,
+  name         text NOT NULL,
+  country      text NOT NULL,
+  region       text,
+  count        integer NOT NULL DEFAULT 1,
+  first_at     timestamptz NOT NULL DEFAULT now(),
+  last_at      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (name_key, country_key)
+);
