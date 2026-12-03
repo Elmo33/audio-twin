@@ -7,18 +7,28 @@ import { sql } from "@/lib/db";
 import { SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, isPerfectMatch } from "@/lib/data";
 import { increment, isClientEvent } from "@/lib/analytics";
 import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
-import { confirmPair } from "@/lib/pairs";
+import { confirmPair, type ConfirmKind } from "@/lib/pairs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const currentCampaign = async () => campaignFromCookie((await cookies()).get(CAMPAIGN_COOKIE)?.value);
 
 export async function confirmTwin(otherId: string) {
+  await confirmMatch(otherId, "twin");
+}
+
+/** "Not my twin, but let's be audio cousins": contacts unlock the same way, once both say yes. */
+export async function confirmCousin(otherId: string) {
+  await confirmMatch(otherId, "cousin");
+}
+
+async function confirmMatch(otherId: string, kind: ConfirmKind) {
   const user = await currentUser();
   if (!user || user.id === otherId || !UUID.test(otherId)) return;
   const [row] = await sql<{ campaign: string }[]>`SELECT campaign FROM users WHERE id = ${user.id}`;
-  const perfect = await isPerfectMatch(user, otherId);
-  await confirmPair(user.id, otherId, row?.campaign ?? "direct", { perfect });
+  // Only twin pairs can count as perfect, so cousins skip the scoring.
+  const perfect = kind === "twin" && (await isPerfectMatch(user, otherId));
+  await confirmPair(user.id, otherId, row?.campaign ?? "direct", { kind, perfect });
   refresh();
 }
 

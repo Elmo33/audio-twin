@@ -307,14 +307,14 @@ export async function isPerfectMatch(user: User, otherId: string): Promise<boole
   }
 }
 
+/** Who has said yes to whom, and how: "twin" or "cousin" (see confirmPair). Null where nobody has. */
 export async function getConfirmations(me: string, other: string) {
-  const rows = await sql<{ from_user: string }[]>`
-    SELECT from_user FROM confirmations
+  const rows = await sql<{ from_user: string; kind: "twin" | "cousin" }[]>`
+    SELECT from_user, kind FROM confirmations
     WHERE (from_user = ${me} AND to_user = ${other}) OR (from_user = ${other} AND to_user = ${me})`;
-  return {
-    iConfirmed: rows.some((r) => r.from_user === me),
-    theyConfirmed: rows.some((r) => r.from_user === other),
-  };
+  const mine = rows.find((r) => r.from_user === me)?.kind ?? null;
+  const theirs = rows.find((r) => r.from_user === other)?.kind ?? null;
+  return { iConfirmed: mine !== null, theyConfirmed: theirs !== null, mine, theirs };
 }
 
 /**
@@ -342,6 +342,13 @@ export async function getUserById(id: string) {
 
 export async function countSearchers(): Promise<number> {
   const [{ n }] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users`;
+  return n;
+}
+
+/** Lifetime number of pairs who became audio cousins. Counters outlive deleted user data. */
+export async function countCousinPairs(): Promise<number> {
+  const [{ n }] = await sql<{ n: number }[]>`
+    SELECT coalesce(sum(count), 0)::int AS n FROM analytics_daily WHERE event = 'cousin_pair_confirmed'`;
   return n;
 }
 
