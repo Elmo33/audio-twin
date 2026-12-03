@@ -418,7 +418,7 @@ const copy = {
     label: "Partner",
     title: "connect with your twin!",
     // {brand} and {n} are drawn bold. The claims are Equals' own, so they're credited to Equals.
-    body: "{brand} says it's the world's largest music social app, and that it has already matched {n} music twins. They reached out to help you find and connect with yours, so get on the app and find them!",
+    body: "{brand} is a music social app on a mission to unite the world through music, and says it has already made {n} friendships that way. They teamed up with us to help you find and connect with your music twin, so get on the app and find yours!",
     brand: "EQUALS",
     n: "150 million",
     ctaBefore: "download",
