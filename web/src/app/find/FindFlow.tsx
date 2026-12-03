@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import Link from "next/link";
 import { CityPicker } from "@/components/CityPicker";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
-import { ScreenshotFill } from "@/components/ScreenshotFill";
+import { ScreenshotFill, useScreenshotFill } from "@/components/ScreenshotFill";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { DRAFT_VERSION, parseDraft, type Draft } from "@/lib/draft";
 import { RETRY_AFTER_SECONDS, jitter, retryAfterSeconds } from "@/lib/retry";
@@ -83,6 +83,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
   const [cooldown, setCooldown] = useState(0);
   const [restored, setRestored] = useState(false);
   const [submitKey, setSubmitKey] = useState<string | null>(null);
+  const screenshots = useScreenshotFill(twin, setTwin);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
@@ -145,7 +146,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
   const signLabel = (v: (typeof STAR_SIGNS)[number]) => t.options.signs[v];
   const listenLabel = (v: (typeof LISTEN_TIMES)[number]) => t.options.listens[v];
 
-  const screenshotFill = <ScreenshotFill onFill={(fields) => setTwin((p) => ({ ...p, ...fields }))} />;
+  const screenshotFill = <ScreenshotFill {...screenshots} />;
 
   const steps: Step[] = [
     {

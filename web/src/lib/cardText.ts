@@ -1,4 +1,4 @@
-import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, type Profile } from "./types";
+import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, type City, type Profile } from "./types";
 
 export type CardScreen = "profile" | "connection" | "library";
 
@@ -47,6 +47,16 @@ export function ocrLines(blocks: OcrBlock[] | null | undefined): OcrLine[] {
 // "Early September" / "morning 2011". Allow up to two foreign words inside a value.
 const gapped = (phrase: string) => phrase.toLowerCase().split(" ").join(" (?:\\S+ ){0,2}");
 
+// The profile heading, "Your audio twin is close to". Not just "close to", so a now-playing "Close to
+// Me" isn't taken for it; "is" is optional because OCR can merge it into "twins".
+const HEADING = /twin\s*i?s\s*close\s*to/i;
+
+/** The line where the heading's "close to" is; the heading can wrap onto two lines. */
+const headingAt = (lines: string[]) =>
+  lines.findIndex((l, i) => HEADING.test(l) || (i > 0 && /close\s*to/i.test(l) && HEADING.test(`${lines[i - 1]} ${l}`)));
+// Spotify launched in 2008; the year select and cleanProfile take 2008 to this year.
+const FIRST_YEAR = 2008;
+
 const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 const count = (s: string) => Number(s.replace(/[,.\s]/g, ""));
 
@@ -63,7 +73,8 @@ export function parseCardText(text: string, sized?: OcrLine[]): CardRead {
     .filter(Boolean);
   const flat = lines.join(" ");
 
-  if (/close\s*to/i.test(flat)) return { screen: "profile", ...parseProfile(lines) };
+  const heading = headingAt(lines);
+  if (heading >= 0) return { screen: "profile", ...parseProfile(lines.slice(heading)) };
   if (/hop from|how you'?re connected/i.test(flat)) return { screen: "connection", city: null, fields: parseConnection(flat) };
   if (/twin'?s library|played it \d/i.test(flat)) {
     return { screen: "library", city: null, fields: parseLibrary(lines, sized) };
@@ -74,19 +85,24 @@ export function parseCardText(text: string, sized?: OcrLine[]): CardRead {
 /**
  * The card is two columns, so OCR puts label pairs on one line ("Age Star sign") and their values
  * on the next ("33 Gemini"). Values are found by vocabulary or by position under their label.
+ * `lines` starts at the heading, so the status bar and the now-playing bar above it are left out.
  */
 function parseProfile(lines: string[]): Omit<CardRead, "screen"> {
-  const flat = ` ${words(lines.join(" "))} `;
+  const flat = ` ${words(lines.join(" ").replace(/^.*?close\s*to/i, ""))} `;
   const fields: CardRead["fields"] = {};
 
-  const sign = STAR_SIGNS.find((s) => flat.includes(` ${s.toLowerCase()} `));
+  // The first sign on the card, not the first in zodiac order.
+  const signAt = (s: string) => flat.indexOf(` ${s.toLowerCase()} `);
+  const sign = STAR_SIGNS.filter((s) => signAt(s) >= 0).sort((a, b) => signAt(a) - signAt(b))[0];
   if (sign) fields.star_sign = sign;
   const listens = LISTENS_BY_LENGTH.find((s) => new RegExp(` ${gapped(s)} `).test(flat));
   if (listens) fields.listens = listens;
-  const joined = flat.match(new RegExp(` (${MONTHS.join("|")}) (?:\\S+ ){0,2}(20[0-3]\\d) `));
+  const joined = flat.match(new RegExp(` (${MONTHS.join("|")}) (?:\\S+ ){0,2}(\\d{4}) `));
   if (joined) {
     fields.joined_month = MONTHS.indexOf(joined[1]) + 1;
-    fields.joined_year = Number(joined[2]);
+    // A misread year is left for the user to pick rather than set to one the form can't show.
+    const year = Number(joined[2]);
+    if (year >= FIRST_YEAR && year <= new Date().getFullYear()) fields.joined_year = year;
   }
   const age = findAge(lines);
   if (age != null) fields.age = age;
@@ -107,13 +123,10 @@ function findAge(lines: string[]): number | null {
   return null;
 }
 
+/** `lines` starts at the heading's "close to"; the name can wrap and ends where the "Age" label starts. */
 function findCity(lines: string[]): CardRead["city"] {
-  const label = lines.findIndex((l) => /close\s*to/i.test(l));
-  if (label < 0) return null;
-  // The name can wrap onto a second line; it ends where the "Age" label starts.
-  const after = lines[label].replace(/^.*close\s*to/i, "").trim();
-  const parts = [after];
-  for (const line of lines.slice(label + 1, label + 3)) {
+  const parts = [lines[0].replace(/^.*close\s*to/i, "").trim()];
+  for (const line of lines.slice(1, 3)) {
     if (/\bage\b/i.test(line)) break;
     parts.push(line);
   }
@@ -132,7 +145,10 @@ function findCity(lines: string[]): CardRead["city"] {
  */
 function parseConnection(flat: string): CardRead["fields"] {
   const fields: CardRead["fields"] = {};
-  const hop = flat.match(/hop from (.+?) to (.+?)(?: without\b|[.!])/i);
+  // Ends at "without missing a beat", else at a sentence end: a period inside a name ("Mr. Oizo")
+  // isn't one when "without" follows.
+  const hop =
+    flat.match(/hop from (.+?) to (.{1,80}?) without\b/i) ?? flat.match(/[Hh]op from (.+?) to (.+?)[.!](?=\s+[A-Z]|\s*$)/);
   if (hop) {
     fields.artist_a = hop[1].trim();
     fields.artist_b = hop[2].trim();
@@ -141,7 +157,8 @@ function parseConnection(flat: string): CardRead["fields"] {
   if (age && (LISTENING_AGES as readonly string[]).includes(age)) fields.listening_age = age;
   const genre = flat.match(/share (.+?) as (?:a|your) top genre/i)?.[1];
   if (genre) fields.genre = genre.trim();
-  const song = flat.match(/played (.+?) by (.+?) more than ([\d,]+) times/i);
+  // Split at the last " by ", so a title like "Stand by Me" stays whole.
+  const song = flat.match(/played (.+) by (.+?) more than ([\d,]+) times/i);
   if (song) {
     fields.song = song[1].trim();
     fields.song_artist = song[2].trim();
@@ -187,4 +204,50 @@ function splitBySize(sized: OcrLine[]) {
   while (first > 0 && big(between[first - 1])) first--;
   const join = (ls: { text: string }[]) => ls.map((l) => l.text).join(" ").replace(/\s+/g, " ").trim();
   return { title: join(between.slice(first, lastBig + 1)), artist: join(between.slice(lastBig + 1)) };
+}
+
+const countryName = (cc: string) => {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(cc.toUpperCase())?.toLowerCase() ?? "";
+  } catch {
+    return "";
+  }
+};
+
+// What a card may say instead of the English country name.
+const COUNTRY_ALIASES: Record<string, string> = {
+  usa: "US", us: "US", "united states of america": "US", america: "US",
+  uk: "GB", "great britain": "GB", britain: "GB", england: "GB", scotland: "GB", wales: "GB", "northern ireland": "GB",
+};
+
+/**
+ * Picks the city the card means from the city search results: one in the place after the comma
+ * (country, its short name, or a state or region), else an exact name match anywhere.
+ */
+export function pickCity(card: NonNullable<CardRead["city"]>, cities: City[]): City | null {
+  const name = card.name.toLowerCase();
+  const exact = (c: City) => c.name.toLowerCase() === name;
+  const place = card.country?.toLowerCase().replace(/\./g, "").trim();
+  if (!place) return cities.find(exact) ?? null;
+  const there = cities.filter(
+    (c) =>
+      countryName(c.country) === place ||
+      c.country.toLowerCase() === place ||
+      COUNTRY_ALIASES[place] === c.country.toUpperCase() ||
+      c.region?.toLowerCase() === place,
+  );
+  return there.find(exact) ?? there[0] ?? cities.find(exact) ?? null;
+}
+
+const same = (a: Profile[keyof Profile], b: Profile[keyof Profile]) =>
+  a === b || (typeof a === "object" && typeof b === "object" && a?.id === b?.id);
+
+/**
+ * The fields read from screenshots that may go into the form: only those the user hasn't changed
+ * since the read started (`before`), so a correction typed during a read isn't overwritten.
+ */
+export function keepEdits(now: Profile, before: Profile, read: Partial<Profile>): Partial<Profile> {
+  return Object.fromEntries(
+    Object.entries(read).filter(([k]) => same(now[k as keyof Profile], before[k as keyof Profile])),
+  ) as Partial<Profile>;
 }

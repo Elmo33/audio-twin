@@ -1,32 +1,20 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { cityQuery, searchCities } from "@/lib/cities";
 import { fmt, t } from "@/lib/copy";
-import { ocrLines, parseCardText, type CardRead } from "@/lib/cardText";
+import { keepEdits, ocrLines, parseCardText, pickCity, type CardRead } from "@/lib/cardText";
 import type { City, Profile } from "@/lib/types";
+
+const MAX_FILES = 5;
 
 type Status =
   | { kind: "reading"; done: number; total: number }
-  | { kind: "done"; filled: number; unread: number; cityMissed: boolean }
+  | { kind: "done"; filled: number; unread: number; skipped: number; cityMissed: boolean }
   | { kind: "failed" };
 
-const countryName = (cc: string) => {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(cc.toUpperCase())?.toLowerCase() ?? "";
-  } catch {
-    return "";
-  }
-};
-
-/** Picks the GeoNames city the card means: same country when the card names one, else an exact name. */
 async function lookupCity(card: NonNullable<CardRead["city"]>): Promise<City | null> {
-  const res = await fetch(`/api/cities?q=${encodeURIComponent(card.name)}`);
-  if (!res.ok) return null;
-  const cities: City[] = await res.json();
-  const name = card.name.toLowerCase();
-  const country = card.country?.toLowerCase();
-  const sameCountry = country ? cities.filter((c) => countryName(c.country) === country) : cities;
-  return sameCountry.find((c) => c.name.toLowerCase() === name) ?? (country ? sameCountry[0] : null) ?? null;
+  return pickCity(card, await searchCities(cityQuery(card.name)));
 }
 
 // Tesseract misreads small or heavily compressed text (a 720px JPEG read "28" as "p:]").
@@ -35,31 +23,42 @@ const OCR_WIDTH = 1080;
 
 async function forOcr(file: File): Promise<File | HTMLCanvasElement> {
   const bitmap = await createImageBitmap(file).catch(() => null);
-  if (!bitmap || bitmap.width >= OCR_WIDTH) return file;
-  const scale = Math.min(3, OCR_WIDTH / bitmap.width);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return file;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas;
+  if (!bitmap) return file;
+  try {
+    if (bitmap.width >= OCR_WIDTH) return file;
+    const scale = Math.min(3, OCR_WIDTH / bitmap.width);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    bitmap.close();
+  }
 }
 
 /**
  * Reads the twin's card from one or more Wrapped screenshots (profile, "How you're connected",
  * "From your twin's library") with Tesseract running in the browser, so images never leave the
  * device. The OCR engine loads only after screenshots are picked.
+ *
+ * Lives in the form rather than in a step, so a read carries on and stays visible after Next, and
+ * only fills fields the user hasn't changed since it started.
  */
-export function ScreenshotFill({ onFill }: { onFill: (fields: Partial<Profile>) => void }) {
-  const S = t.find.screenshot;
-  const input = useRef<HTMLInputElement>(null);
+export function useScreenshotFill(twin: Profile, setTwin: Dispatch<SetStateAction<Profile>>) {
   const [status, setStatus] = useState<Status | null>(null);
-  const statusId = useId();
+  const latest = useRef(twin);
+  useEffect(() => {
+    latest.current = twin;
+  }, [twin]);
 
-  async function read(files: File[]) {
+  async function read(picked: File[]) {
+    const files = picked.slice(0, MAX_FILES);
+    const skipped = picked.length - files.length;
+    const before = twin;
     setStatus({ kind: "reading", done: 0, total: files.length });
     try {
       const { createWorker } = await import("tesseract.js");
@@ -69,11 +68,16 @@ export function ScreenshotFill({ onFill }: { onFill: (fields: Partial<Profile>) 
       let cityCard: CardRead["city"] = null;
       try {
         for (const [i, file] of files.entries()) {
-          const { data } = await worker.recognize(await forOcr(file), {}, { blocks: true });
-          const card = parseCardText(data.text, ocrLines(data.blocks));
-          if (!card.screen || Object.keys(card.fields).length + (card.city ? 1 : 0) === 0) unread++;
-          Object.assign(fields, card.fields);
-          cityCard = card.city ?? cityCard;
+          // One bad file (a HEIC desktop Chrome can't decode, a corrupt image) doesn't lose the others.
+          try {
+            const { data } = await worker.recognize(await forOcr(file), {}, { blocks: true });
+            const card = parseCardText(data.text, ocrLines(data.blocks));
+            if (!card.screen || Object.keys(card.fields).length + (card.city ? 1 : 0) === 0) unread++;
+            Object.assign(fields, card.fields);
+            cityCard = card.city ?? cityCard;
+          } catch {
+            unread++;
+          }
           setStatus({ kind: "reading", done: i + 1, total: files.length });
         }
       } finally {
@@ -82,26 +86,35 @@ export function ScreenshotFill({ onFill }: { onFill: (fields: Partial<Profile>) 
       const city = cityCard ? await lookupCity(cityCard).catch(() => null) : null;
       if (city) fields.city = city;
 
-      const filled = Object.keys(fields).length;
-      if (filled === 0) return setStatus({ kind: "failed" });
-      onFill(fields);
-      setStatus({ kind: "done", filled, unread, cityMissed: cityCard != null && !city });
+      const fill = keepEdits(latest.current, before, fields);
+      if (Object.keys(fields).length === 0 && !cityCard) return setStatus({ kind: "failed" });
+      setTwin((p) => ({ ...p, ...keepEdits(p, before, fill) }));
+      setStatus({ kind: "done", filled: Object.keys(fill).length, unread, skipped, cityMissed: cityCard != null && !city });
     } catch {
       setStatus({ kind: "failed" });
     }
   }
+
+  return { status, read };
+}
+
+export function ScreenshotFill({ status, read }: ReturnType<typeof useScreenshotFill>) {
+  const S = t.find.screenshot;
+  const input = useRef<HTMLInputElement>(null);
+  const statusId = useId();
 
   const message = () => {
     if (!status) return S.hint;
     if (status.kind === "failed") return S.failed;
     if (status.kind === "reading") return fmt(S.progress, { x: status.done, y: status.total });
     return [
-      fmt(S.filled, { n: status.filled }),
+      status.filled ? fmt(status.filled === 1 ? S.filledOne : S.filled, { n: status.filled }) : "",
       status.cityMissed ? S.cityMissed : "",
-      status.unread ? fmt(S.unread, { n: status.unread }) : "",
+      status.unread ? fmt(status.unread === 1 ? S.unreadOne : S.unread, { n: status.unread }) : "",
+      status.skipped ? fmt(S.skipped, { n: MAX_FILES }) : "",
     ]
       .filter(Boolean)
-      .join(" ");
+      .join(" ") || S.hint;
   };
 
   const reading = status?.kind === "reading";
@@ -114,7 +127,7 @@ export function ScreenshotFill({ onFill }: { onFill: (fields: Partial<Profile>) 
         multiple
         className="hidden"
         onChange={(e) => {
-          const files = [...(e.target.files ?? [])].slice(0, 5);
+          const files = [...(e.target.files ?? [])];
           e.target.value = "";
           if (files.length) void read(files);
         }}

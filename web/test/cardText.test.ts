@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseCardText, type OcrLine } from "@/lib/cardText";
+import { keepEdits, parseCardText, pickCity, type OcrLine } from "@/lib/cardText";
+import { emptyProfile, type City } from "@/lib/types";
 
 // Real Tesseract output for iPhone screenshots, status bar, now-playing bar and buttons included.
 const PROFILE = `20:29 \\ ull = @&
@@ -124,7 +125,97 @@ describe("parseCardText", () => {
     });
   });
 
+  it("takes a now-playing \"Close to Me\" for neither the profile heading nor the city", () => {
+    const text = CONNECTION.replace("11 The Mind Electric - Miracle Mus", "Close to Me - The Cure");
+    expect(parseCardText(text)).toMatchObject({ screen: "connection", city: null, fields: { artist_a: "Moriarty" } });
+  });
+
+  it("reads profile values only under the heading, not from the now-playing bar", () => {
+    const text = PROFILE.replace("< = Db", "Aries - Gorillaz\nLate Night Feelings\nAge of Love")
+      .replace("33 Gemini", "33 Leo");
+    expect(parseCardText(text).fields).toEqual({ age: 33, star_sign: "Leo", listens: "Early evening", joined_month: 2, joined_year: 2017 });
+  });
+
+  it("takes the sign that comes first on the card", () => {
+    expect(parseCardText("Your audio twin is close to\nLeo, Spain\nAge Star sign\n30 Virgo").fields.star_sign).toBe("Leo");
+  });
+
+  it("finds the heading when OCR merges \"twin is\" into \"twins\"", () => {
+    // Tesseract output for a 16:9 crop of the real profile screenshot.
+    expect(parseCardText(PROFILE.replace("twinis", "twins")).fields).toMatchObject({ age: 33, star_sign: "Gemini" });
+  });
+
+  it("finds a heading that wraps onto two lines", () => {
+    const text = `Your audio twin is\nclose to Vienna, Austria\nAge Star sign\n29 Leo`;
+    expect(parseCardText(text)).toMatchObject({ screen: "profile", city: { name: "Vienna", country: "Austria" }, fields: { age: 29 } });
+  });
+
+  it("leaves a join year out when the form can't show it", () => {
+    const text = PROFILE.replace("2017", "2003");
+    expect(parseCardText(text).fields).toMatchObject({ joined_month: 2 });
+    expect(parseCardText(text).fields.joined_year).toBeUndefined();
+  });
+
+  it("keeps a period inside an artist name and \" by \" inside a song title", () => {
+    const text = `How you're connected\nYou two hop from Daft Punk to Mr. Oizo without missing a beat. You each played Stand by Me by\nBen E. King more than 30 times.`;
+    expect(parseCardText(text).fields).toEqual({
+      artist_a: "Daft Punk",
+      artist_b: "Mr. Oizo",
+      song: "Stand by Me",
+      song_artist: "Ben E. King",
+      play_threshold: 30,
+    });
+  });
+
+  it("ends the hop at the sentence when \"without\" isn't there", () => {
+    expect(parseCardText("You two hop from Björk to Grimes. Your listening ages are both in the 20s.").fields).toEqual({
+      artist_a: "Björk",
+      artist_b: "Grimes",
+      listening_age: "20s",
+    });
+  });
+
   it("recognizes nothing in a screenshot that isn't the card", () => {
     expect(parseCardText("Top artists\n1 Björk\n2 Grimes")).toEqual({ screen: null, city: null, fields: {} });
+  });
+});
+
+describe("pickCity", () => {
+  const city = (id: number, name: string, country: string, region: string | null = null): City => ({ id, name, country, region });
+  const austin = city(1, "Austin", "US", "Texas");
+  const austinMN = city(2, "Austin", "US", "Minnesota");
+  const portland = city(3, "Portland", "US", "Oregon");
+  const london = city(4, "London", "GB", "England");
+  const londonCA = city(5, "London", "CA", "Ontario");
+  const montpellier = city(6, "Montpellier", "FR", "Occitanie");
+
+  it("matches the English country name", () => {
+    expect(pickCity({ name: "Montpellier", country: "France" }, [montpellier])).toBe(montpellier);
+  });
+
+  it("matches a state or region", () => {
+    expect(pickCity({ name: "Austin", country: "Minnesota" }, [austin, austinMN])).toBe(austinMN);
+  });
+
+  it("matches short country names", () => {
+    expect(pickCity({ name: "London", country: "UK" }, [londonCA, london])).toBe(london);
+    expect(pickCity({ name: "Austin", country: "USA" }, [austin])).toBe(austin);
+  });
+
+  it("falls back to an exact name anywhere when the place matches nothing", () => {
+    expect(pickCity({ name: "Portland", country: "OR" }, [portland])).toBe(portland);
+  });
+
+  it("takes no city when neither the place nor the name matches", () => {
+    expect(pickCity({ name: "Springfield", country: "Narnia" }, [austin])).toBeNull();
+  });
+});
+
+describe("keepEdits", () => {
+  it("drops fields the user changed while the screenshots were read", () => {
+    const before = { ...emptyProfile(), age: 30 };
+    const now = { ...before, artist_a: "Moriarty (typed)", city: { id: 9, name: "Lyon", country: "FR" } };
+    const read = { age: 33, artist_a: "Moriarty", artist_b: "Miracle Musical", city: { id: 6, name: "Montpellier", country: "FR" } };
+    expect(keepEdits(now, before, read)).toEqual({ age: 33, artist_b: "Miracle Musical" });
   });
 });
