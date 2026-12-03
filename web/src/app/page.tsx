@@ -157,6 +157,12 @@ async function MatchStatsLines({ t }: { t: Dict }) {
           </Link>
         </p>
       )}
+      {stats.cousins > 0 && (
+        <p>
+          <span aria-hidden className="mr-2">🎧</span>
+          {fmt(stats.cousins === 1 ? t.landing.statsCousinsOne : t.landing.statsCousins, { n: stats.cousins.toLocaleString() })}
+        </p>
+      )}
       {odds !== null && (
         <p>
           <span aria-hidden className="mr-2">🎲</span>
