@@ -51,6 +51,8 @@ async function Matches() {
   const possible = candidates.filter((c) => !c.result.mutual);
   const closeCount = possible.filter((c) => c.result.ratio >= COUSIN_MIN_RATIO).length;
   const twinCardCity = mine?.twin.city?.name ?? null;
+  // findCandidates sorts mutual first, then by score, so the first one is the closest.
+  const best = candidates[0];
 
   const privateLink = (
     // Most people submit once and never return, so this doubles as the reason to come back.
@@ -91,8 +93,10 @@ async function Matches() {
         <>
           <header className="bg-gradient-to-b from-[#3b1d6e] to-base px-4 pb-8 pt-10 sm:px-10 sm:pt-12">
             <div className="mx-auto flex max-w-5xl flex-col gap-6 sm:flex-row sm:items-end">
-              <div className="flex h-36 w-36 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-[#7b2ff7] to-[#1ed760] shadow-2xl sm:h-44 sm:w-44">
-                <span className="text-7xl font-black">{candidates.length}</span>
+              {/* The best score leads, not the count: people come to find one twin, and a small list reads as an empty site. */}
+              <div className="flex h-36 w-36 shrink-0 flex-col items-center justify-center rounded-md bg-gradient-to-br from-[#7b2ff7] to-[#1ed760] shadow-2xl sm:h-44 sm:w-44">
+                <span className="text-5xl font-black sm:text-6xl">{pct(best)}%</span>
+                <span className="mt-1 text-xs font-bold uppercase tracking-wider text-white/85">{t.matches.bestLabel}</span>
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-bold">{t.matches.playlist}</p>
@@ -105,6 +109,7 @@ async function Matches() {
             </div>
           </header>
           <div className="mx-auto w-full max-w-5xl space-y-8 px-4 sm:px-10">
+            <Spotlight t={t} c={best} />
             <div className="pt-2">
               <ShareSearch twinCardCity={twinCardCity} variant="ghost" />
             </div>
@@ -188,6 +193,47 @@ function Section({ t, title, items, offset }: { t: Dict; title: string; items: C
           );
         })}
       </ol>
+    </section>
+  );
+}
+
+const pct = (c: Candidate) => Math.round(c.result.ratio * 100);
+
+function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
+  const r = c.result;
+  const [title, body] = r.mutual
+    ? [t.matches.spotlightTwin, t.matches.spotlightTwinBody]
+    : r.ratio >= COUSIN_MIN_RATIO
+      ? [t.matches.spotlightClose, t.matches.spotlightCloseBody]
+      : [t.matches.spotlightFar, t.matches.spotlightFarBody];
+  return (
+    <section
+      className={`rounded-xl p-5 sm:p-6 ${
+        r.mutual
+          ? "bg-gradient-to-br from-[#14532d] to-[#1ed760]/40"
+          : "border border-white/10 bg-gradient-to-br from-[#2a2140] to-[#3b1d6e]"
+      }`}
+    >
+      <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/85">{title}</p>
+      <Link
+        href={`/matches/${c.id}`}
+        className="mt-3 flex items-center gap-4 rounded-lg p-2 -m-2 hover:bg-white/10"
+      >
+        <Avatar name={c.alias} size={64} />
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-xl font-black ${r.mutual ? "text-accent" : ""}`}>{c.alias}</span>
+          <span className="block truncate text-sm text-muted">
+            {c.me.city?.name}
+            {c.me.city?.name && " · "}
+            {fmt(t.detail.agree, { a: r.matched, b: r.compared })}
+          </span>
+        </span>
+        <span className="text-right">
+          <span className="block text-3xl font-black sm:text-4xl">{pct(c)}%</span>
+          <span className="block text-xs font-bold text-white/85">{t.matches.spotlightCta}</span>
+        </span>
+      </Link>
+      <p className="mt-4 max-w-2xl text-white/90">{body}</p>
     </section>
   );
 }
