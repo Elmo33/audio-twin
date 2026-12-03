@@ -1,3 +1,4 @@
+import { cityKey } from "../../db/city-key.mjs";
 import type { City } from "./types";
 
 // City search runs in the browser over static shards that db/cities-export.mjs writes to
@@ -31,8 +32,8 @@ export class CitySearchError extends Error {
 export const shardFile = (prefix: string) =>
   `/cities/${Array.from(new TextEncoder().encode(prefix), (b) => b.toString(16).padStart(2, "0")).join("")}.json`;
 
-/** What people type, as the shards key it: "London, England" → "london". */
-export const cityQuery = (text: string) => text.split(",")[0].trim().toLowerCase();
+/** What people type, as the shards key it: "London, England" → "london", "St.John's" → "st johns". */
+export const cityQuery = (text: string) => cityKey(text.split(",")[0]);
 
 export function rankEntries(entries: Entry[], q: string): City[] {
   const alt = q.length >= MIN_ALT;
