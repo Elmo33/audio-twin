@@ -13,6 +13,8 @@ export const EVENTS = [
   "share_copy",
   "share_download",
   "pair_confirmed",
+  // a confirmed pair whose cards agreed on every field both sides filled in (a "mutual" match)
+  "perfect_pair_confirmed",
 ] as const;
 export type AnalyticsEvent = (typeof EVENTS)[number];
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { t } from "@/lib/copy";
+import { X_URL } from "@/lib/site";
 import { FooterSupport } from "@/components/SupportCard";
 
 export function BetaBanner() {
@@ -53,6 +54,11 @@ export function Footer() {
         <a href="https://github.com/Elmo33/audio-twin" className="rounded underline hover:text-white">
           {t.common.openSource}
         </a>
+        {X_URL && (
+          <a href={X_URL} target="_blank" rel="noopener noreferrer" className="rounded underline hover:text-white">
+            {t.common.followOnX}
+          </a>
+        )}
       </nav>
       <p className="mt-3">
         {t.common.cityData}{" "}
