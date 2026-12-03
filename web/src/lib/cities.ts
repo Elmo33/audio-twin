@@ -71,10 +71,14 @@ export async function searchShards(q: string, load: Load, signal?: AbortSignal):
 // Shards never change within a deploy, so each is fetched at most once per page.
 const shards = new Map<string, Promise<Shard | null>>();
 
+// Browsers keep shards for a day (next.config.ts), so the URL changes with each deploy: otherwise a
+// city added to the database stays missing for anyone who searched nearby before the deploy.
+const VERSION = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 12);
+
 const fetchShard: Load = (prefix, signal) => {
   let p = shards.get(prefix);
   if (!p) {
-    p = fetch(shardFile(prefix), { signal }).then(async (res) => {
+    p = fetch(VERSION ? `${shardFile(prefix)}?v=${VERSION}` : shardFile(prefix), { signal }).then(async (res) => {
       if (res.status === 404) return null;
       if (!res.ok) throw new CitySearchError(res.status, res.headers.get("retry-after"));
       return (await res.json()) as Shard;
