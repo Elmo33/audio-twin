@@ -22,10 +22,13 @@ const wasDismissed = () => {
 export function FooterSupport() {
   const pathname = usePathname();
   if (pathname.startsWith("/matches")) return null;
+  // On the landing page, line up with its cards: max-w-5xl minus the page's px-5 (= 61.5rem),
+  // since the footer already adds its own px-5 outside this card.
+  const width = pathname === "/" ? "max-w-[61.5rem] p-6 sm:p-8" : "max-w-xl p-5 sm:p-6";
   return (
-    <div className="mx-auto mb-8 max-w-xl rounded-xl bg-elevated p-5 text-left sm:p-6">
+    <div className={`mx-auto mb-8 rounded-xl bg-elevated text-left ${width}`}>
       <p className="text-lg font-bold text-white">{t.common.supportTitle}</p>
-      <p className="mt-2 text-sm">{t.common.supportBody}</p>
+      <p className="mt-2 max-w-2xl text-sm">{t.common.supportBody}</p>
       <div className="mt-4 flex flex-wrap gap-3">
         {t.common.donate.map((d) => (
           <a key={d.url} href={d.url} target="_blank" rel="noopener noreferrer" className="btn-ghost text-sm">
