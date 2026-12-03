@@ -9,3 +9,14 @@
 
 Woodbridge | CA | Ontario | 43.7851, -79.5933
 Monte Grande | AR | Buenos Aires | -34.8167, -58.4667 | 109644
+
+# Added from city reports (coordinates are town-level, good to a few km)
+Villa Ballester | AR | Buenos Aires | -34.5500, -58.5500
+Vicente López | AR | Buenos Aires | -34.5267, -58.4733
+Bulakan | PH | Central Luzon | 14.7936, 120.8789
+Liscannor | IE | Clare | 52.9378, -9.3881
+Braxton | US | Mississippi | 32.0000, -89.9300
+Griswold | US | Connecticut | 41.5953, -71.9400
+Haddon Township | US | New Jersey | 39.9000, -75.0600
+White Lake | US | Michigan | 42.6500, -83.5200
+St. Germain | US | Wisconsin | 45.9100, -89.4900
