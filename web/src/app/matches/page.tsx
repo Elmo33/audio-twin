@@ -10,6 +10,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { HasCardFlag } from "@/components/HasCardFlag";
 import { ShareSearch } from "@/components/ShareSearch";
 import { SupportCard } from "@/components/SupportCard";
+import { pickTwinCard } from "@/lib/share";
 import { currentUser, findCandidates, getProfiles, type Candidate } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
 
@@ -51,6 +52,7 @@ async function Matches() {
   const possible = candidates.filter((c) => !c.result.mutual);
   const closeCount = possible.filter((c) => c.result.ratio >= COUSIN_MIN_RATIO).length;
   const twinCardCity = mine?.twin.city?.name ?? null;
+  const twinCard = pickTwinCard(mine?.twin);
   // findCandidates sorts mutual first, then by score, so the first one is the closest.
   const best = candidates[0];
 
@@ -83,7 +85,7 @@ async function Matches() {
             <p className="mt-2 text-lg">{t.matches.savedBody}</p>
             <p className="mt-4 text-sm text-white/85">{t.matches.savedHint}</p>
             <div className="mt-6">
-              <ShareSearch twinCardCity={twinCardCity} />
+              <ShareSearch twinCard={twinCard} />
             </div>
           </section>
           {privateLink}
@@ -111,7 +113,7 @@ async function Matches() {
           <div className="mx-auto w-full max-w-5xl space-y-8 px-4 sm:px-10">
             <Spotlight t={t} c={best} />
             <div className="pt-2">
-              <ShareSearch twinCardCity={twinCardCity} variant="ghost" />
+              <ShareSearch twinCard={twinCard} variant="ghost" />
             </div>
             {mutual.length > 0 && <Section t={t} title={t.matches.mutual} items={mutual} offset={0} />}
             {mutual.length === 0 && closeCount > 0 && (

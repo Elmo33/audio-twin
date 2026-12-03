@@ -1,5 +1,5 @@
 /** Public campaign slugs accepted in `/?ref=<slug>`. Anything else is grouped as "other". */
-export const CAMPAIGNS = ["deftones-fanpage"] as const;
+export const CAMPAIGNS = ["deftones-fanpage", "share"] as const;
 
 export const CAMPAIGN_COOKIE = "twin_ref";
 

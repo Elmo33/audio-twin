@@ -403,10 +403,14 @@ const copy = {
     cta: "Share my twin search",
     title: "Share your twin search",
     message: "I'm looking for my Spotify Wrapped Audio Twin. Is it you?",
-    cityLine: "My twin's card says they're close to {city}.",
-    cityCaption: "My twin's card says they're close to",
-    includeCity: "Include the city on my twin's card",
-    includeCityHint: "This is the city Wrapped showed for your twin ({city}) — not where you live.",
+    cardLine: "My twin's card: {card}.",
+    nearCity: "near {city}",
+    cardCaption: "My twin's Wrapped card says",
+    listensFact: "{time} listener",
+    joinedFact: "Joined {year}",
+    includeCard: "Show my twin's card on the image",
+    includeCardHint:
+      "City, age, star sign, listening time and join year from your twin's card, so they recognise themselves. It's about them, not you. The song and artists stay private, so nobody can copy the poster and fake a match.",
     textLabel: "Text",
     linkLabel: "Public link",
     imageAlt: "Preview of the Story image you'll download or share",
@@ -422,8 +426,9 @@ const copy = {
     handedOff: "Passed to the app you picked.",
     rendering: "Drawing your Story image…",
     close: "Close",
+    stickerHint: "Posting to an Instagram Story? Add a Link sticker with the public link above, so people can tap it.",
     safeNote:
-      "Only this message, the public homepage link and — if you choose — your twin's card city are shared. Never your private link, contact or answers.",
+      "Only this message, the public homepage link and, if you leave it on, your twin's card (not the connection screen) are shared. Never your private link, contact or answers.",
   },
 };
 
