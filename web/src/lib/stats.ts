@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import { countPerfectPairs, countSearchers } from "./data";
 import { sql } from "./db";
 import { RADIUS_KM, isPerfect, scoreMatch } from "./match";
@@ -95,6 +96,8 @@ export async function getMatchStats(): Promise<MatchStats | null> {
   try {
     return await cachedStats();
   } catch (err) {
+    // Next.js interrupts pending work when a prerender ends; that isn't a failure, so let it through.
+    unstable_rethrow(err);
     console.error("match stats failed", err);
     return null;
   }
