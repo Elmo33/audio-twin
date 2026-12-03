@@ -68,6 +68,14 @@ CREATE TABLE IF NOT EXISTS city_regions (
 CREATE INDEX IF NOT EXISTS users_created_idx ON users (created_at);
 CREATE INDEX IF NOT EXISTS profiles_city_kind_idx ON profiles (city_id, kind);
 
+-- An artist's name as the candidate search compares it: lowercased, without spaces or punctuation.
+-- Only for choosing who to load (see computeCandidates in data.ts). Scoring uses norm() in match.ts,
+-- which is more forgiving, so a pair this misses can still be found through the other fields.
+-- The profiles indexes that use it (and profiles_match_idx) are built CONCURRENTLY by setup.mjs.
+CREATE OR REPLACE FUNCTION artist_key(name text) RETURNS text
+  LANGUAGE sql IMMUTABLE PARALLEL SAFE
+  RETURN regexp_replace(lower(name), '[[:space:][:punct:]]+', '', 'g');
+
 CREATE TABLE IF NOT EXISTS rate_limits (
   key           text PRIMARY KEY,
   window_start  timestamptz NOT NULL,

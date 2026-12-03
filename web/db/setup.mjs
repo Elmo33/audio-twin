@@ -74,13 +74,27 @@ async function parseCities() {
 await sql`SET lock_timeout = '5s'`;
 await sql`SET statement_timeout = '120s'`;
 await sql.file(new URL("./schema.sql", import.meta.url).pathname);
-// Built without blocking writes to users, so card saves keep working during a deploy. A concurrent
-// build that failed (e.g. hit lock_timeout) leaves an invalid index that IF NOT EXISTS would skip,
-// and submit's ON CONFLICT needs a valid one, so drop that first.
-const [invalid] = await sql`
-  SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('users_submit_key_idx') AND NOT indisvalid`;
-if (invalid) await sql`DROP INDEX CONCURRENTLY users_submit_key_idx`;
-await sql`CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS users_submit_key_idx ON users (submit_key_hash)`;
+// Built without blocking writes, so card saves keep working during a deploy. A concurrent build that
+// failed (e.g. hit lock_timeout) leaves an invalid index that IF NOT EXISTS would skip, so drop that
+// first: submit's ON CONFLICT needs a valid users_submit_key_idx, and the candidate search is only
+// fast with valid profiles indexes.
+const INDEXES = {
+  users_submit_key_idx: "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS users_submit_key_idx ON users (submit_key_hash)",
+  // Everything the candidate search ranks on, so it never reads the rows of people it won't load.
+  profiles_match_idx: `CREATE INDEX CONCURRENTLY IF NOT EXISTS profiles_match_idx ON profiles (kind, city_id)
+    INCLUDE (user_id, age, star_sign, listens, joined_month, joined_year, shared_artists, listening_age, play_threshold)`,
+  // The raw name rides along because Postgres only answers from an expression index alone (no row
+  // reads) when the column the expression is built from is in the index too.
+  profiles_artist_a_idx: `CREATE INDEX CONCURRENTLY IF NOT EXISTS profiles_artist_a_idx ON profiles (artist_key(artist_a))
+    INCLUDE (user_id, artist_a) WHERE kind = 'twin'`,
+  profiles_artist_b_idx: `CREATE INDEX CONCURRENTLY IF NOT EXISTS profiles_artist_b_idx ON profiles (artist_key(artist_b))
+    INCLUDE (user_id, artist_b) WHERE kind = 'twin'`,
+};
+for (const [name, create] of Object.entries(INDEXES)) {
+  const [invalid] = await sql`SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(${name}) AND NOT indisvalid`;
+  if (invalid) await sql.unsafe(`DROP INDEX CONCURRENTLY ${name}`);
+  await sql.unsafe(create);
+}
 console.log("schema ok");
 
 const [{ cities, regions }] = await sql`

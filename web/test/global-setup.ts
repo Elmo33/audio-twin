@@ -14,6 +14,13 @@ export default async function setup() {
   await db.file(fileURLToPath(new URL("../db/schema.sql", import.meta.url)));
   // Built by setup.mjs in production (CONCURRENTLY, outside schema.sql's transaction).
   await db`CREATE UNIQUE INDEX IF NOT EXISTS users_submit_key_idx ON users (submit_key_hash)`;
+  await db`
+    CREATE INDEX IF NOT EXISTS profiles_match_idx ON profiles (kind, city_id)
+    INCLUDE (user_id, age, star_sign, listens, joined_month, joined_year, shared_artists, listening_age, play_threshold)`;
+  await db`
+    CREATE INDEX IF NOT EXISTS profiles_artist_a_idx ON profiles (artist_key(artist_a)) INCLUDE (user_id, artist_a) WHERE kind = 'twin'`;
+  await db`
+    CREATE INDEX IF NOT EXISTS profiles_artist_b_idx ON profiles (artist_key(artist_b)) INCLUDE (user_id, artist_b) WHERE kind = 'twin'`;
   await db.end();
 }
 
