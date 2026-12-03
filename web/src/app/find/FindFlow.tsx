@@ -152,6 +152,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       missing: () => needTwin(["city", "age", "star_sign", "listens", "joined_month", "joined_year"]),
       body: (
         <>
+          <p className="text-sm font-semibold text-white">{L.profileWhere}</p>
           <Field label={L.twinCity} hint={L.twinCityHint} req="required">
             <CityPicker value={twin.city} onChange={tw("city")} placeholder={L.cityPlaceholder} required />
           </Field>
@@ -171,7 +172,9 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       missing: () => needTwin(["artist_a", "artist_b"]),
       body: (
         <>
-          <p className="text-sm text-white/85">{L.connectionHint}</p>
+          <p className="text-sm font-semibold text-white">
+            {L.connectionWhere} {L.connectionHint}
+          </p>
           <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
             <Field label={L.hopFrom} req="required">
               <Text value={twin.artist_a} onChange={tw("artist_a")} placeholder={L.artist} required />
@@ -215,6 +218,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       missing: () => [],
       body: (
         <>
+          <p className="text-sm font-semibold text-white">{L.giftedWhere}</p>
           <p className="text-sm text-white/90">{L.giftedIntro}</p>
           <Field label={L.giftedSong} req="optional">
             <Text value={twin.gifted_song} onChange={tw("gifted_song")} placeholder={L.songTitle} />
@@ -242,15 +246,15 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       body: (
         <>
           <p className="text-sm text-white/90">{L.meIntro}</p>
-          <Field label={L.meCity} hint={L.meCityHint} req="required">
+          <Field label={L.meCity} help={L.meCityHelp} req="required">
             <CityPicker value={me.city} onChange={m("city")} placeholder={L.townPlaceholder} required />
           </Field>
-          <Field label={L.meAge} req="counts">
+          <Field label={L.meAge} help={L.meAgeHelp} req="counts">
             <Num value={me.age} onChange={m("age")} placeholder={L.skip} min={10} max={100} />
           </Field>
-          <ChipField label={L.meSign} req="counts" options={STAR_SIGNS} value={me.star_sign} onChange={m("star_sign")} render={signLabel} />
-          <ChipField label={L.meListens} req="counts" options={LISTEN_TIMES} value={me.listens} onChange={m("listens")} render={listenLabel} />
-          <JoinedPicker t={t} label={L.meJoined} hint={L.meJoinedHint} p={me} set={setMe} monthReq="optional" yearReq="counts" />
+          <ChipField label={L.meSign} help={L.meSignHelp} req="counts" options={STAR_SIGNS} value={me.star_sign} onChange={m("star_sign")} render={signLabel} />
+          <ChipField label={L.meListens} help={L.meListensHelp} req="counts" options={LISTEN_TIMES} value={me.listens} onChange={m("listens")} render={listenLabel} />
+          <JoinedPicker t={t} label={L.meJoined} hint={L.meJoinedHint} help={L.meJoinedHelp} p={me} set={setMe} monthReq="optional" yearReq="counts" />
         </>
       ),
     },
@@ -474,6 +478,7 @@ function JoinedPicker({
   t,
   label,
   hint,
+  help,
   p,
   set,
   monthReq,
@@ -482,6 +487,7 @@ function JoinedPicker({
   t: Dict;
   label: string;
   hint?: string;
+  help?: string;
   p: Profile;
   set: (fn: (p: Profile) => Profile) => void;
   monthReq: "required" | "optional";
@@ -490,7 +496,9 @@ function JoinedPicker({
   return (
     <fieldset>
       <legend className="w-full">
-        <Label hint={hint}>{label}</Label>
+        <Label hint={hint} help={help}>
+          {label}
+        </Label>
       </legend>
       <div className="grid grid-cols-2 gap-2">
         <label className="block">

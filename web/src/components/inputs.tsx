@@ -18,22 +18,50 @@ function Badge({ req }: { req: Req }) {
   );
 }
 
-export function Label({ children, hint, req, id }: { children: ReactNode; hint?: string; req?: Req; id?: string }) {
+/** `hint` is a short aside next to the label; `help` is a full sentence under it (e.g. where to find the value). */
+export function Label({
+  children,
+  hint,
+  help,
+  req,
+  id,
+}: {
+  children: ReactNode;
+  hint?: string;
+  help?: string;
+  req?: Req;
+  id?: string;
+}) {
   return (
-    <span id={id} className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-sm font-bold">
-      <span className="flex items-center">
-        {children}
-        {req && <Badge req={req} />}
+    <span id={id} className="mb-2 block">
+      <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-sm font-bold">
+        <span className="flex items-center">
+          {children}
+          {req && <Badge req={req} />}
+        </span>
+        {hint && <span className="text-xs font-normal text-white/70">{hint}</span>}
       </span>
-      {hint && <span className="text-xs font-normal text-white/70">{hint}</span>}
+      {help && <span className="mt-1 block text-xs text-white/85">{help}</span>}
     </span>
   );
 }
 
-export function Field({ label, hint, req, children }: { label: string; hint?: string; req?: Req; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  help,
+  req,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  help?: string;
+  req?: Req;
+  children: ReactNode;
+}) {
   return (
     <label className="block">
-      <Label hint={hint} req={req}>
+      <Label hint={hint} help={help} req={req}>
         {label}
       </Label>
       {children}
@@ -43,6 +71,7 @@ export function Field({ label, hint, req, children }: { label: string; hint?: st
 
 export function ChipField<T extends string>({
   label,
+  help,
   req,
   options,
   value,
@@ -50,6 +79,7 @@ export function ChipField<T extends string>({
   render,
 }: {
   label: string;
+  help?: string;
   req?: Req;
   options: readonly T[];
   value: T | string | null;
@@ -59,7 +89,7 @@ export function ChipField<T extends string>({
   const id = useId();
   return (
     <div>
-      <Label id={id} req={req}>
+      <Label id={id} help={help} req={req}>
         {label}
       </Label>
       <div role="group" aria-labelledby={id} className="flex flex-wrap gap-2">
