@@ -265,16 +265,44 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
 }
 
 /**
+ * Scores one pair from fresh data, exactly as computeCandidates scores each person it loads, without
+ * running the whole search. Null when either side has no card. Distances use the same same-named-city
+ * rule as the search; a missing city leaves the distance null, which is out of range.
+ */
+export async function scorePair(userId: string, otherId: string): Promise<MatchResult | null> {
+  const [mine, theirs, [d]] = await Promise.all([
+    getProfiles(userId),
+    getProfiles(otherId),
+    sql<{ d_mine: number | null; d_theirs: number | null }[]>`
+      SELECT
+        (SELECT CASE WHEN lower(a.name) = lower(b.name) AND a.country = b.country THEN 0
+                     ELSE ST_Distance(a.geog, b.geog) / 1000 END
+         FROM profiles pa JOIN cities a ON a.id = pa.city_id, profiles pb JOIN cities b ON b.id = pb.city_id
+         WHERE pa.user_id = ${userId} AND pa.kind = 'twin' AND pb.user_id = ${otherId} AND pb.kind = 'me') AS d_mine,
+        (SELECT CASE WHEN lower(a.name) = lower(b.name) AND a.country = b.country THEN 0
+                     ELSE ST_Distance(a.geog, b.geog) / 1000 END
+         FROM profiles pa JOIN cities a ON a.id = pa.city_id, profiles pb JOIN cities b ON b.id = pb.city_id
+         WHERE pa.user_id = ${otherId} AND pa.kind = 'twin' AND pb.user_id = ${userId} AND pb.kind = 'me') AS d_theirs`,
+  ]);
+  if (!mine || !theirs) return null;
+  return scoreMatch(mine.twin, mine.me, theirs.twin, theirs.me, d?.d_mine ?? null, d?.d_theirs ?? null);
+}
+
+/**
  * Whether `otherId` is a perfect match for `user` (see isPerfect in match.ts): every field both sides
- * filled in agrees in both directions, and the connection screen is strong enough to count. Same
- * scoring as the match page, but from a fresh search, not the cached list (see computeCandidates).
- * Best effort: if scoring fails the pair simply isn't counted as perfect, and confirming still works.
+ * filled in agrees in both directions, and the connection screen is strong enough to count. Scores
+ * just this pair from fresh data, not the cached list. It used to re-run the whole candidate search,
+ * which could fail under load or leave the pair out of a crowded city's capped list, and either way
+ * the pair was silently counted as not perfect.
+ * Best effort: if scoring fails the pair isn't counted as perfect, and confirming still works. The
+ * failure is logged so a gap in the counter can be traced. No automatic retry (see retry.ts).
  */
 export async function isPerfectMatch(user: User, otherId: string): Promise<boolean> {
   try {
-    const match = (await computeCandidates(user.id)).find((c) => c.id === otherId);
-    return match ? isPerfect(match.result) : false;
-  } catch {
+    const result = await scorePair(user.id, otherId);
+    return result ? isPerfect(result) : false;
+  } catch (err) {
+    console.error("perfect match check failed", err);
     return false;
   }
 }
