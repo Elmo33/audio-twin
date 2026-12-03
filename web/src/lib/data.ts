@@ -340,6 +340,13 @@ export async function getUserById(id: string) {
   return u ?? null;
 }
 
+/** Cards saved in the last hour. Reads users_created_idx. */
+export async function countNewCards(): Promise<number> {
+  const [{ n }] = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM users WHERE created_at > now() - interval '1 hour'`;
+  return n;
+}
+
 export async function countSearchers(): Promise<number> {
   const [{ n }] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users`;
   return n;
