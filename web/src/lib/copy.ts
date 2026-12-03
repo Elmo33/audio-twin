@@ -18,7 +18,7 @@ const copy = {
       "Audio Twin is built and run by a small team. There are no ads or trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
     askTitle: "Hey, quick one 👋",
     askBody:
-      "Audio Twin outgrew its free hosting on day one, so it now runs on a paid plan out of my own pocket ($20+ a month, more as traffic grows). If you want to help keep it online, any amount helps.",
+      "Audio Twin outgrew its free hosting on day one. Keeping it online has already cost me over $100 out of my own pocket, and the bill grows with every new visitor. If it helped you find your twin, any amount helps keep it running.",
     donate: [
       { label: "Sponsor on GitHub ☕", url: "https://github.com/sponsors/Elmo33" },
       { label: "Support on Ko-fi", url: "https://ko-fi.com/sabamom" },
