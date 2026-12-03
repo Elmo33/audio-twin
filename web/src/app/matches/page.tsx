@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { navigation } from "next/cache";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
-import { deleteMe } from "../actions";
 import { Avatar } from "@/components/Avatar";
 import { CopyButton } from "@/components/CopyButton";
 import { HasCardFlag } from "@/components/HasCardFlag";
@@ -107,9 +106,7 @@ async function Matches() {
         <Link href="/find" className="rounded hover:text-white">
           {t.matches.edit}
         </Link>
-        <form action={deleteMe}>
-          <button className="rounded hover:text-danger">{t.matches.delete}</button>
-        </form>
+        <Link href="/delete" className="rounded hover:text-danger">{t.matches.delete}</Link>
       </div>
     </div>
   );

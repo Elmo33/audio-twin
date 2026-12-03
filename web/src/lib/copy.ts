@@ -321,6 +321,12 @@ const copy = {
     copied: "Copied!",
     edit: "Edit my answers",
     delete: "Delete my data",
+    deleteTitle: "Delete your data?",
+    deleteBody: "This permanently deletes your card, contact details, match confirmations, and private link. This cannot be undone.",
+    deleteEyebrow: "Permanent action",
+    deleteKeep: "Keep my data",
+    deleteConfirm: "Yes, delete everything",
+    deletePending: "Deleting…",
     km: "{km} km",
   },
   detail: {
