@@ -112,7 +112,7 @@ const copy = {
       },
       {
         q: "I'm not sure which city Spotify thinks I'm in. Which one do I pick?",
-        a: "Nobody outside Spotify knows for sure. Pick the place you listened from most this year. Anything within 100 km still counts, so a small town next to a bigger city or metro area is usually covered either way.",
+        a: "Spotify doesn't say, and the app doesn't show it anywhere. It's most likely based on where you streamed from (your internet connection), not your billing address or the city in Live Events. Pick the place you listened from most this year. Anything within 100 km still counts, so a small town next to a bigger city or metro area is usually covered either way.",
       },
       {
         q: "I spent the year in several cities. What now?",
@@ -190,6 +190,9 @@ const copy = {
       hopFrom: "Hop from",
       hopTo: "to",
       genre: "Shared top genre",
+      profileWhere:
+        "Find this on the [SCREEN NAME] screen of your Audio Twin in Wrapped. Copy it as shown. Not sure about one? Your best guess is fine.",
+      connectionWhere: "Find this on the “How you're connected” screen of your Audio Twin.",
       connectionHint: "Cards differ. Fill in only what yours shows.",
       consentPre: "I'm 16 or older and agree to the",
       consentAnd: "and",
@@ -202,12 +205,19 @@ const copy = {
       song: "Song",
       by: "By",
       moreThan: "More than … times",
+      giftedWhere:
+        "Find this on the [SCREEN NAME] screen: a song picked from your twin's top tracks. If your card doesn't show one, skip this step.",
       giftedIntro: "Optional, but powerful: your twin will see this song and know it's theirs.",
       giftedSong: "Gifted song",
       giftedPlays: "Twin's play count",
       meIntro: "Your city is required. Then fill at least 2 of: age, star sign, listening time, year you joined. Blanks never count against you.",
       meCity: "Where you actually live",
-      meCityHint: "small towns are fine",
+      meCityHelp:
+        "Spotify doesn't show which city it uses. It's probably where you streamed from most this year, not your billing address.",
+      meAgeHelp: "From the birthday on your Spotify account (spotify.com/account › Edit personal info).",
+      meSignHelp: "From the same birthday on your Spotify account.",
+      meListensHelp: "Spotify doesn't show you this. Your best guess is fine.",
+      meJoinedHelp: "Not shown in the app. Try the date of your oldest Spotify email or receipt.",
       meAge: "Your age",
       meSign: "Your star sign",
       meListens: "When you usually listen",
