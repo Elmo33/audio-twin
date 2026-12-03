@@ -12,6 +12,7 @@ const copy = {
     terms: "Terms",
     openSource: "Open source on GitHub · PRs welcome",
     followOnX: "Follow on X",
+    followOnInstagram: "Follow on Instagram",
     cityData: "City data:",
     sponsor: "Help cover hosting ☕",
     supportTitle: "Free, no ads, no data selling",

@@ -8,7 +8,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { countSearchers } from "@/lib/data";
 import { getMatchStats, perfectFound } from "@/lib/stats";
 import { fmt, t, type Dict } from "@/lib/copy";
-import { FEATURED_POST_URL, PUBLIC_ORIGIN, REPO_URL, X_URL } from "@/lib/site";
+import { FEATURED_POST_URL, INSTAGRAM_URL, PUBLIC_ORIGIN, REPO_URL, X_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 const SITE_LD = {
   "@context": "https://schema.org",
   "@graph": [
-    { "@type": "Organization", "@id": `${PUBLIC_ORIGIN}/#org`, url: `${PUBLIC_ORIGIN}/`, name: SITE_NAME, sameAs: [X_URL, REPO_URL].filter(Boolean) },
+    { "@type": "Organization", "@id": `${PUBLIC_ORIGIN}/#org`, url: `${PUBLIC_ORIGIN}/`, name: SITE_NAME, sameAs: [X_URL, INSTAGRAM_URL, REPO_URL].filter(Boolean) },
     {
       "@type": "WebSite",
       "@id": `${PUBLIC_ORIGIN}/#site`,
