@@ -1,0 +1,11 @@
+# Places people live that GeoNames' cities1000 dump leaves out (it skips any place GeoNames has no
+# population for, which includes suburbs and districts like these). db/setup.mjs adds every line on
+# each deploy, and the picker finds them after the next build.
+#
+# One place per line:   name | country code | region | latitude, longitude | population (optional)
+# Coordinates: right-click the place in Google Maps and click the numbers to copy them.
+# Each place's id comes from its name and country, so fix coordinates, region or population freely,
+# but don't rename one that people may already have picked: add the new name as a new line instead.
+
+Woodbridge | CA | Ontario | 43.7851, -79.5933
+Monte Grande | AR | Buenos Aires | -34.8167, -58.4667 | 109644
