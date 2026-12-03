@@ -19,7 +19,16 @@ export const metadata: Metadata = {
 const SITE_LD = {
   "@context": "https://schema.org",
   "@graph": [
-    { "@type": "WebSite", "@id": `${PUBLIC_ORIGIN}/#site`, url: `${PUBLIC_ORIGIN}/`, name: SITE_NAME, description: HOME_DESCRIPTION, inLanguage: "en" },
+    { "@type": "Organization", "@id": `${PUBLIC_ORIGIN}/#org`, url: `${PUBLIC_ORIGIN}/`, name: SITE_NAME, sameAs: [X_URL, REPO_URL].filter(Boolean) },
+    {
+      "@type": "WebSite",
+      "@id": `${PUBLIC_ORIGIN}/#site`,
+      url: `${PUBLIC_ORIGIN}/`,
+      name: SITE_NAME,
+      description: HOME_DESCRIPTION,
+      inLanguage: "en",
+      publisher: { "@id": `${PUBLIC_ORIGIN}/#org` },
+    },
     {
       "@type": "WebApplication",
       "@id": `${PUBLIC_ORIGIN}/#app`,
@@ -30,7 +39,7 @@ const SITE_LD = {
       operatingSystem: "Any",
       isAccessibleForFree: true,
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-      sameAs: [X_URL, REPO_URL].filter(Boolean),
+      publisher: { "@id": `${PUBLIC_ORIGIN}/#org` },
     },
   ],
 };

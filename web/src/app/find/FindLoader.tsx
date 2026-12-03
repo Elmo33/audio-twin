@@ -7,7 +7,8 @@ import { SESSION_FLAG } from "@/lib/session-flag";
 import type { Submission } from "@/lib/types";
 
 type Saved = Omit<Submission, "consent">;
-type State = { kind: "loading" } | { kind: "ready"; initial?: Saved } | { kind: "failed"; error: Error };
+// "loading" is the server render and the moment before the cookie is read; "fetching" is a saved card on its way.
+type State = { kind: "loading" } | { kind: "fetching" } | { kind: "ready"; initial?: Saved } | { kind: "failed"; error: Error };
 
 /**
  * /find is static, so it can't read the session on the server. A browser that has a saved card
@@ -23,6 +24,7 @@ export function FindLoader({ skeleton }: { skeleton: React.ReactNode }) {
       setState({ kind: "ready" });
       return;
     }
+    setState({ kind: "fetching" });
     const ctrl = new AbortController();
     fetch("/api/me", { signal: ctrl.signal })
       .then(async (res) => {
@@ -37,12 +39,19 @@ export function FindLoader({ skeleton }: { skeleton: React.ReactNode }) {
   }, [attempt]);
 
   if (state.kind === "loading") return skeleton;
+  // A saved card skips the intro (it opens on the first step), so don't show the intro while it loads.
+  if (state.kind === "fetching")
+    return (
+      <div className="mx-auto w-full max-w-xl px-4 pt-4 sm:px-5 sm:pt-6" aria-busy="true">
+        <div className="h-80 animate-pulse rounded-2xl bg-gradient-to-br from-[#7b2ff7]/40 to-[#c23cc9]/40" />
+      </div>
+    );
   if (state.kind === "failed")
     return (
       <OutageNotice
         error={state.error}
         retry={() => {
-          setState({ kind: "loading" });
+          setState({ kind: "fetching" });
           setAttempt((n) => n + 1);
         }}
       />

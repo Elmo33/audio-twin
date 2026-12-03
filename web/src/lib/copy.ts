@@ -168,6 +168,7 @@ const copy = {
       close:
         "It doesn't have to be perfect. Matching works on a score, so if most of your answers are right, you'll still find each other.",
       start: "Start",
+      loading: "Loading…",
     },
     eyebrowTwin: "From your twin's card",
     eyebrowMe: "About you",

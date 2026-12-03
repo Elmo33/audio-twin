@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import shareImage from "@/app/opengraph-image.jpg";
 
 /** Only the production deployment may be indexed; previews and local builds stay out of search. */
 export const INDEXABLE = process.env.VERCEL_ENV === "production";
@@ -11,8 +12,9 @@ export const HOME_TITLE = "Spotify Wrapped 2026 Audio Twin Finder | Audio Twin";
 export const HOME_DESCRIPTION =
   "Looking for the listener on your Spotify Wrapped Audio Twin card? Enter your card’s clues. If your twin joins too, you can both confirm the match.";
 
+// Imported so the URL changes with the file and link previews don't keep a stale image.
 // Keep the alt text in step with app/opengraph-image.alt.txt.
-const SHARE_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "Find your Wrapped 2026 Audio Twin" };
+const SHARE_IMAGE = { url: shareImage.src, width: shareImage.width, height: shareImage.height, alt: "Find your Wrapped 2026 Audio Twin" };
 
 /**
  * Canonical URL and link-preview tags for a public page. A page that sets `openGraph` replaces the
