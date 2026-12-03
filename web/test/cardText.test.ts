@@ -125,6 +125,31 @@ describe("parseCardText", () => {
     });
   });
 
+  it("keeps album-cover text and texture out of the song title", () => {
+    // Real Tesseract lines, confidences and tops for an Android "Heartbeat" screenshot (443px, upscaled).
+    const sized: OcrLine[] = [
+      { text: "From your twin’s", size: 35, conf: 91, top: 554, bottom: 615 },
+      { text: "library", size: 34, conf: 95, top: 628, bottom: 690 },
+      { text: "CHILDISH GAMBIND", size: null, conf: 93, top: 805, bottom: 848 },
+      { text: "F) SN iE 1-5", size: null, conf: 14, top: 893, bottom: 1009 },
+      { text: "3 i LH Q ob", size: 13, conf: 41, top: 953, bottom: 1037 },
+      { text: "A) SY", size: null, conf: 17, top: 1058, bottom: 1095 },
+      { text: "Eo py’ ¥", size: 15, conf: 33, top: 1090, bottom: 1167 },
+      { text: "2", size: null, conf: 36, top: 1126, bottom: 1228 },
+      { text: "— X = = od", size: 21, conf: 33, top: 1202, bottom: 1234 },
+      { text: "a i ’", size: 35, conf: 16, top: 1231, bottom: 1266 },
+      { text: "CAMP", size: null, conf: 96, top: 1318, bottom: 1360 },
+      { text: "Heartbeat", size: 35, conf: 96, top: 1493, bottom: 1542 },
+      { text: "Childish Gambino", size: 25, conf: 95, top: 1585, bottom: 1618 },
+      { text: "They've played it 29 times. We think you might like it", size: 25, conf: 89, top: 1676, bottom: 1717 },
+    ];
+    expect(parseCardText(sized.map((l) => l.text).join("\n"), sized).fields).toEqual({
+      gifted_song: "Heartbeat",
+      gifted_artist: "Childish Gambino",
+      gifted_plays: 29,
+    });
+  });
+
   it("takes a now-playing \"Close to Me\" for neither the profile heading nor the city", () => {
     const text = CONNECTION.replace("11 The Mind Electric - Miracle Mus", "Close to Me - The Cure");
     expect(parseCardText(text)).toMatchObject({ screen: "connection", city: null, fields: { artist_a: "Moriarty" } });

@@ -18,12 +18,15 @@ const MONTHS = [
 // Longest first, so "Early evening" wins over "Evening".
 const LISTENS_BY_LENGTH = [...LISTEN_TIMES].sort((a, b) => b.length - a.length);
 
-/** One OCR line and the median height of its x-height letters (a, e, o…), a stand-in for font size. */
-export type OcrLine = { text: string; size: number | null };
+/**
+ * One OCR line and the median height of its x-height letters (a, e, o…), a stand-in for font size,
+ * plus Tesseract's confidence (0–100) and the line's top and bottom when they're known.
+ */
+export type OcrLine = { text: string; size: number | null; conf?: number; top?: number; bottom?: number };
 
 /** The slice of Tesseract's `blocks` output that `ocrLines` reads. */
 export type OcrBlock = {
-  paragraphs: { lines: { text: string; words: { symbols: { text: string; bbox: { y0: number; y1: number } }[] }[] }[] }[];
+  paragraphs: { lines: { text: string; confidence?: number; bbox?: { y0: number; y1: number }; words: { symbols: { text: string; bbox: { y0: number; y1: number } }[] }[] }[] }[];
 };
 
 const X_HEIGHT = /^[acemnorsuvwxz]$/;
@@ -37,7 +40,13 @@ export function ocrLines(blocks: OcrBlock[] | null | undefined): OcrLine[] {
           .filter((s) => X_HEIGHT.test(s.text))
           .map((s) => s.bbox.y1 - s.bbox.y0)
           .sort((a, b) => a - b);
-        return { text: l.text.trim(), size: hs.length ? hs[hs.length >> 1] : null };
+        return {
+          text: l.text.trim(),
+          size: hs.length ? hs[hs.length >> 1] : null,
+          conf: l.confidence,
+          top: l.bbox?.y0,
+          bottom: l.bbox?.y1,
+        };
       }),
     ),
   );
@@ -198,17 +207,28 @@ function lastTwo(above: string[]) {
   return title && artist && !/library/i.test(title) ? { title, artist } : null;
 }
 
+// Real card text reads at 85–96; album-art texture read as letters stays under 50.
+const MIN_LINE_CONF = 60;
+
 function splitBySize(sized: OcrLine[]) {
   const head = sized.findIndex((l) => /library/i.test(l.text));
   const plays = sized.findIndex((l) => /played it [\d,]+/i.test(l.text));
   if (head < 0 || plays <= head + 1) return null;
-  const between = sized.slice(head + 1, plays).filter((l) => l.size != null) as { text: string; size: number }[];
+  // The album cover sits between the heading and the title, and Tesseract reads its picture as
+  // low-confidence junk ("a i ’") and its printed text ("CAMP") as big lines, so junk is dropped and
+  // a wrapped title only takes lines that sit right on top of each other.
+  type Sized = OcrLine & { size: number };
+  const between = sized
+    .slice(head + 1, plays)
+    .filter((l): l is Sized => l.size != null && (l.conf == null || l.conf >= MIN_LINE_CONF));
   const max = Math.max(...between.map((l) => l.size));
-  const big = (l: { size: number }) => l.size >= max * 0.8;
+  const big = (l: Sized) => l.size >= max * 0.8;
   const lastBig = between.findLastIndex(big);
   if (lastBig < 0 || lastBig === between.length - 1) return null;
+  const touching = (above: OcrLine, below: OcrLine) =>
+    above.bottom == null || below.top == null || above.top == null || below.top - above.bottom < (above.bottom - above.top) * 0.8;
   let first = lastBig;
-  while (first > 0 && big(between[first - 1])) first--;
+  while (first > 0 && big(between[first - 1]) && touching(between[first - 1], between[first])) first--;
   const join = (ls: { text: string }[]) => ls.map((l) => l.text).join(" ").replace(/\s+/g, " ").trim();
   return { title: join(between.slice(first, lastBig + 1)), artist: join(between.slice(lastBig + 1)) };
 }
