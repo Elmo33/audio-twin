@@ -81,8 +81,8 @@ export async function getProfiles(userId: string): Promise<{ twin: Profile; me: 
 
 // Match lists are cached per user in Vercel's Runtime Cache, shared across function instances, so
 // /matches and every /matches/[id] don't each re-run the PostGIS search. Someone else's new or edited
-// card shows up within CANDIDATES_LIFE.revalidate; a person's own save and any deletion drop entries
-// at once (forgetCandidates, forgetAllCandidates).
+// card shows up within CANDIDATES_LIFE.revalidate; a person's own save drops their entry at once
+// (forgetCandidates). Deleted cards are filtered out on every read instead (see findCandidates).
 const CANDIDATES_TAG = "candidates";
 const candidatesTag = (userId: string) => `candidates:${userId}`;
 const CANDIDATES_LIFE = { stale: 60, revalidate: 120, expire: 3600 };
@@ -92,13 +92,22 @@ export function forgetCandidates(userId: string) {
   revalidateTag(candidatesTag(userId), { expire: 0 });
 }
 
-/** After a card is deleted: nobody's cached list may keep showing it. */
-export function forgetAllCandidates() {
-  revalidateTag(CANDIDATES_TAG, { expire: 0 });
+/**
+ * The cached list, minus anyone who deleted their card since it was cached. Deletions used to drop
+ * every cached list instead, but they come every few seconds at launch traffic, which kept the cache
+ * empty and re-ran the search on nearly every page view. Checking up to 2 × KEEP_PER_RANKING ids
+ * against the users primary key costs a few kilobytes.
+ */
+export async function findCandidates(user: User): Promise<Candidate[]> {
+  return withoutDeleted(await candidatesFor(user.id));
 }
 
-export function findCandidates(user: User): Promise<Candidate[]> {
-  return candidatesFor(user.id);
+export async function withoutDeleted(list: Candidate[]): Promise<Candidate[]> {
+  if (list.length === 0) return list;
+  const live = await sql<{ id: string }[]>`SELECT id FROM users WHERE id IN ${sql(list.map((c) => c.id))}`;
+  if (live.length === list.length) return list;
+  const ids = new Set(live.map((r) => r.id));
+  return list.filter((c) => ids.has(c.id));
 }
 
 async function candidatesFor(userId: string): Promise<Candidate[]> {
@@ -210,10 +219,13 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
       -- other fields get a ranking of their own.
       (SELECT user_id FROM ranked ORDER BY fields DESC, user_id LIMIT ${KEEP_PER_RANKING})
     )
+    -- Blank fields are left out rather than sent as nulls: most cards fill in a few of ~20 columns,
+    -- so the names of empty ones were most of each row's bytes. A missing field reads as blank
+    -- everywhere (scoring checks != null and truthiness).
     SELECT u.id, u.alias,
-      to_jsonb(bt) - 'user_id' - 'kind' - 'city_id'
+      jsonb_strip_nulls(to_jsonb(bt) - 'user_id' - 'kind' - 'city_id')
         || jsonb_build_object('city', jsonb_build_object('id', ct.id, 'name', ct.name, 'country', ct.country)) AS twin,
-      to_jsonb(bm) - 'user_id' - 'kind' - 'city_id'
+      jsonb_strip_nulls(to_jsonb(bm) - 'user_id' - 'kind' - 'city_id')
         || jsonb_build_object('city', jsonb_build_object('id', cm.id, 'name', cm.name, 'country', cm.country)) AS me,
       d.mine AS d_mine,
       d.theirs AS d_theirs

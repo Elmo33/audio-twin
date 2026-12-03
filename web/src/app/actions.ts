@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
-import { SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, forgetAllCandidates, isPerfectMatch } from "@/lib/data";
+import { SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, isPerfectMatch } from "@/lib/data";
 import { increment, isClientEvent } from "@/lib/analytics";
 import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
 import { confirmPair } from "@/lib/pairs";
@@ -25,9 +25,8 @@ export async function confirmTwin(otherId: string) {
 export async function deleteMe() {
   const user = await currentUser();
   if (user) {
+    // Other people's cached match lists may still hold this card; findCandidates drops it on read.
     await sql`DELETE FROM users WHERE id = ${user.id}`;
-    // Other people's cached match lists may include this card.
-    forgetAllCandidates();
   }
   const store = await cookies();
   store.delete(SESSION_COOKIE);
