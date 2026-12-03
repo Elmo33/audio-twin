@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cityKeys } from "../db/city-key.mjs";
 import { cityQuery, searchShards, type Entry, type Shard } from "@/lib/cities";
 
 // [id, name, country, region, population, main keys, alternate keys]
@@ -44,5 +45,38 @@ describe("city search over static shards", () => {
 
   it("normalises typed text the way the shards are keyed", () => {
     expect(cityQuery("  London, England")).toBe("london");
+    expect(cityQuery("St.John's")).toBe("st johns");
+    expect(cityQuery("Saint -maur -des-fossés")).toBe("saint maur des fossés");
+    expect(cityQuery("S-hertogenbosch")).toBe("s hertogenbosch");
+  });
+});
+
+describe("city keys", () => {
+  // Every query from the reports that missed only on punctuation or "St"/"Saint" finds its city's keys.
+  const finds = (typed: string, name: string) => cityKeys(name).includes(cityQuery(typed));
+
+  it("ignores dots, hyphens and apostrophes", () => {
+    expect(finds("St.John's", "St. John's")).toBe(true);
+    expect(finds("St. Johns", "St. John's")).toBe(true);
+    expect(finds("Saint Denis", "Saint-Denis")).toBe(true);
+    expect(finds("Clermont Ferrand", "Clermont-Ferrand")).toBe(true);
+    expect(finds("S-hertogenbosch", "'s-Hertogenbosch")).toBe(true);
+    expect(finds("St.louis", "St. Louis")).toBe(true);
+  });
+
+  it("treats St and Saint as the same word, either way round", () => {
+    expect(finds("St Paul", "Saint Paul")).toBe(true);
+    expect(finds("Saint Louis", "St. Louis")).toBe(true);
+    expect(finds("St simons island", "Saint Simons Island")).toBe(true);
+    expect(finds("Ste Foy", "Sainte-Foy")).toBe(true);
+  });
+
+  it("keeps the long spelling searchable while it's being typed", () => {
+    expect(cityKeys("St. Louis").some((k) => k.startsWith(cityQuery("sain")))).toBe(true);
+  });
+
+  it("leaves ordinary names alone", () => {
+    expect(cityKeys("Stockholm")).toEqual(["stockholm"]);
+    expect(cityKeys("Xi’an")).toEqual(["xian"]);
   });
 });

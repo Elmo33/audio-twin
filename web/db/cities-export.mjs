@@ -11,6 +11,7 @@
 // Tiny 2-character lists are grouped per first character (`c` only) instead of getting their own file.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import postgres from "postgres";
+import { cityKeys } from "./city-key.mjs";
 
 const LIMIT = 30; // results the picker shows
 const MAX_ALL = 150; // cities listed in a shard before it splits further
@@ -39,11 +40,10 @@ const out = new URL("../public/cities/", import.meta.url).pathname;
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
-// Same normalisation the picker applies to what people type.
-const norm = (s) => s.toLowerCase();
+// Same keys the picker turns what people type into (see city-key.mjs).
 const cities = rows.map((r) => {
-  const main = [...new Set([norm(r.name), norm(r.ascii_name)].filter(Boolean))];
-  const alt = [...new Set(r.alt_names.split(",").map((s) => norm(s.trim())).filter(Boolean))].filter((a) => !main.includes(a));
+  const main = [...new Set([r.name, r.ascii_name].flatMap(cityKeys))];
+  const alt = [...new Set(r.alt_names.split(",").flatMap(cityKeys))].filter((a) => !main.includes(a));
   return { id: r.id, name: r.name, country: r.country, region: r.region, pop: Number(r.population), main, alt };
 });
 
