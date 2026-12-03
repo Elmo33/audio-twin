@@ -48,9 +48,13 @@ async function Matches() {
   const twinCardCity = mine?.twin.city?.name ?? null;
 
   const privateLink = (
-    <section className="rounded-xl bg-elevated p-5 sm:p-6">
-      <h2 className="text-lg font-bold">{t.matches.privateTitle}</h2>
-      <p className="mt-1 max-w-xl text-sm text-muted">{t.matches.privateBody}</p>
+    // Most people submit once and never return, so this doubles as the reason to come back.
+    <section className="rounded-xl border border-[#ff6ad5]/30 bg-elevated p-5 sm:p-6">
+      <h2 className="text-lg font-bold">{t.matches.comeBackTitle}</h2>
+      <p className="mt-1 max-w-xl">{t.matches.comeBackBody}</p>
+      <p className="mt-3 max-w-xl text-sm text-muted">
+        {t.matches.comeBackLinkHint} {t.matches.privateBody}
+      </p>
       <div className="mt-4">
         <CopyButton path={`/r/${user.token}`} label={t.matches.copyPrivate} copiedLabel={t.matches.copied} />
       </div>

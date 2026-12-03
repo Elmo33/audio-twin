@@ -289,6 +289,23 @@ export async function getConfirmations(me: string, other: string) {
   };
 }
 
+/**
+ * How many of this person's matches are waiting on their "yes": mutual matches they haven't confirmed,
+ * and anyone in their list who confirmed them first. Reads the cached list (findCandidates) plus one
+ * lookup on the confirmations primary key, so it's cheap enough for the header badge.
+ */
+export async function countWaiting(user: User): Promise<number> {
+  const list = await findCandidates(user);
+  if (list.length === 0) return 0;
+  const ids = sql(list.map((c) => c.id));
+  const rows = await sql<{ from_user: string; to_user: string }[]>`
+    SELECT from_user, to_user FROM confirmations
+    WHERE (from_user = ${user.id} AND to_user IN ${ids}) OR (to_user = ${user.id} AND from_user IN ${ids})`;
+  const iConfirmed = new Set(rows.filter((r) => r.from_user === user.id).map((r) => r.to_user));
+  const confirmedMe = new Set(rows.filter((r) => r.to_user === user.id).map((r) => r.from_user));
+  return list.filter((c) => !iConfirmed.has(c.id) && (c.result.mutual || confirmedMe.has(c.id))).length;
+}
+
 export async function getUserById(id: string) {
   const [u] = await sql<{ id: string; alias: string; contact: string | null; is_adult: boolean }[]>`
     SELECT id, alias, contact, is_adult FROM users WHERE id = ${id}`;

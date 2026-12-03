@@ -6,6 +6,7 @@ export const fmt = (s: string, vars: Record<string, string | number>) =>
 const copy = {
   common: {
     myMatches: "My matches",
+    myMatchesWaiting: "My matches: {n} waiting for your answer",
     howItWorks: "How it works",
     privacy: "Privacy Policy",
     terms: "Terms",
@@ -314,7 +315,10 @@ const copy = {
     colMatching: "Matching",
     colScore: "Score",
     fieldsCount: "{a}/{b} fields",
-    privateTitle: "Your private link",
+    comeBackTitle: "Come back and check 👀",
+    comeBackBody:
+      "Some perfect twins are already on Audio Twin and still haven't found each other, because one of them never came back to look 😭. New cards arrive all the time, so check back in a day or two.",
+    comeBackLinkHint: "Save your private link first.",
     privateBody:
       "It's the only way back to your card from another device or browser. Keep it to yourself — anyone with it can see your matches.",
     copyPrivate: "Copy my private link",
