@@ -20,3 +20,20 @@ Griswold | US | Connecticut | 41.5953, -71.9400
 Haddon Township | US | New Jersey | 39.9000, -75.0600
 White Lake | US | Michigan | 42.6500, -83.5200
 St. Germain | US | Wisconsin | 45.9100, -89.4900
+Luque | PY | Central | -25.2700, -57.4872 | 270000
+Yongin | KR | Gyeonggi-do | 37.2411, 127.1776 | 1070000
+Georgina | CA | Ontario | 44.2960, -79.4370 | 47600
+Eston | CA | Saskatchewan | 51.1500, -108.7500
+Aquinnah | US | Massachusetts | 41.3418, -70.8336
+Beaver Springs | US | Pennsylvania | 40.7448, -77.2131
+Bovey | US | Minnesota | 47.2955, -93.4188
+Castalia | US | Ohio | 41.4006, -82.8080
+Hotevilla | US | Arizona | 35.9286, -110.6740
+Laona | US | Wisconsin | 45.5641, -88.6735
+Mellott | US | Indiana | 40.1645, -87.1478
+Melvin | US | Iowa | 43.2850, -95.6083
+North Troy | US | Vermont | 44.9970, -72.4065
+Woodberry Forest | US | Virginia | 38.2940, -78.1220
+Lithia | US | Florida | 27.8664, -82.2090
+Glenelg | US | Maryland | 39.2554, -76.9897
+Leoma | US | Tennessee | 35.1640, -87.3517
