@@ -4,11 +4,20 @@
 // Punctuation people type differently doesn't count: apostrophes are dropped and dots, hyphens and
 // underscores become spaces, so "St.John's", "St Johns" and "St. John's" are all "st johns", and
 // "Saint Denis" finds "Saint-Denis".
+//
+// Accents don't count either: "Zurich" finds Zürich, "Malmo" finds Malmö, "Lodz" finds Łódź. Only Latin
+// combining marks (U+0300 to U+036F) are dropped, so scripts that use marks for vowels stay intact.
 
-/** Lowercase, with apostrophes removed and dots, hyphens and underscores read as spaces. */
+// Letters that don't split into a base letter and a mark, and how people type them without the accent.
+const FOLD = { ß: "ss", ø: "o", æ: "ae", œ: "oe", ł: "l", đ: "d", ð: "d", ı: "i" };
+
+/** Lowercase, accents removed, apostrophes removed, and dots, hyphens and underscores read as spaces. */
 export const cityKey = (s) =>
   s
     .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[ßøæœłđðı]/g, (c) => FOLD[c])
     .replace(/['’‘`ʼ]/g, "")
     .replace(/[.\-‐‑–—_]/g, " ")
     .replace(/\s+/g, " ")

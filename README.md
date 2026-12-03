@@ -51,7 +51,7 @@ Next.js 16 (App Router, Server Actions, Cache Components) · Tailwind CSS 4 · P
 
 ### City search
 
-The city picker runs in the browser over static JSON shards in `public/cities/`, written at build time by `db/cities-export.mjs`. It is served from the CDN, so a search never runs a function or touches the database. The shards are gitignored; run `npm run db:cities` locally. The Vercel build writes them too, and **fails a production build** if the export can't run, since a site without them has a picker that finds nothing.
+The city picker runs in the browser over static JSON shards in `public/cities/`, written at build time by `db/cities-export.mjs`. It is served from the CDN, so a search never runs a function or touches the database. The shards are gitignored; run `npm run db:cities` locally. The Vercel build writes them too, and **fails a production build** if the export can't run, since a site without them has a picker that finds nothing. Search ignores accents and punctuation (`db/city-key.mjs`): "Zurich" finds Zürich, "St.John's" finds St. John's.
 
 Places GeoNames leaves out (suburbs, districts) go in `web/db/extra-cities.txt`, one per line, and are added on the next deploy. When someone can't find their town, the picker lets them report it. List the reports with `npm run db:city-reports`, add the town to `extra-cities.txt`, then clear it with `--done "Name" "Country"`.
 

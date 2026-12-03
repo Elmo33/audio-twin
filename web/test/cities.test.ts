@@ -46,7 +46,7 @@ describe("city search over static shards", () => {
   it("normalises typed text the way the shards are keyed", () => {
     expect(cityQuery("  London, England")).toBe("london");
     expect(cityQuery("St.John's")).toBe("st johns");
-    expect(cityQuery("Saint -maur -des-fossés")).toBe("saint maur des fossés");
+    expect(cityQuery("Saint -maur -des-fossés")).toBe("saint maur des fosses");
     expect(cityQuery("S-hertogenbosch")).toBe("s hertogenbosch");
   });
 });
@@ -62,6 +62,22 @@ describe("city keys", () => {
     expect(finds("Clermont Ferrand", "Clermont-Ferrand")).toBe(true);
     expect(finds("S-hertogenbosch", "'s-Hertogenbosch")).toBe(true);
     expect(finds("St.louis", "St. Louis")).toBe(true);
+  });
+
+  it("ignores accents, however they're typed", () => {
+    expect(finds("Zurich", "Zürich")).toBe(true);
+    expect(finds("Zürich", "Zürich")).toBe(true);
+    expect(finds("Zu\u0308rich", "Zürich")).toBe(true); // typed with a combining mark
+    expect(finds("Dusseldorf", "Düsseldorf")).toBe(true);
+    expect(finds("Malmo", "Malmö")).toBe(true);
+    expect(finds("Lodz", "Łódź")).toBe(true);
+    expect(finds("Bogota", "Bogotá")).toBe(true);
+    expect(finds("Strasse", "Straße")).toBe(true);
+    expect(finds("Iasi", "Iași")).toBe(true);
+  });
+
+  it("keeps marks that are part of other scripts", () => {
+    expect(cityKeys("दिल्ली")).toEqual(["दिल्ली"]);
   });
 
   it("treats St and Saint as the same word, either way round", () => {
