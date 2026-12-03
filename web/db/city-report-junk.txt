@@ -26,3 +26,18 @@ Sinaloa | Mexico
 
 # Nonsense
 Vienna | Australia
+Somerset | United kingdom
+Ciudad | Chile
+Qassim | Saudi arabia
+Zulia | Venezuela
+Argentina | Entre rios
+Argentina | Tierra del Fuego
+Estado de México | México
+Laguna | Philippines
+Pennsylvania | America
+Romania | Europe
+West Bengal | India
+Goicochea | Costa Rica
+
+# Not a place
+APO | United States
