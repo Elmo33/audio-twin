@@ -85,7 +85,7 @@ export default function Privacy() {
       <Section title="Your rights">
         <p>
           You can view and edit your answers any time, and delete everything from <Link href="/matches">My matches</Link>{" "}
-          → delete. You can also ask us for access, correction or deletion, or withdraw consent, via{" "}
+          by choosing Delete my data and confirming on the next page. You can also ask us for access, correction or deletion, or withdraw consent, via{" "}
           <a href={CONTACT_URL}>{CONTACT}</a>. GitHub issues are public, so don&apos;t post personal details there: the
           delete button removes everything without needing to contact us. You have the right to complain to your local
           data protection authority.

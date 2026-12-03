@@ -51,6 +51,9 @@ body {
 @utility btn-ghost {
   @apply btn text-white ring-1 ring-white/40 hover:ring-white;
 }
+@utility btn-danger {
+  @apply bg-danger text-white hover:bg-[#d94d5b];
+}
 
 @utility chip {
   @apply rounded-full px-3 py-1.5 text-sm font-semibold transition;
