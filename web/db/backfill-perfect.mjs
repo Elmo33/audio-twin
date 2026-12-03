@@ -12,7 +12,7 @@
 // have since deleted their data are gone (confirmed_pairs cascades), so they can't be recovered.
 // Campaign attribution is approximate: it uses the campaign of the pair's first user.
 import postgres from "postgres";
-import { scoreMatch } from "../src/lib/match.ts";
+import { isPerfect, scoreMatch } from "../src/lib/match.ts";
 
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
@@ -60,8 +60,7 @@ const buckets = new Map();
 let perfect = 0;
 for (const r of rows) {
   const result = scoreMatch(r.a_twin, r.a_me, r.b_twin, r.b_me, r.d_mine, r.d_theirs);
-  // ratio > 0 mirrors findCandidates: a pair with nothing comparable never shows up as a match
-  if (!result.mutual || result.ratio <= 0) continue;
+  if (!isPerfect(result)) continue;
   perfect++;
   const key = `${r.created_at.toISOString().slice(0, 10)}\t${r.campaign}`;
   buckets.set(key, (buckets.get(key) ?? 0) + 1);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scoreMatch } from "@/lib/match";
+import { isPerfect, scoreMatch } from "@/lib/match";
 import { emptyProfile, type Profile } from "@/lib/types";
 
 const profile = (p: Partial<Profile>): Profile => ({ ...emptyProfile(), ...p });
@@ -21,5 +21,49 @@ describe("connection scoring", () => {
   it("skips fields one card doesn't show", () => {
     const r = scoreMatch(profile({ ...card, song: "Ribs" }), profile({}), profile(card), profile({}), null, null);
     expect(r.connection.map((f) => f.key)).toEqual(["artists"]);
+  });
+});
+
+describe("perfect match", () => {
+  const conn = { ...card, song: "Ribs", song_artist: "Lorde", play_threshold: 295 };
+  // two people whose twin cards name each other's city, age and sign (distances are 0)
+  const score = (theirTwin: Partial<Profile>, theirs: Partial<Profile> = conn, dist: number | null = 0) =>
+    scoreMatch(
+      profile({ ...conn, age: 24, star_sign: "Capricorn" }),
+      profile({ age: 20, star_sign: "Aquarius" }),
+      profile({ ...theirs, ...theirTwin, age: 20, star_sign: "Aquarius" }),
+      profile({ age: 24, star_sign: "Capricorn" }),
+      dist,
+      0,
+    );
+
+  it("needs every compared field to agree and a strong connection screen", () => {
+    const r = score({});
+    expect(r.connection.map((f) => f.key)).toEqual(["song", "artists", "plays"]);
+    expect(isPerfect(r)).toBe(true);
+  });
+
+  it("ignores the order of the two artists", () => {
+    expect(isPerfect(score({ artist_a: card.artist_b, artist_b: card.artist_a }))).toBe(true);
+  });
+
+  it("isn't perfect when the connection screen is thin, even though it is mutual", () => {
+    const r = score({}, card);
+    expect(r.mutual).toBe(true);
+    expect(isPerfect(r)).toBe(false);
+  });
+
+  it("isn't perfect when only one of the two artists matches", () => {
+    // scoring skips that field as a likely typo, so `mutual` alone would still pass
+    const r = score({ artist_b: "Someone Else" });
+    expect(r.mutual).toBe(true);
+    expect(r.connection.some((f) => f.key === "artists")).toBe(false);
+    expect(isPerfect(r)).toBe(false);
+  });
+
+  it("isn't perfect with a wrong number or a location out of range", () => {
+    expect(isPerfect(score({ play_threshold: 296 }))).toBe(false);
+    expect(isPerfect(score({}, conn, 500))).toBe(false);
+    expect(isPerfect(score({}, conn, null))).toBe(false);
   });
 });

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import type postgres from "postgres";
 import { sql } from "./db";
-import { RADIUS_KM, scoreMatch, type MatchResult } from "./match";
+import { RADIUS_KM, isPerfect, scoreMatch, type MatchResult } from "./match";
 import type { Profile } from "./types";
 
 export const SESSION_COOKIE = "twin_token";
@@ -157,13 +157,15 @@ export async function findCandidates(user: User): Promise<Candidate[]> {
 }
 
 /**
- * Whether `otherId` is a perfect (mutual) match for `user`: every field both sides filled in agrees,
- * in both directions. Same scoring as the match page, so the badge people saw is what gets counted.
+ * Whether `otherId` is a perfect match for `user` (see isPerfect in match.ts): every field both sides
+ * filled in agrees in both directions, and the connection screen is strong enough to count. Same
+ * scoring as the match page.
  * Best effort: if scoring fails the pair simply isn't counted as perfect, and confirming still works.
  */
 export async function isPerfectMatch(user: User, otherId: string): Promise<boolean> {
   try {
-    return (await findCandidates(user)).find((c) => c.id === otherId)?.result.mutual ?? false;
+    const match = (await findCandidates(user)).find((c) => c.id === otherId);
+    return match ? isPerfect(match.result) : false;
   } catch {
     return false;
   }
