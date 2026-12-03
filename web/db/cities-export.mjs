@@ -19,7 +19,13 @@ const INLINE = 12; // child lists this small ride along in their parent shard in
 
 const ci = process.argv.includes("--ci");
 const envUrl = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+// A skipped export leaves the picker with no cities and no error, so a production build must not do it.
+const production = process.env.VERCEL_ENV === "production";
 if (ci && !envUrl) {
+  if (production) {
+    console.error("cities export failed: no DATABASE_URL in a production build");
+    process.exit(1);
+  }
   console.log("cities export skipped: no DATABASE_URL");
   process.exit(0);
 }
@@ -122,4 +128,8 @@ for (const [p, set] of pairs) {
 }
 for (const [g, c] of groups) write(g, { c });
 
+if (ci && production && (cities.length === 0 || files === 0)) {
+  console.error(`cities export failed: ${cities.length} cities, ${files} shards`);
+  process.exit(1);
+}
 console.log(`cities export: ${cities.length} cities, ${files} shards, ${(bytes / 1e6).toFixed(1)} MB`);
