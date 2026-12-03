@@ -105,6 +105,15 @@ async function candidatesFor(userId: string): Promise<Candidate[]> {
   "use cache: remote";
   cacheTag(CANDIDATES_TAG, candidatesTag(userId));
   cacheLife(CANDIDATES_LIFE);
+  return computeCandidates(userId);
+}
+
+/**
+ * The live search, never cached. Anything that is counted or can't be undone (the perfect-match
+ * counter) must use this, not findCandidates: the cached list can be minutes old, and the other
+ * person's edits don't clear it.
+ */
+export async function computeCandidates(userId: string): Promise<Candidate[]> {
   const mine = await getProfiles(userId);
   if (!mine) return [];
 
@@ -186,12 +195,12 @@ async function candidatesFor(userId: string): Promise<Candidate[]> {
 /**
  * Whether `otherId` is a perfect match for `user` (see isPerfect in match.ts): every field both sides
  * filled in agrees in both directions, and the connection screen is strong enough to count. Same
- * scoring as the match page.
+ * scoring as the match page, but from a fresh search, not the cached list (see computeCandidates).
  * Best effort: if scoring fails the pair simply isn't counted as perfect, and confirming still works.
  */
 export async function isPerfectMatch(user: User, otherId: string): Promise<boolean> {
   try {
-    const match = (await findCandidates(user)).find((c) => c.id === otherId);
+    const match = (await computeCandidates(user.id)).find((c) => c.id === otherId);
     return match ? isPerfect(match.result) : false;
   } catch {
     return false;
