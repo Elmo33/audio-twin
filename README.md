@@ -2,7 +2,7 @@
 
 Spotify Wrapped 2026 pairs you with an anonymous **Audio Twin**, a listener with similar taste, and gives you no way to reach them. This site lets twins find each other: each person types in what their card shows, and when the twin does the same, they match.
 
-**Live:** [audio-twin.vercel.app](https://audio-twin.vercel.app) · **X:** [@AudioTwinApp](https://x.com/AudioTwinApp)
+**Live:** [audio-twin.vercel.app](https://audio-twin.vercel.app) · **X:** [@AudioTwinApp](https://x.com/AudioTwinApp) · **Instagram:** [@audiotwin_app](https://www.instagram.com/audiotwin_app)
 
 <p>
   <img src="docs/find.png" width="380" alt="Story-style form mirroring the Wrapped card">

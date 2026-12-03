@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { t } from "@/lib/copy";
-import { REPO_URL, X_URL } from "@/lib/site";
+import { INSTAGRAM_URL, REPO_URL, X_URL } from "@/lib/site";
 import { FooterSupport } from "@/components/SupportCard";
 import { MatchesNavLink } from "@/components/MatchesNavLink";
 
@@ -57,6 +57,11 @@ export function Footer() {
         {X_URL && (
           <a href={X_URL} target="_blank" rel="noopener noreferrer" className="rounded underline hover:text-white">
             {t.common.followOnX}
+          </a>
+        )}
+        {INSTAGRAM_URL && (
+          <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="rounded underline hover:text-white">
+            {t.common.followOnInstagram}
           </a>
         )}
       </nav>
