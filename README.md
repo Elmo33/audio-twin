@@ -57,7 +57,7 @@ Places GeoNames leaves out (suburbs, districts) go in `web/db/extra-cities.txt`,
 
 ### Caching and cost
 
-Match lists are cached per user in Vercel's Runtime Cache (`"use cache: remote"`, tagged `candidates:<id>`), so `/matches` and each match page don't each re-run the PostGIS search. Someone else's new or edited card can take a couple of minutes to appear. A person's own save and any deletion clear the affected entries at once. Anything that is counted and can't be undone, such as the perfect-match check, uses the uncached `computeCandidates` instead.
+Match lists are cached per user in Vercel's Runtime Cache (`"use cache: remote"`, tagged `candidates:<id>`), so `/matches` and each match page don't each re-run the PostGIS search. Someone else's new or edited card can take about ten minutes to appear. A person's own save clears their entry at once, and deleted cards are filtered out on every read. Anything that is counted and can't be undone, such as the perfect-match check, uses the uncached `computeCandidates` instead.
 
 `/find` is static; a saved card is fetched from `/api/me` only for browsers that have the `twin_has_card` flag cookie. The matches routes keep their prefetches static (`ensureStatic`).
 

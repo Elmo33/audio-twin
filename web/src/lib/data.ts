@@ -85,7 +85,7 @@ export async function getProfiles(userId: string): Promise<{ twin: Profile; me: 
 // (forgetCandidates). Deleted cards are filtered out on every read instead (see findCandidates).
 const CANDIDATES_TAG = "candidates";
 const candidatesTag = (userId: string) => `candidates:${userId}`;
-const CANDIDATES_LIFE = { stale: 60, revalidate: 120, expire: 3600 };
+const CANDIDATES_LIFE = { stale: 60, revalidate: 600, expire: 3600 };
 
 /** After a person saves their card: their own list is recomputed on the next read. */
 export function forgetCandidates(userId: string) {
