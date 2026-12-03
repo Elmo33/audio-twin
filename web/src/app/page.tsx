@@ -82,16 +82,18 @@ async function cachedPerfectCount() {
   return countPerfectPairs();
 }
 
-// Unlike the searcher count, this shows from the first pair on: each one is a story.
+// Hidden until there are enough to be worth showing: a count of two or three looks like an empty site.
+const PERFECT_MIN_SHOWN = 10;
+
 async function PerfectCounter({ t }: { t: Dict }) {
   const n = await cachedPerfectCount();
-  if (n < 1) return null;
+  if (n < PERFECT_MIN_SHOWN) return null;
   return (
     <p className="mt-2 text-sm font-semibold text-white/90">
       <span aria-hidden className="mr-2">
         ✨
       </span>
-      {n === 1 ? t.landing.perfectOne : fmt(t.landing.perfectMany, { n: n.toLocaleString() })}
+      {fmt(t.landing.perfectMany, { n: n.toLocaleString() })}
     </p>
   );
 }

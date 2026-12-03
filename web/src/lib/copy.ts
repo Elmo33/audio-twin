@@ -35,7 +35,6 @@ const copy = {
     cta: "Find my twin",
     noLogin: "No Spotify login needed",
     searching: "{n} listeners already searching",
-    perfectOne: "1 pair of twins found a perfect match",
     perfectMany: "{n} pairs of twins found a perfect match",
     howTitle: "How it works",
     steps: [
