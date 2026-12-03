@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { t } from "@/lib/copy";
 import { REPO_URL, X_URL } from "@/lib/site";
 import { FooterSupport } from "@/components/SupportCard";
+import { MatchesNavLink } from "@/components/MatchesNavLink";
 
 export function BetaBanner() {
   return (
@@ -27,9 +28,7 @@ export function Header() {
         <Link href="/how-it-works" prefetch={false} className="whitespace-nowrap rounded text-xs font-bold text-muted hover:text-white sm:text-sm">
           {t.common.howItWorks}
         </Link>
-        <Link href="/matches" className="whitespace-nowrap rounded text-xs font-bold text-muted hover:text-white sm:text-sm">
-          {t.common.myMatches}
-        </Link>
+        <MatchesNavLink />
       </nav>
     </header>
   );
