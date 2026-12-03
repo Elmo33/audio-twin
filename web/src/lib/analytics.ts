@@ -19,6 +19,8 @@ export const EVENTS = [
   "perfect_pair_confirmed",
   // the same, for pairs confirmed before it was tracked; written only by db/backfill-perfect.mjs
   "perfect_pair_backfilled",
+  // both confirmed and at least one said "audio cousins" instead of "twin"; never counted as pair_confirmed
+  "cousin_pair_confirmed",
 ] as const;
 export type AnalyticsEvent = (typeof EVENTS)[number];
 

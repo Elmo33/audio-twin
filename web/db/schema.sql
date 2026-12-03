@@ -113,6 +113,18 @@ CREATE TABLE IF NOT EXISTS confirmed_pairs (
   PRIMARY KEY (user_a, user_b)
 );
 
+-- 'twin' = "yes, that's my twin"; 'cousin' = "not my twin, but let's be audio cousins". A confirmed
+-- pair is a twin pair only when both said twin; any cousin makes it a cousin pair. Contacts unlock
+-- either way. Existing rows are twins.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'confirmations' AND column_name = 'kind') THEN
+    ALTER TABLE confirmations ADD COLUMN kind text NOT NULL DEFAULT 'twin' CHECK (kind IN ('twin', 'cousin'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'confirmed_pairs' AND column_name = 'kind') THEN
+    ALTER TABLE confirmed_pairs ADD COLUMN kind text NOT NULL DEFAULT 'twin' CHECK (kind IN ('twin', 'cousin'));
+  END IF;
+END $$;
+
 -- aggregate counters only: no user ids, URLs, tokens or answers
 CREATE TABLE IF NOT EXISTS analytics_daily (
   day       date NOT NULL,
