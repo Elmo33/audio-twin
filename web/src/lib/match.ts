@@ -2,6 +2,9 @@ import type { Profile } from "./types";
 
 export const RADIUS_KM = 100;
 
+/** "Audio cousins" is offered from this score up: below it there isn't much shared taste to bond over. */
+export const COUSIN_MIN_RATIO = 0.5;
+
 export type FieldResult = {
   /** translated in the UI via dict.detail.fields[key] */
   key: string;
