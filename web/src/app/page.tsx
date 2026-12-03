@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, publicPage } from "@/lib/seo";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { cacheLife } from "next/cache";
 import { CampaignRef } from "@/components/CampaignRef";
 import { JsonLd } from "@/components/JsonLd";
@@ -154,8 +154,7 @@ async function MatchStatsLines({ t }: { t: Dict }) {
   return (
     <div className="mt-2 space-y-1.5 text-sm font-semibold text-white/90">
       {found >= STATS_MIN_SHOWN && (
-        <p>
-          <span aria-hidden className="mr-2">✨</span>
+        <StatLine icon="✨">
           {fmt(t.landing.statsFound, { n: found.toLocaleString() })}
           {stats.waiting > 0 && (
             <>
@@ -166,19 +165,17 @@ async function MatchStatsLines({ t }: { t: Dict }) {
               </Link>
             </>
           )}
-        </p>
+        </StatLine>
       )}
       {stats.cousins > 0 && (
-        <p>
-          <span aria-hidden className="mr-2">🎧</span>
+        <StatLine icon="🎧">
           {fmt(stats.cousins === 1 ? t.landing.statsCousinsOne : t.landing.statsCousins, { n: stats.cousins.toLocaleString() })}
-        </p>
+        </StatLine>
       )}
       {stats.newLastHour >= NEW_CARDS_MIN_SHOWN && (
-        <p>
-          <span aria-hidden className="mr-2">🔥</span>
+        <StatLine icon="🔥">
           {fmt(t.landing.statsNew, { n: stats.newLastHour.toLocaleString() })}
-        </p>
+        </StatLine>
       )}
     </div>
   );
@@ -188,9 +185,26 @@ async function Counter({ t }: { t: Dict }) {
   const n = await cachedCount();
   if (n < 5) return <p className="mt-4 h-5" />;
   return (
-    <p className="mt-4 text-sm font-semibold text-white/90">
-      <span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-accent" />
-      {fmt(t.landing.searching, { n: n.toLocaleString() })}
+    <div className="mt-4 text-sm font-semibold text-white/90">
+      <StatLine icon={<span className="h-2 w-2 animate-pulse rounded-full bg-accent" />}>
+        {fmt(t.landing.searching, { n: n.toLocaleString() })}
+      </StatLine>
+    </div>
+  );
+}
+
+/**
+ * One line of the hero's counters. Emoji are drawn from a different font than the text, so inline
+ * they sit a little high or low, and a dot is narrower than an emoji. A fixed slot, as tall as the
+ * first line of text, centres every icon on that line and starts every line's text at the same x.
+ */
+function StatLine({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2">
+      <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center text-[13px] leading-none">
+        {icon}
+      </span>
+      <span className="leading-5">{children}</span>
     </p>
   );
 }
