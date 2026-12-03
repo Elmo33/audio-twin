@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { t } from "@/lib/copy";
+import { publicPage } from "@/lib/seo";
 import { FindLoader } from "./FindLoader";
 
-export const metadata: Metadata = { title: "Find my Audio Twin" };
+export const metadata: Metadata = { title: t.find.metaTitle, ...publicPage("/find", t.find.metaTitle, t.find.metaDescription) };
 
 // Fully static, so a visit or a prefetch is served from the CDN without running a function. A saved
 // card is loaded in the browser instead (FindLoader), only for people who have one.

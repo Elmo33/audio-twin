@@ -64,7 +64,8 @@ const copy = {
     howMore: "How matching works →",
   },
   how: {
-    title: "How matching works",
+    title: "How Audio Twin matching works",
+    metaTitle: "How Spotify Wrapped Audio Twin matching works",
     description:
       "Audio Twin matches Spotify Wrapped cards on a score, not a checklist. Typos and a wrong guess or two won't stop you finding your twin.",
     lede: "Your twin won't type their card exactly like you do. Typos, a guessed star sign, the wrong city: that's expected. Matching is a score, not a checklist.",
@@ -97,6 +98,18 @@ const copy = {
     cta: "Find my twin",
     faqTitle: "FAQ",
     faq: [
+      {
+        q: "What is a Spotify Wrapped Audio Twin?",
+        a: "It's part of Wrapped 2026. Spotify pairs you with one listener whose taste is close to yours and shows you a card with clues about them: their city, age, star sign and how your listening is connected. It doesn't tell you who they are.",
+      },
+      {
+        q: "Can I message my Audio Twin on Spotify?",
+        a: "No. Spotify shows you the card but gives you no way to reach the person. That's what this site is for: when you and your twin have both added your cards and both confirmed the match, you can see each other's contact details.",
+      },
+      {
+        q: "Is it safe to use? What can other people see about me?",
+        a: "People whose cards could match yours see your nickname and the answers used for matching. Contact details stay hidden until you both confirm, and only if you're both 18 or older. There's no Spotify login, screenshots are never stored, and everything you submit is deleted after 60 days, or right away if you delete it yourself.",
+      },
       {
         q: "I'm not sure which city Spotify thinks I'm in. Which one do I pick?",
         a: "Nobody outside Spotify knows for sure. Pick the place you listened from most this year. Anything within 100 km still counts, so a small town next to a bigger city or metro area is usually covered either way.",
@@ -140,6 +153,9 @@ const copy = {
     ],
   },
   find: {
+    metaTitle: "Find my Spotify Wrapped Audio Twin",
+    metaDescription:
+      "Copy what your Spotify Wrapped 2026 Audio Twin card shows and add a few things about you. When your twin does the same, you find each other. No Spotify login.",
     stepOf: "Step {x} of {y}",
     required: "Required",
     optional: "Optional",

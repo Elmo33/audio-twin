@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd } from "@/components/JsonLd";
 import { t } from "@/lib/copy";
+import { publicPage } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: t.how.title,
-  description: t.how.description,
-  alternates: { canonical: "/how-it-works" },
-  openGraph: { url: "/how-it-works", title: t.how.title, description: t.how.description, siteName: "Audio Twin", type: "article" },
+  title: t.how.metaTitle,
+  ...publicPage("/how-it-works", t.how.metaTitle, t.how.description, "article"),
 };
 
 export default function HowItWorks() {
@@ -38,19 +38,11 @@ export default function HowItWorks() {
           </details>
         ))}
       </div>
-      <script
-        type="application/ld+json"
-        // Static copy from copy.ts, not user input.
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            mainEntity: t.how.faq.map((f) => ({
-              "@type": "Question",
-              name: f.q,
-              acceptedAnswer: { "@type": "Answer", text: f.a },
-            })),
-          }).replace(/</g, "\\u003c"),
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: t.how.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
         }}
       />
 
