@@ -5,6 +5,7 @@ describe("campaign attribution", () => {
   it("keeps allowlisted slugs, groups everything else as other", () => {
     expect(normalizeCampaign("deftones-fanpage")).toBe("deftones-fanpage");
     expect(normalizeCampaign(" Deftones-Fanpage ")).toBe("deftones-fanpage");
+    expect(normalizeCampaign("share")).toBe("share");
     expect(normalizeCampaign("someone-else")).toBe("other");
     expect(normalizeCampaign("https://evil.example/?token=abc")).toBe("other");
     expect(normalizeCampaign(["deftones-fanpage"])).toBe("other");

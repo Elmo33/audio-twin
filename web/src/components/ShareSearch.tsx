@@ -2,27 +2,27 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { trackEvent } from "@/app/actions";
-import { fmt, t } from "@/lib/copy";
-import { buildSharePayload } from "@/lib/share";
+import { t } from "@/lib/copy";
+import { buildSharePayload, type TwinCardSummary } from "@/lib/share";
 import { renderStory } from "@/lib/story";
 
 const noop = () => () => {};
 const FILE_NAME = "audio-twin-story.png";
 
 /**
- * Takes only the twin-card city (shown solely when the user opts in). It never receives the
- * recovery link, user id, contact details or answers, so none of those can end up in a share.
+ * Takes only the twin-card summary from pickTwinCard (on by default, the user can switch it off). It never
+ * receives the recovery link, user id, contact details or connection clues, so none of those can end up in a share.
  */
-export function ShareSearch({ twinCardCity, variant = "primary" }: { twinCardCity: string | null; variant?: "primary" | "ghost" }) {
+export function ShareSearch({ twinCard, variant = "primary" }: { twinCard: TwinCardSummary | null; variant?: "primary" | "ghost" }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [includeCity, setIncludeCity] = useState(false);
+  const [includeCard, setIncludeCard] = useState(true);
   const [image, setImage] = useState<{ key: string; blob: Blob; url: string } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const canNativeShare = useSyncExternalStore(noop, () => typeof navigator.share === "function", () => false);
   const ids = { title: useId(), city: useId(), link: useId(), status: useId() };
 
-  const payload = buildSharePayload(t, includeCity ? twinCardCity : null);
+  const payload = buildSharePayload(t, includeCard ? twinCard : null);
   const imageKey = JSON.stringify(payload.story);
   const imageReady = image?.key === imageKey ? image : null;
 
@@ -129,18 +129,18 @@ export function ShareSearch({ twinCardCity, variant = "primary" }: { twinCardCit
             <input id={ids.link} readOnly value={payload.url} className="field py-2 text-sm" onFocus={(e) => e.target.select()} />
           </div>
 
-          {twinCardCity && (
+          {twinCard && (
             <label htmlFor={ids.city} className="flex cursor-pointer items-start gap-3 rounded-md bg-black/30 p-3">
               <input
                 id={ids.city}
                 type="checkbox"
-                checked={includeCity}
-                onChange={(e) => setIncludeCity(e.target.checked)}
+                checked={includeCard}
+                onChange={(e) => setIncludeCard(e.target.checked)}
                 className="mt-1 h-4 w-4 shrink-0 accent-[#1ed760]"
               />
               <span className="text-sm">
-                <span className="block font-semibold">{t.share.includeCity}</span>
-                <span className="block text-muted">{fmt(t.share.includeCityHint, { city: twinCardCity })}</span>
+                <span className="block font-semibold">{t.share.includeCard}</span>
+                <span className="block text-muted">{t.share.includeCardHint}</span>
               </span>
             </label>
           )}
@@ -162,6 +162,7 @@ export function ShareSearch({ twinCardCity, variant = "primary" }: { twinCardCit
           <p id={ids.status} role="status" aria-live="polite" className="min-h-5 text-sm text-accent">
             {status}
           </p>
+          <p className="text-xs text-muted">{t.share.stickerHint}</p>
           <p className="text-xs text-muted">{t.share.safeNote}</p>
         </div>
       </dialog>

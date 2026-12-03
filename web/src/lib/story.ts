@@ -37,6 +37,22 @@ export function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: numb
   return lines;
 }
 
+/** Wraps a "a · b · c" list between items where possible, so a fact like "joined 2019" stays on one line. */
+export function wrapParts(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const part of text.split(" · ")) {
+    const candidate = line ? `${line} · ${part}` : part;
+    if (!line || ctx.measureText(candidate).width <= maxWidth) line = candidate;
+    else {
+      lines.push(line);
+      line = part;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.flatMap((l) => (ctx.measureText(l).width <= maxWidth ? [l] : wrap(ctx, l, maxWidth)));
+}
+
 /** Largest font size (stepping down) at which `text` fits in `maxLines`. */
 function fit(
   ctx: CanvasRenderingContext2D,
@@ -104,22 +120,38 @@ export async function renderStory(story: SharePayload["story"]): Promise<Blob> {
   ctx.fillText("audio twin", PAD + 116, 192);
 
   ctx.textBaseline = "alphabetic";
-  const msg = fit(ctx, story.message, family, 900, 120, 72, 6);
-  let y = 560;
+  // Measure the twin-card box first, so the headline can make room and nothing runs into the footer.
+  const hasCard = Boolean((story.city || story.facts) && story.cityCaption);
+  ctx.font = `600 44px ${family}`;
+  const cap = hasCard ? wrap(ctx, story.cityCaption!, MAX_W - 80) : [];
+  let city = story.city ? fit(ctx, story.city, family, 900, 112, 56, 2) : { size: 0, lines: [] as string[] };
+  if (story.city && city.lines.length > 2) city = fit(ctx, story.city, family, 900, 52, 36, 3);
+  city = { ...city, lines: city.lines.slice(0, 3) };
+  ctx.font = `800 52px ${family}`;
+  const facts = story.facts ? wrapParts(ctx, story.facts, MAX_W - 20).slice(0, 3) : [];
+  const boxH = hasCard
+    ? 60 + cap.length * 56 + 20 + city.lines.length * city.size * 1.1 + (facts.length ? 30 + facts.length * 66 : 0) + 40
+    : 0;
+
+  const TOP = 300;
+  const BOTTOM = STORY_H - 420;
+  const gap = hasCard ? 80 : 0;
+  let msg = fit(ctx, story.message, family, 900, 120, 72, 6);
+  for (let size = msg.size; size >= 56 && msg.lines.length * msg.size * 1.05 + gap + boxH > BOTTOM - TOP; size -= 8) {
+    msg = fit(ctx, story.message, family, 900, size, size, 8);
+  }
+  const blockH = msg.lines.length * msg.size * 1.05 + gap + boxH;
+  let y = Math.max(TOP, Math.min(560, BOTTOM - blockH));
+  ctx.fillStyle = "#fff";
+  ctx.font = `900 ${msg.size}px ${family}`;
   for (const line of msg.lines) {
     y += msg.size * 1.05;
     ctx.fillText(line, PAD, y);
   }
 
-  if (story.city && story.cityCaption) {
-    y += 90;
-    ctx.font = `600 44px ${family}`;
-    const cap = wrap(ctx, story.cityCaption, MAX_W - 80);
-    let city = fit(ctx, story.city, family, 900, 112, 56, 2);
-    if (city.lines.length > 2) city = fit(ctx, story.city, family, 900, 52, 36, 3);
-    city = { ...city, lines: city.lines.slice(0, 3) };
-    const boxH = 60 + cap.length * 56 + 20 + city.lines.length * city.size * 1.1 + 40;
-    ctx.fillStyle = "rgba(0,0,0,0.28)";
+  if (hasCard) {
+    y += gap;
+    ctx.fillStyle = "rgba(0,0,0,0.32)";
     roundRect(ctx, PAD - 32, y, MAX_W + 64, boxH, 40);
     ctx.fillStyle = "rgba(255,255,255,0.85)";
     ctx.font = `600 44px ${family}`;
@@ -136,6 +168,16 @@ export async function renderStory(story: SharePayload["story"]): Promise<Blob> {
       cy += city.size;
       ctx.fillText(line, PAD, cy);
       cy += city.size * 0.1;
+    }
+    if (facts.length) {
+      cy += 30;
+      ctx.fillStyle = "#fff";
+      ctx.font = `800 52px ${family}`;
+      for (const line of facts) {
+        cy += 52;
+        ctx.fillText(line, PAD, cy);
+        cy += 14;
+      }
     }
   }
 
