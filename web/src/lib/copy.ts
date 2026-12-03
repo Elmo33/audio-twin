@@ -10,6 +10,7 @@ const copy = {
     privacy: "Privacy Policy",
     terms: "Terms",
     openSource: "Open source on GitHub · PRs welcome",
+    followOnX: "Follow on X",
     cityData: "City data:",
     sponsor: "Help cover hosting ☕",
     supportTitle: "Free, no ads, no data selling",
@@ -34,6 +35,8 @@ const copy = {
     cta: "Find my twin",
     noLogin: "No Spotify login needed",
     searching: "{n} listeners already searching",
+    perfectOne: "1 pair of twins found a perfect match",
+    perfectMany: "{n} pairs of twins found a perfect match",
     howTitle: "How it works",
     steps: [
       { t: "Copy your card", d: "City, age, star sign, and the 'How you're connected' screen. Takes about two minutes." },

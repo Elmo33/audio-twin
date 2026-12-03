@@ -156,6 +156,19 @@ export async function findCandidates(user: User): Promise<Candidate[]> {
     );
 }
 
+/**
+ * Whether `otherId` is a perfect (mutual) match for `user`: every field both sides filled in agrees,
+ * in both directions. Same scoring as the match page, so the badge people saw is what gets counted.
+ * Best effort: if scoring fails the pair simply isn't counted as perfect, and confirming still works.
+ */
+export async function isPerfectMatch(user: User, otherId: string): Promise<boolean> {
+  try {
+    return (await findCandidates(user)).find((c) => c.id === otherId)?.result.mutual ?? false;
+  } catch {
+    return false;
+  }
+}
+
 export async function getConfirmations(me: string, other: string) {
   const rows = await sql<{ from_user: string }[]>`
     SELECT from_user FROM confirmations
@@ -174,5 +187,13 @@ export async function getUserById(id: string) {
 
 export async function countSearchers(): Promise<number> {
   const [{ n }] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users`;
+  return n;
+}
+
+/** Lifetime number of confirmed pairs that were perfect matches. Counters outlive deleted user data. */
+export async function countPerfectPairs(): Promise<number> {
+  const [{ n }] = await sql<{ n: number }[]>`
+    SELECT coalesce(sum(count), 0)::int AS n FROM analytics_daily
+    WHERE event IN ('perfect_pair_confirmed', 'perfect_pair_backfilled')`;
   return n;
 }
