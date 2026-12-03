@@ -9,7 +9,7 @@ function Badge({ req }: { req: Req }) {
   const text = req === "required" ? t.find.required : req === "optional" ? t.find.optional : t.find.labels.countsToward;
   return (
     <span
-      className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
+      className={`ml-2 shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
         req === "required" ? "bg-white text-black" : "bg-black/30 text-white/80"
       }`}
     >

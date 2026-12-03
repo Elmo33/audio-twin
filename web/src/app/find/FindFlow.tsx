@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { CityPicker } from "@/components/CityPicker";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
@@ -494,12 +494,15 @@ function JoinedPicker({
   monthReq: "required" | "optional";
   yearReq: "required" | "counts";
 }) {
+  const yearHintId = useId();
+
   return (
     <fieldset>
       <legend className="w-full">
-        <Label hint={hint}>{label}</Label>
+        <Label>{label}</Label>
       </legend>
-      <div className="grid grid-cols-2 gap-2">
+      {hint && <p id={yearHintId} className="mb-2 text-xs text-white/70">{hint}</p>}
+      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
         <label className="block">
           <Label req={monthReq}>{t.find.labels.month}</Label>
           <select
@@ -520,6 +523,7 @@ function JoinedPicker({
             className="field"
             value={p.joined_year ?? ""}
             aria-required={yearReq === "required" || undefined}
+            aria-describedby={hint ? yearHintId : undefined}
             onChange={(e) => set((x) => ({ ...x, joined_year: e.target.value ? Number(e.target.value) : null }))}
           >
             <option value="">—</option>
