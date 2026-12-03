@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { navigation } from "next/cache";
 import { notFound } from "next/navigation";
-import { confirmTwin } from "../../actions";
+import { confirmCousin, confirmTwin } from "../../actions";
 import { Avatar } from "@/components/Avatar";
 import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
 import { fieldDetail } from "@/lib/format";
@@ -14,6 +14,9 @@ import { NOINDEX } from "@/lib/seo";
 export const metadata: Metadata = { title: "Match", robots: NOINDEX };
 
 export const ensureStatic = "prefetch";
+
+// "Audio cousins" is offered from this score up: below it there isn't much shared taste to bond over.
+const COUSIN_MIN_RATIO = 0.5;
 
 export default function MatchPage(props: PageProps<"/matches/[id]">) {
   return (
@@ -33,9 +36,14 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   const candidate = (await findCandidates(user)).find((c) => c.id === id);
   if (!candidate) notFound();
 
-  const [{ iConfirmed, theyConfirmed }, other] = await Promise.all([getConfirmations(user.id, id), getUserById(id)]);
+  const [{ iConfirmed, theyConfirmed, mine, theirs }, other] = await Promise.all([
+    getConfirmations(user.id, id),
+    getUserById(id),
+  ]);
   const r = candidate.result;
   const both = iConfirmed && theyConfirmed;
+  const cousins = both && (mine === "cousin" || theirs === "cousin");
+  const offerCousin = r.ratio >= COUSIN_MIN_RATIO || theirs === "cousin";
   const tw = candidate.twin;
 
   return (
@@ -72,23 +80,46 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
 
         <section className="rounded-xl bg-elevated p-6">
           {both ? (
-            <Reveal t={t} contact={other?.contact ?? null} theyAdult={!!other?.is_adult} meAdult={user.is_adult} />
+            <Reveal
+              t={t}
+              cousins={cousins}
+              contact={other?.contact ?? null}
+              theyAdult={!!other?.is_adult}
+              meAdult={user.is_adult}
+            />
           ) : iConfirmed ? (
             <p className="text-lg">
-              <span className="font-bold text-accent">{t.detail.youConfirmed}</span>{" "}
+              <span className="font-bold text-accent">{mine === "cousin" ? t.detail.youCousin : t.detail.youConfirmed}</span>{" "}
               {fmt(t.detail.waiting, { name: candidate.alias })}
             </p>
           ) : (
-            <form action={confirmTwin.bind(null, id)} className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-lg font-bold">{t.detail.isThis}</p>
-                <p className="text-sm text-muted">
-                  {theyConfirmed ? `${t.detail.theyAlready} ` : ""}
-                  {t.detail.unlockNote}
-                </p>
-              </div>
-              <button className="btn-primary">{t.detail.confirmBtn}</button>
-            </form>
+            <div className="space-y-5">
+              <form action={confirmTwin.bind(null, id)} className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="text-lg font-bold">{t.detail.isThis}</p>
+                  <p className="text-sm text-muted">
+                    {theirs === "twin" ? `${t.detail.theyAlready} ` : ""}
+                    {t.detail.unlockNote}
+                  </p>
+                </div>
+                <button className="btn-primary">{t.detail.confirmBtn}</button>
+              </form>
+              {offerCousin && (
+                <form
+                  action={confirmCousin.bind(null, id)}
+                  className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"
+                >
+                  <div>
+                    <p className="font-bold">{t.detail.cousinTitle}</p>
+                    <p className="text-sm text-muted">
+                      {theirs === "cousin" ? `${t.detail.theyCousin} ` : ""}
+                      {t.detail.cousinNote}
+                    </p>
+                  </div>
+                  <button className="btn-ghost">{t.detail.cousinBtn}</button>
+                </form>
+              )}
+            </div>
           )}
         </section>
 
@@ -100,17 +131,31 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-function Reveal({ t, contact, theyAdult, meAdult }: { t: Dict; contact: string | null; theyAdult: boolean; meAdult: boolean }) {
+function Reveal({
+  t,
+  cousins,
+  contact,
+  theyAdult,
+  meAdult,
+}: {
+  t: Dict;
+  cousins: boolean;
+  contact: string | null;
+  theyAdult: boolean;
+  meAdult: boolean;
+}) {
   if (!meAdult || !theyAdult) {
     return (
       <p className="text-lg">
-        <span className="font-bold text-accent">{t.detail.itsMatch}</span> {t.detail.adultOnly}
+        <span className="font-bold text-accent">{cousins ? t.detail.itsCousins : t.detail.itsMatch}</span> {t.detail.adultOnly}
       </p>
     );
   }
   return (
     <div className="animate-[fadeIn_.5s_ease-out] text-center">
-      <p className="text-sm font-bold uppercase tracking-[0.2em] text-accent">{t.detail.confirmed}</p>
+      <p className="text-sm font-bold uppercase tracking-[0.2em] text-accent">
+        {cousins ? t.detail.cousinsConfirmed : t.detail.confirmed}
+      </p>
       <p className="mt-3 break-words text-3xl font-black">{contact ?? t.detail.noContact}</p>
       <p className="mt-2 text-sm text-muted">{t.detail.sayHi}</p>
     </div>

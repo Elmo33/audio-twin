@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { cacheLife } from "next/cache";
 import { CampaignRef } from "@/components/CampaignRef";
 import { JsonLd } from "@/components/JsonLd";
-import { countPerfectPairs, countSearchers } from "@/lib/data";
+import { countSearchers } from "@/lib/data";
+import { getMatchStats, oneIn } from "@/lib/stats";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { FEATURED_POST_URL, PUBLIC_ORIGIN, REPO_URL, X_URL } from "@/lib/site";
 
@@ -71,7 +72,7 @@ export default function Home() {
           <Counter t={t} />
         </Suspense>
         <Suspense>
-          <PerfectCounter t={t} />
+          <MatchStatsLines t={t} />
         </Suspense>
       </section>
 
@@ -127,25 +128,48 @@ async function cachedCount() {
   return countSearchers();
 }
 
-async function cachedPerfectCount() {
-  "use cache";
-  cacheLife("minutes");
-  return countPerfectPairs();
-}
-
 // Hidden until there are enough to be worth showing: a count of two or three looks like an empty site.
-const PERFECT_MIN_SHOWN = 10;
+const STATS_MIN_SHOWN = 10;
 
-async function PerfectCounter({ t }: { t: Dict }) {
-  const n = await cachedPerfectCount();
-  if (n < PERFECT_MIN_SHOWN) return null;
+/**
+ * How many perfect twins have met, how many are on the site without having found each other, and
+ * the odds of already having one here. The middle line is the point: most people never come back
+ * to check, so it sends them to their matches.
+ */
+async function MatchStatsLines({ t }: { t: Dict }) {
+  const stats = await getMatchStats();
+  if (!stats || stats.met + stats.waiting < STATS_MIN_SHOWN) return null;
+  const odds = oneIn(stats);
   return (
-    <p className="mt-2 text-sm font-semibold text-white/90">
-      <span aria-hidden className="mr-2">
-        ✨
-      </span>
-      {fmt(t.landing.perfectMany, { n: n.toLocaleString() })}
-    </p>
+    <div className="mt-2 space-y-1.5 text-sm font-semibold text-white/90">
+      {stats.met > 0 && (
+        <p>
+          <span aria-hidden className="mr-2">✨</span>
+          {fmt(stats.met === 1 ? t.landing.statsMetOne : t.landing.statsMet, { n: stats.met.toLocaleString() })}
+        </p>
+      )}
+      {stats.waiting > 0 && (
+        <p>
+          <span aria-hidden className="mr-2">😭</span>
+          {fmt(stats.waiting === 1 ? t.landing.statsWaitingOne : t.landing.statsWaiting, { n: stats.waiting.toLocaleString() })}{" "}
+          <Link href="/matches" className="rounded underline decoration-white/50 underline-offset-2 hover:decoration-white">
+            {t.landing.statsCheck}
+          </Link>
+        </p>
+      )}
+      {stats.cousins > 0 && (
+        <p>
+          <span aria-hidden className="mr-2">🎧</span>
+          {fmt(stats.cousins === 1 ? t.landing.statsCousinsOne : t.landing.statsCousins, { n: stats.cousins.toLocaleString() })}
+        </p>
+      )}
+      {odds !== null && (
+        <p>
+          <span aria-hidden className="mr-2">🎲</span>
+          {fmt(t.landing.statsOdds, { n: odds.toLocaleString() })}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -50,7 +50,7 @@ export default function Privacy() {
 
       <Section title="Why, and on what legal basis">
         <ul>
-          <li>Your answers and contact details: to find your audio twin, based on your consent (GDPR Art. 6(1)(a)).</li>
+          <li>Your answers and contact details: to find your audio twin, or an &quot;audio cousin&quot; if you both choose that, based on your consent (GDPR Art. 6(1)(a)).</li>
           <li>
             Login cookie, rate limiting and server logs: to run the site securely, based on legitimate interest (Art.
             6(1)(f)).
