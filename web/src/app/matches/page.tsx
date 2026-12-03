@@ -10,7 +10,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { HasCardFlag } from "@/components/HasCardFlag";
 import { AdultFlag } from "@/components/AdultFlag";
 import { PartnerEquals } from "@/components/PartnerEquals";
-import { equalsVariant } from "@/lib/partners";
+import { equalsOn } from "@/lib/partners";
 import { ShareSearch } from "@/components/ShareSearch";
 import { SupportCard } from "@/components/SupportCard";
 import { pickTwinCard } from "@/lib/share";
@@ -60,8 +60,7 @@ async function Matches() {
   const best = candidates[0];
 
   // 18+ only: the partner is a chat app with strangers.
-  const partnerVariant = user.is_adult ? equalsVariant() : null;
-  const partner = partnerVariant && <PartnerEquals variant={partnerVariant} />;
+  const partner = user.is_adult && equalsOn() && <PartnerEquals />;
 
   const privateLink = (
     // Most people submit once and never return, so this doubles as the reason to come back.

@@ -4,27 +4,21 @@ import { PartnerEquals } from "@/components/PartnerEquals";
 
 export const metadata: Metadata = { title: "Partner box preview", robots: { index: false } };
 
-/** Both versions of the Equals box side by side. Only exists under `next dev`. */
+/** The Equals box at landing-page and matches-page widths. Only exists under `next dev`. */
 export default function PartnerPreview() {
   if (process.env.NODE_ENV === "production") notFound();
   return (
     <div className="mx-auto w-full max-w-5xl space-y-10 px-4 py-10 sm:px-10">
       <p className="text-sm text-muted">
-        Dev preview. Pick the live version with NEXT_PUBLIC_EQUALS_PARTNER = big | minimal | off.
+        Dev preview. On the live site it shows only when NEXT_PUBLIC_EQUALS_PARTNER=on, and only to 18+ cards.
       </p>
-      <div className="grid gap-10 lg:grid-cols-2">
-        <div className="space-y-3">
-          <h1 className="text-lg font-bold">minimal</h1>
-          <PartnerEquals variant="minimal" />
-        </div>
-        <div className="space-y-3">
-          <h2 className="text-lg font-bold">big</h2>
-          <PartnerEquals variant="big" />
-        </div>
+      <div className="space-y-3">
+        <h1 className="text-lg font-bold">Landing page width</h1>
+        <PartnerEquals />
       </div>
       <div className="max-w-xl space-y-3">
-        <h2 className="text-lg font-bold">big, at matches-page width</h2>
-        <PartnerEquals variant="big" />
+        <h2 className="text-lg font-bold">Matches page width (no matches yet)</h2>
+        <PartnerEquals />
       </div>
     </div>
   );
