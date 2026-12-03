@@ -26,9 +26,13 @@ export function FooterSupport() {
     <div className="mx-auto mb-8 max-w-xl rounded-xl bg-elevated p-5 text-left sm:p-6">
       <p className="text-lg font-bold text-white">{t.common.supportTitle}</p>
       <p className="mt-2 text-sm">{t.common.supportBody}</p>
-      <a href={t.common.sponsorUrl} className="btn-ghost mt-4 inline-block text-sm">
-        {t.common.supportCta}
-      </a>
+      <div className="mt-4 flex flex-wrap gap-3">
+        {t.common.donate.map((d) => (
+          <a key={d.url} href={d.url} target="_blank" rel="noopener noreferrer" className="btn-ghost text-sm">
+            {d.label}
+          </a>
+        ))}
+      </div>
     </div>
   );
 }

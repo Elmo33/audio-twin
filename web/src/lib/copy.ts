@@ -16,13 +16,15 @@ const copy = {
     supportTitle: "Free, no ads, no data selling",
     supportBody:
       "Audio Twin is built and run by a small team. There are no ads or trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
-    supportCta: "Sponsor on GitHub ☕",
     askTitle: "Hey, quick one 👋",
     askBody:
       "Audio Twin outgrew its free hosting on day one, so it now runs on a paid plan out of my own pocket ($20+ a month, more as traffic grows). If you want to help keep it online, any amount helps.",
-    donate: [{ label: "Sponsor on GitHub ☕", url: "https://github.com/sponsors/Elmo33" }],
+    donate: [
+      { label: "Sponsor on GitHub ☕", url: "https://github.com/sponsors/Elmo33" },
+      { label: "Support on Ko-fi", url: "https://ko-fi.com/sabamom" },
+      { label: "Donate with PayPal", url: "https://paypal.me/sabamom" },
+    ],
     dismiss: "Dismiss",
-    sponsorUrl: "https://github.com/sponsors/Elmo33",
     betaTag: "Beta",
     beta: "Thousands of you showed up in the first hour, and we're fixing things live. If something fails, refresh and try again. Your matches show up once your twin adds their card.",
     footer: "Not affiliated with Spotify. We store only the fields you type — never screenshots.",
