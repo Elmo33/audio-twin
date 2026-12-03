@@ -3,10 +3,10 @@
 import { useId, type ReactNode } from "react";
 import { t } from "@/lib/copy";
 
-export type Req = "required" | "optional" | "counts";
+export type Req = "required" | "optional";
 
 function Badge({ req }: { req: Req }) {
-  const text = req === "required" ? t.find.required : req === "optional" ? t.find.optional : t.find.labels.countsToward;
+  const text = req === "required" ? t.find.required : t.find.optional;
   return (
     <span
       className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
@@ -18,14 +18,55 @@ function Badge({ req }: { req: Req }) {
   );
 }
 
-export function Label({ children, hint, req, id }: { children: ReactNode; hint?: string; req?: Req; id?: string }) {
+export function Label({
+  children,
+  hint,
+  info,
+  req,
+  id,
+}: {
+  children: ReactNode;
+  hint?: string;
+  info?: string;
+  req?: Req;
+  id?: string;
+}) {
   return (
     <span id={id} className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-sm font-bold">
       <span className="flex items-center">
         {children}
         {req && <Badge req={req} />}
       </span>
-      {hint && <span className="text-xs font-normal text-white/70">{hint}</span>}
+      {(hint || info) && (
+        <span className="flex items-center gap-1 text-xs font-normal text-white/70">
+          {hint}
+          {info && <InfoTip text={info} />}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Small "i" icon that shows `text` on hover, keyboard focus or tap. */
+export function InfoTip({ text }: { text: string }) {
+  const id = useId();
+  return (
+    <span className="group relative inline-flex">
+      <button
+        type="button"
+        aria-describedby={id}
+        aria-label="More info"
+        className="flex h-4 w-4 items-center justify-center rounded-full border border-white/60 text-[10px] font-bold leading-none text-white/80 hover:border-white hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1ed760]"
+      >
+        i
+      </button>
+      <span
+        id={id}
+        role="tooltip"
+        className="pointer-events-none invisible absolute right-0 top-full z-20 mt-2 w-64 rounded-md bg-black/90 p-3 text-left text-xs font-normal leading-snug text-white opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+      >
+        {text}
+      </span>
     </span>
   );
 }

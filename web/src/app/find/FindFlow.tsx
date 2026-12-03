@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import Link from "next/link";
 import { trackEvent } from "../actions";
 import { CityPicker } from "@/components/CityPicker";
-import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
+import { ChipField, Field, InfoTip, Label, Num, Text } from "@/components/inputs";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, emptyProfile, type Profile, type Submission } from "@/lib/types";
 import { ME_MIN, TWIN_REQUIRED, meFilledCount, type SubmitError } from "@/lib/validate";
@@ -156,15 +156,19 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       body: (
         <>
           <p className="text-sm text-white/90">{L.meIntro}</p>
+          <p className="-mt-2 flex items-center gap-1.5 text-sm font-bold text-white">
+            {L.meDontGuess}
+            <InfoTip text={L.meDontGuessInfo} />
+          </p>
           <Field label={L.meCity} hint={L.meCityHint} req="required">
             <CityPicker value={me.city} onChange={m("city")} placeholder={L.townPlaceholder} required />
           </Field>
-          <Field label={L.meAge} req="counts">
+          <Field label={L.meAge} req="optional">
             <Num value={me.age} onChange={m("age")} placeholder={L.skip} min={10} max={100} />
           </Field>
-          <ChipField label={L.meSign} req="counts" options={STAR_SIGNS} value={me.star_sign} onChange={m("star_sign")} render={signLabel} />
-          <ChipField label={L.meListens} req="counts" options={LISTEN_TIMES} value={me.listens} onChange={m("listens")} render={listenLabel} />
-          <JoinedPicker t={t} label={L.meJoined} hint={L.meJoinedHint} p={me} set={setMe} monthReq="optional" yearReq="counts" />
+          <ChipField label={L.meSign} req="optional" options={STAR_SIGNS} value={me.star_sign} onChange={m("star_sign")} render={signLabel} />
+          <ChipField label={L.meListens} req="optional" options={LISTEN_TIMES} value={me.listens} onChange={m("listens")} render={listenLabel} />
+          <JoinedPicker t={t} label={L.meJoined} p={me} set={setMe} monthReq="optional" yearReq="optional" />
         </>
       ),
     },
@@ -362,6 +366,7 @@ function JoinedPicker({
   t,
   label,
   hint,
+  info,
   p,
   set,
   monthReq,
@@ -370,15 +375,16 @@ function JoinedPicker({
   t: Dict;
   label: string;
   hint?: string;
+  info?: string;
   p: Profile;
   set: (fn: (p: Profile) => Profile) => void;
   monthReq: "required" | "optional";
-  yearReq: "required" | "counts";
+  yearReq: "required" | "optional";
 }) {
   return (
     <fieldset>
       <legend className="w-full">
-        <Label hint={hint}>{label}</Label>
+        <Label hint={hint} info={info}>{label}</Label>
       </legend>
       <div className="grid grid-cols-2 gap-2">
         <label className="block">
