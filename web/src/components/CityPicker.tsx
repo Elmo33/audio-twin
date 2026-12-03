@@ -16,6 +16,12 @@ let blockedUntil = 0;
 const flag = (cc: string) =>
   String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 
+/** "Woodbridge, Canada" → town and country, to start the "can't find it" report from what was typed. */
+const splitQuery = (text: string) => {
+  const [name = "", ...rest] = text.split(",").map((s) => s.trim());
+  return { name, country: rest.filter(Boolean).at(-1) ?? "", region: rest.length > 1 ? rest[0] : "" };
+};
+
 const where = (c: City) => (c.region && c.region !== c.name ? `${c.region}, ${c.country}` : c.country);
 
 export function CityPicker({
@@ -44,6 +50,8 @@ export function CityPicker({
   const root = useRef<HTMLDivElement>(null);
   const touch = useRef<{ y: number; moved: boolean } | null>(null);
   const listId = useId();
+  // The "can't find my city" form, filled from what was typed, or null when it isn't showing.
+  const [report, setReport] = useState<{ name: string; country: string; region: string } | null>(null);
 
   useEffect(
     () => () => {
@@ -67,6 +75,7 @@ export function CityPicker({
 
   function search(text: string) {
     setQ(text);
+    setReport(null);
     setActive(-1);
     clearTimeout(timer.current);
     inflight.current?.abort();
@@ -145,10 +154,16 @@ export function CityPicker({
     setFailed(false);
     setCooling(false);
     onChange(c);
+    setReport(null);
     setQ("");
     setResults([]);
     setOpen(false);
     setActive(-1);
+  }
+
+  function startReport() {
+    setOpen(false);
+    setReport(splitQuery(q));
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -215,43 +230,67 @@ export function CityPicker({
         spellCheck={false}
       />
       {open && results.length > 0 && (
-        <ul id={listId} role="listbox" className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-md bg-highlight py-1 shadow-2xl">
-          {results.map((c, i) => (
-            <li
-              key={c.id}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              // Mouse picks on press and touch on lift (unless the finger scrolled the list), so
-              // nothing depends on a click that can be lost when the keyboard or layout shifts.
-              // Cancelling touchend also stops the follow-up click from hitting what replaces the list.
-              onPointerDown={(e) => {
-                if (e.pointerType !== "mouse") return;
-                e.preventDefault();
-                pick(c);
-              }}
-              onTouchStart={(e) => {
-                touch.current = { y: e.touches[0].clientY, moved: false };
-              }}
-              onTouchMove={(e) => {
-                if (touch.current && Math.abs(e.touches[0].clientY - touch.current.y) > 8) touch.current.moved = true;
-              }}
-              onTouchEnd={(e) => {
-                const tap = touch.current && !touch.current.moved;
-                touch.current = null;
-                if (!tap) return;
-                e.preventDefault();
-                pick(c);
-              }}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(c)}
-              className={`cursor-pointer px-3 py-3 ${i === active ? "bg-subtle" : "hover:bg-subtle"}`}
-            >
-              {flag(c.country)} <span className="font-semibold">{c.name}</span>
-              <span className="text-muted">, {where(c)}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-md bg-highlight shadow-2xl">
+          <ul id={listId} role="listbox" className="max-h-72 overflow-auto py-1">
+            {results.map((c, i) => (
+              <li
+                key={c.id}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                // Mouse picks on press and touch on lift (unless the finger scrolled the list), so
+                // nothing depends on a click that can be lost when the keyboard or layout shifts.
+                // Cancelling touchend also stops the follow-up click from hitting what replaces the list.
+                onPointerDown={(e) => {
+                  if (e.pointerType !== "mouse") return;
+                  e.preventDefault();
+                  pick(c);
+                }}
+                onTouchStart={(e) => {
+                  touch.current = { y: e.touches[0].clientY, moved: false };
+                }}
+                onTouchMove={(e) => {
+                  if (touch.current && Math.abs(e.touches[0].clientY - touch.current.y) > 8) touch.current.moved = true;
+                }}
+                onTouchEnd={(e) => {
+                  const tap = touch.current && !touch.current.moved;
+                  touch.current = null;
+                  if (!tap) return;
+                  e.preventDefault();
+                  pick(c);
+                }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(c)}
+                className={`cursor-pointer px-3 py-3 ${i === active ? "bg-subtle" : "hover:bg-subtle"}`}
+              >
+                {flag(c.country)} <span className="font-semibold">{c.name}</span>
+                <span className="text-muted">, {where(c)}</span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            // Same tap handling as the options above, so the click isn't lost when the keyboard closes.
+            onMouseDown={(e) => e.preventDefault()}
+            onTouchStart={(e) => {
+              touch.current = { y: e.touches[0].clientY, moved: false };
+            }}
+            onTouchMove={(e) => {
+              if (touch.current && Math.abs(e.touches[0].clientY - touch.current.y) > 8) touch.current.moved = true;
+            }}
+            onTouchEnd={(e) => {
+              const tap = touch.current && !touch.current.moved;
+              touch.current = null;
+              if (!tap) return;
+              e.preventDefault();
+              startReport();
+            }}
+            onClick={startReport}
+            className="w-full border-t border-white/10 px-3 py-3 text-left text-sm text-muted hover:bg-subtle hover:text-white"
+          >
+            {t.find.labels.reportAsk} <span className="font-bold underline">{t.find.labels.reportOpen}</span>
+          </button>
+        </div>
       )}
       {open && failed && (
         <p role="status" className="mt-1 text-sm text-white/80">
@@ -266,11 +305,91 @@ export function CityPicker({
           </button>
         </p>
       )}
-      {open && !failed && results.length === 0 && (
+      {open && !failed && results.length === 0 && !report && (
         <p role="status" className="mt-1 text-sm text-white/80">
-          {t.find.labels.noCity}
+          {t.find.labels.noCity}{" "}
+          <button
+            type="button"
+            onClick={startReport}
+            className="rounded font-bold underline"
+          >
+            {t.find.labels.reportOpen}
+          </button>
         </p>
       )}
+      {report && <ReportCity initial={report} onClose={() => setReport(null)} />}
+    </div>
+  );
+}
+
+type ReportState = "idle" | "sending" | "sent" | "missing" | "limited" | "failed";
+
+/** Sends a place the search doesn't have to /api/city-report, so it can be added to the list. */
+function ReportCity({
+  initial,
+  onClose,
+}: {
+  initial: { name: string; country: string; region: string };
+  onClose: () => void;
+}) {
+  const [f, setF] = useState(initial);
+  const [state, setState] = useState<ReportState>("idle");
+  const L = t.find.labels;
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((v) => ({ ...v, [k]: e.target.value }));
+
+  async function send() {
+    if (f.name.trim().length < 2 || f.country.trim().length < 2) return setState("missing");
+    setState("sending");
+    try {
+      const res = await fetch("/api/city-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(f),
+        signal: AbortSignal.timeout?.(15_000),
+      });
+      setState(res.ok ? "sent" : res.status === 429 ? "limited" : res.status === 422 ? "missing" : "failed");
+    } catch {
+      setState("failed");
+    }
+  }
+
+  if (state === "sent")
+    return (
+      <p role="status" className="mt-2 rounded-md bg-black/30 p-3 text-sm">
+        {L.reportThanks}
+      </p>
+    );
+
+  const field = "field mt-1 py-2 text-sm";
+  return (
+    <div className="mt-2 space-y-2 rounded-md bg-black/30 p-3 text-sm">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block font-bold">
+          {L.reportCity}
+          <input className={field} value={f.name} maxLength={80} onChange={set("name")} autoComplete="off" />
+        </label>
+        <label className="block font-bold">
+          {L.reportCountry}
+          <input className={field} value={f.country} maxLength={60} onChange={set("country")} autoComplete="off" />
+        </label>
+      </div>
+      <label className="block font-bold">
+        {L.reportRegion} <span className="font-normal text-white/70">({t.find.optional})</span>
+        <input className={field} value={f.region} maxLength={80} onChange={set("region")} autoComplete="off" />
+      </label>
+      {state !== "idle" && state !== "sending" && (
+        <p role="alert" className="text-danger">
+          {state === "missing" ? L.reportMissing : state === "limited" ? L.reportLimited : L.reportFailed}
+        </p>
+      )}
+      <div className="flex items-center justify-end gap-3">
+        <button type="button" onClick={onClose} className="rounded font-bold text-white/80 hover:text-white">
+          {L.reportCancel}
+        </button>
+        <button type="button" onClick={send} disabled={state === "sending"} className="btn-primary py-2 text-sm">
+          {state === "sending" ? L.reportSending : L.reportSend}
+        </button>
+      </div>
     </div>
   );
 }

@@ -13,7 +13,8 @@
     "db:setup": "node db/setup.mjs",
     "db:seed": "node db/seed.mjs",
     "db:cities": "node db/cities-export.mjs",
-    "db:funnel": "node db/funnel.mjs"
+    "db:funnel": "node db/funnel.mjs",
+    "db:city-reports": "node db/city-reports.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
