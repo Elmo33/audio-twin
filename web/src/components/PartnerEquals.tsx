@@ -4,7 +4,7 @@ import { Fragment, useSyncExternalStore } from "react";
 import { trackEvent } from "@/app/actions";
 import { t } from "@/lib/copy";
 import { EQUALS_URL, equalsOn } from "@/lib/partners";
-import { ADULT_FLAG, SESSION_FLAG } from "@/lib/session-flag";
+import { PARTNER_FLAG, SESSION_FLAG } from "@/lib/session-flag";
 
 const p = t.partner;
 
@@ -32,8 +32,7 @@ function onClick() {
 }
 
 /**
- * The Equals partner box. Render it only for adults: Equals is a chat app with strangers, so the box
- * is 18+ only.
+ * The Equals partner box. Render it only when partnerAgeOk says the card is old enough (16+).
  */
 export function PartnerEquals() {
   return (
@@ -69,10 +68,10 @@ const noop = () => () => {};
 
 /**
  * Landing-page slot. The page is static, so it shows the box only once the browser says this visitor
- * has a saved card marked 18+ (cookies set by the matches page). Everyone else sees nothing.
+ * has a saved card old enough for it (cookies set by the matches page). Everyone else sees nothing.
  */
 export function PartnerLanding() {
-  const adult = useSyncExternalStore(noop, () => hasCookie(SESSION_FLAG) && hasCookie(ADULT_FLAG), () => false);
-  if (!adult || !equalsOn()) return null;
+  const eligible = useSyncExternalStore(noop, () => hasCookie(SESSION_FLAG) && hasCookie(PARTNER_FLAG), () => false);
+  if (!eligible || !equalsOn()) return null;
   return <PartnerEquals />;
 }

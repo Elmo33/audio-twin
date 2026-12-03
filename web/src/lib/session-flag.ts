@@ -5,7 +5,11 @@
 export const SESSION_FLAG = "twin_has_card";
 
 /**
- * Set by the matches page when the saved card is marked 18+, so the static landing page can show the
- * partner box only to adults. Like SESSION_FLAG it grants nothing; it only hides or shows a box.
+ * Set by the matches page when the saved card is old enough for the partner box (see partnerAgeOk),
+ * so the static landing page can show it. Like SESSION_FLAG it grants nothing; it only hides or shows
+ * a box.
  */
-export const ADULT_FLAG = "twin_adult";
+export const PARTNER_FLAG = "twin_partner";
+
+/** The old 18+-only version of PARTNER_FLAG. No longer read; cleared when the matches page loads. */
+export const OLD_ADULT_FLAG = "twin_adult";

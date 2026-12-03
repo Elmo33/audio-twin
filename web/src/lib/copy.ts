@@ -410,7 +410,7 @@ const copy = {
     label: "Partner",
     title: "connect with your twin!",
     // {brand} and {n} are drawn bold. The 150 million figure is Equals' own, so it's credited to them.
-    body: "{brand} is a music social app on a mission to unite the world through music, and says it has already made {n} friendships that way. Get on the app and find your people!",
+    body: "{brand} is a music social app on a mission to unite the world through music, and says it has already made {n} friendships that way. Get on the app to connect with your music matches!",
     brand: "EQUALS",
     n: "150 million",
     // Only true while the deal is a no-money swap. If Equals ever pays, change this line.
