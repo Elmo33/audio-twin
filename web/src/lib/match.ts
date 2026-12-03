@@ -123,25 +123,19 @@ function compareProfile(card: Profile, self: Profile, distanceKm: number | null)
   };
 }
 
-/** A perfect match needs at least this many connection-screen fields compared, all agreeing. */
-export const PERFECT_MIN_CONNECTION = 3;
-
 /**
- * Whether a match is "perfect", the bar for the home page counter and its backfill. On top of `mutual`
- * (every compared field agrees, and both locations are in range):
+ * Whether a match is "perfect", the bar for the home page counter and its backfill. It is judged only
+ * on what both people filled in: a blank field is skipped and never counts against the pair. On top of
+ * `mutual` (every compared field agrees, and both locations are in range):
  * - both top artists must be compared and match. `mutual` alone isn't enough: when exactly one of the
  *   two artists matches, scoring skips the field as a likely typo, which is fine for ranking but not
- *   for calling a match perfect.
- * - at least PERFECT_MIN_CONNECTION connection-screen fields (artists plus two more of song, genre,
- *   play count, shared artists, listening age) must be compared. That screen is identical on both
- *   cards, so it's the evidence that can't be guessed. Personal fields (age, sign, join date,
- *   listening time) are already guaranteed by the form: each direction compares at least two.
+ *   for calling a match perfect. Everyone has both artists, so this is never a blank.
  * Numbers need no extra rule: play counts and shared-artist counts are compared exactly. Age keeps
  * its one-year slack, since Wrapped data predates people's birthdays.
  */
 export function isPerfect(r: MatchResult): boolean {
   const artists = r.connection.find((f) => f.key === "artists");
-  return r.mutual && artists?.ok === true && r.connection.length >= PERFECT_MIN_CONNECTION;
+  return r.mutual && artists?.ok === true;
 }
 
 export function scoreMatch(

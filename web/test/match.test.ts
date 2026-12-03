@@ -37,7 +37,7 @@ describe("perfect match", () => {
       0,
     );
 
-  it("needs every compared field to agree and a strong connection screen", () => {
+  it("needs every compared field to agree", () => {
     const r = score({});
     expect(r.connection.map((f) => f.key)).toEqual(["song", "artists", "plays"]);
     expect(isPerfect(r)).toBe(true);
@@ -47,10 +47,15 @@ describe("perfect match", () => {
     expect(isPerfect(score({ artist_a: card.artist_b, artist_b: card.artist_a }))).toBe(true);
   });
 
-  it("isn't perfect when the connection screen is thin, even though it is mutual", () => {
+  it("stays perfect when optional fields are blank: only filled-in fields are judged", () => {
     const r = score({}, card);
     expect(r.mutual).toBe(true);
-    expect(isPerfect(r)).toBe(false);
+    expect(r.connection.map((f) => f.key)).toEqual(["artists"]);
+    expect(isPerfect(r)).toBe(true);
+  });
+
+  it("isn't perfect when a filled-in field disagrees", () => {
+    expect(isPerfect(score({ song: "Another Song" }))).toBe(false);
   });
 
   it("isn't perfect when only one of the two artists matches", () => {
