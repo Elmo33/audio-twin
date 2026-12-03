@@ -193,6 +193,7 @@ export async function countSearchers(): Promise<number> {
 /** Lifetime number of confirmed pairs that were perfect matches. Counters outlive deleted user data. */
 export async function countPerfectPairs(): Promise<number> {
   const [{ n }] = await sql<{ n: number }[]>`
-    SELECT coalesce(sum(count), 0)::int AS n FROM analytics_daily WHERE event = 'perfect_pair_confirmed'`;
+    SELECT coalesce(sum(count), 0)::int AS n FROM analytics_daily
+    WHERE event IN ('perfect_pair_confirmed', 'perfect_pair_backfilled')`;
   return n;
 }

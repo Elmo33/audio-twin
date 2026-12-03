@@ -15,6 +15,8 @@ export const EVENTS = [
   "pair_confirmed",
   // a confirmed pair whose cards agreed on every field both sides filled in (a "mutual" match)
   "perfect_pair_confirmed",
+  // the same, for pairs confirmed before it was tracked; written only by db/backfill-perfect.mjs
+  "perfect_pair_backfilled",
 ] as const;
 export type AnalyticsEvent = (typeof EVENTS)[number];
 
