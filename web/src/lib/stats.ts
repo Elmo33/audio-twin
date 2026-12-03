@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
-import { countCousinPairs, countPerfectPairs, countSearchers } from "./data";
+import { countCousinPairs, countNewCards, countPerfectPairs, countSearchers } from "./data";
 import { sql } from "./db";
 import { RADIUS_KM, isPerfect, scoreMatch } from "./match";
 import type { Profile } from "./types";
@@ -17,6 +17,8 @@ export type MatchStats = {
   perfectNow: number;
   /** pairs who became audio cousins, ever */
   cousins: number;
+  /** cards saved in the last hour, as of when the stats were computed */
+  newLastHour: number;
 };
 
 // The same loose artist comparison norm() makes in match.ts, done in SQL so the database can pair up
@@ -85,13 +87,21 @@ export async function findPerfectPairs(): Promise<{ a: string; b: string; met: b
 }
 
 export async function computeMatchStats(): Promise<MatchStats> {
-  const [searchers, met, cousins, pairs] = await Promise.all([
+  const [searchers, met, cousins, newLastHour, pairs] = await Promise.all([
     countSearchers(),
     countPerfectPairs(),
     countCousinPairs(),
+    countNewCards(),
     findPerfectPairs(),
   ]);
-  return { searchers, met, waiting: pairs.filter((p) => !p.met).length, perfectNow: pairs.length, cousins };
+  return {
+    searchers,
+    met,
+    waiting: pairs.filter((p) => !p.met).length,
+    perfectNow: pairs.length,
+    cousins,
+    newLastHour,
+  };
 }
 
 /**
@@ -117,8 +127,5 @@ async function cachedStats(): Promise<MatchStats> {
   return computeMatchStats();
 }
 
-/** "1 in N" people with a card who already have a perfect twin on the site, or null if none. */
-export function oneIn(stats: MatchStats): number | null {
-  const withTwin = stats.perfectNow * 2;
-  return withTwin > 0 ? Math.max(1, Math.round(stats.searchers / withTwin)) : null;
-}
+/** Perfect pairs found so far: those who met (including any who since deleted their cards) plus those still waiting. */
+export const perfectFound = (stats: MatchStats) => stats.met + stats.waiting;

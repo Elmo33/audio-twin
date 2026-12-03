@@ -6,7 +6,7 @@ import { cacheLife } from "next/cache";
 import { CampaignRef } from "@/components/CampaignRef";
 import { JsonLd } from "@/components/JsonLd";
 import { countSearchers } from "@/lib/data";
-import { getMatchStats, oneIn } from "@/lib/stats";
+import { getMatchStats, perfectFound } from "@/lib/stats";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { FEATURED_POST_URL, PUBLIC_ORIGIN, REPO_URL, X_URL } from "@/lib/site";
 
@@ -130,31 +130,34 @@ async function cachedCount() {
 
 // Hidden until there are enough to be worth showing: a count of two or three looks like an empty site.
 const STATS_MIN_SHOWN = 10;
+// The "new cards" line shows momentum; a handful an hour would say the opposite.
+const NEW_CARDS_MIN_SHOWN = 50;
 
 /**
- * How many perfect twins have met, how many are on the site without having found each other, and
- * the odds of already having one here. The middle line is the point: most people never come back
- * to check, so it sends them to their matches.
+ * Perfect pairs found so far and how many haven't met (that line sends people to their matches),
+ * audio cousins, and new cards in the last hour. Every line is meant to make trying feel worth it:
+ * no odds, since with hundreds of thousands searching any "1 in N" looks hopeless even when the
+ * site is working.
  */
 async function MatchStatsLines({ t }: { t: Dict }) {
   const stats = await getMatchStats();
-  if (!stats || stats.met + stats.waiting < STATS_MIN_SHOWN) return null;
-  const odds = oneIn(stats);
+  if (!stats) return null;
+  const found = perfectFound(stats);
   return (
     <div className="mt-2 space-y-1.5 text-sm font-semibold text-white/90">
-      {stats.met > 0 && (
+      {found >= STATS_MIN_SHOWN && (
         <p>
           <span aria-hidden className="mr-2">✨</span>
-          {fmt(stats.met === 1 ? t.landing.statsMetOne : t.landing.statsMet, { n: stats.met.toLocaleString() })}
-        </p>
-      )}
-      {stats.waiting > 0 && (
-        <p>
-          <span aria-hidden className="mr-2">😭</span>
-          {fmt(stats.waiting === 1 ? t.landing.statsWaitingOne : t.landing.statsWaiting, { n: stats.waiting.toLocaleString() })}{" "}
-          <Link href="/matches" className="rounded underline decoration-white/50 underline-offset-2 hover:decoration-white">
-            {t.landing.statsCheck}
-          </Link>
+          {fmt(t.landing.statsFound, { n: found.toLocaleString() })}
+          {stats.waiting > 0 && (
+            <>
+              {" "}
+              {fmt(t.landing.statsWaiting, { n: stats.waiting.toLocaleString() })}{" "}
+              <Link href="/matches" className="rounded underline decoration-white/50 underline-offset-2 hover:decoration-white">
+                {t.landing.statsCheck}
+              </Link>
+            </>
+          )}
         </p>
       )}
       {stats.cousins > 0 && (
@@ -163,10 +166,10 @@ async function MatchStatsLines({ t }: { t: Dict }) {
           {fmt(stats.cousins === 1 ? t.landing.statsCousinsOne : t.landing.statsCousins, { n: stats.cousins.toLocaleString() })}
         </p>
       )}
-      {odds !== null && (
+      {stats.newLastHour >= NEW_CARDS_MIN_SHOWN && (
         <p>
-          <span aria-hidden className="mr-2">🎲</span>
-          {fmt(t.landing.statsOdds, { n: odds.toLocaleString() })}
+          <span aria-hidden className="mr-2">🔥</span>
+          {fmt(t.landing.statsNew, { n: stats.newLastHour.toLocaleString() })}
         </p>
       )}
     </div>

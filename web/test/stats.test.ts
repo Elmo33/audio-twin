@@ -4,7 +4,7 @@ import { sql } from "@/lib/db";
 import { scoreMatch, isPerfect } from "@/lib/match";
 import { getProfiles } from "@/lib/data";
 import { confirmPair } from "@/lib/pairs";
-import { findPerfectPairs, oneIn } from "@/lib/stats";
+import { findPerfectPairs, perfectFound } from "@/lib/stats";
 
 const CITIES = [
   { id: 994001, name: "Valencia", country: "ES", lat: 39.47, lon: -0.38 },
@@ -86,8 +86,7 @@ describe("perfect pairs across the site", () => {
     }
   });
 
-  it("puts the odds as 1 in N people", () => {
-    expect(oneIn({ searchers: 1000, met: 3, waiting: 21, perfectNow: 24, cousins: 0 })).toBe(21);
-    expect(oneIn({ searchers: 10, met: 0, waiting: 0, perfectNow: 0, cousins: 0 })).toBeNull();
+  it("counts pairs found as those who met plus those still waiting", () => {
+    expect(perfectFound({ searchers: 1000, met: 3, waiting: 19, perfectNow: 22, cousins: 0, newLastHour: 0 })).toBe(22);
   });
 });
