@@ -15,9 +15,9 @@ const copy = {
     followOnInstagram: "Follow on Instagram",
     cityData: "City data:",
     sponsor: "Help cover hosting ☕",
-    supportTitle: "Free, no ads, no data selling",
+    supportTitle: "Free, no trackers, no data selling",
     supportBody:
-      "Audio Twin is built and run by a small team. There are no ads or trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
+      "Audio Twin is built and run by a small team. There are no trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
     askTitle: "Hey, quick one 👋",
     askBody:
       "Audio Twin outgrew its free hosting on day one. Keeping it online has already cost me over $100 out of my own pocket, and the bill grows with every new visitor. If it helped you find your twin, any amount helps keep it running.",
@@ -413,6 +413,21 @@ const copy = {
       shared_artists: "Top artists in common", listening_age: "Listening age",
       age: "Age", sign: "Star sign", joined_year: "Joined year", joined_month: "Joined month", listens: "Listening time",
     } as Record<string, string>,
+  },
+  partner: {
+    label: "Partner",
+    title: "connect with your twin!",
+    // {brand} and {n} are drawn bold. The claims are Equals' own, so they're credited to Equals.
+    body: "{brand} says it's the world's largest music social app, and that it has already matched {n} music twins. They reached out to help you find and connect with yours, so get on the app and find them!",
+    brand: "EQUALS",
+    n: "150 million",
+    ctaBefore: "download",
+    note: "Opens Equals in a new tab. We don't share anything about you with Equals.",
+    shots: [
+      { src: "/partners/equals/grid.webp", alt: "Equals app: see what your friends play" },
+      { src: "/partners/equals/twin.webp", alt: "Equals app: find your music twin" },
+      { src: "/partners/equals/feed.webp", alt: "Equals app: connecting us through music" },
+    ],
   },
   share: {
     cta: "Share my twin search",

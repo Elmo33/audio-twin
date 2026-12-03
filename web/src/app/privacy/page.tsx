@@ -43,7 +43,7 @@ export default function Privacy() {
           </li>
         </ul>
         <p>
-          We don&apos;t ask for a Spotify login, we never store screenshots, and we don&apos;t sell data or show ads.
+          We don&apos;t ask for a Spotify login, we never store screenshots, and we don&apos;t sell data. We may show a clearly labeled partner box; clicking it opens the partner&apos;s page, and we never share anything about you with partners. We only count clicks in total.
           Donations go through GitHub Sponsors, and we never see your payment details.
         </p>
       </Section>
