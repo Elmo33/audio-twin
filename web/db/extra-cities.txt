@@ -37,3 +37,21 @@ Woodberry Forest | US | Virginia | 38.2940, -78.1220
 Lithia | US | Florida | 27.8664, -82.2090
 Glenelg | US | Maryland | 39.2554, -76.9897
 Leoma | US | Tennessee | 35.1640, -87.3517
+Egg Harbor Township | US | New Jersey | 39.3830, -74.5900 | 47000
+Jefferson Township | US | New Jersey | 41.0120, -74.5540 | 21000
+Caledonia | CA | Ontario | 43.0730, -79.9530
+Lothian | US | Maryland | 38.8290, -76.6800
+Opdyke | US | Illinois | 38.2645, -88.7884
+Beaver Crossing | US | Nebraska | 40.7769, -97.2795
+Catharpin | US | Virginia | 38.8490, -77.5670
+College City | US | California | 39.0055, -122.0072
+Fries | US | Virginia | 36.7157, -80.9787
+Iliff | US | Colorado | 40.7586, -103.0660
+Isle | US | Minnesota | 46.1383, -93.4708
+Northfork | US | West Virginia | 37.4176, -81.4234
+Scurry | US | Texas | 32.5160, -96.3870
+Interlochen | US | Michigan | 44.6447, -85.7670
+Newtonville | CA | Ontario | 43.9300, -78.4600
+Port Alice | CA | British Columbia | 50.3880, -127.4560
+Waterville | CA | Quebec | 45.2670, -71.9000
+Őriszentpéter | HU | Vas | 46.8400, 16.4200

@@ -37,12 +37,20 @@ const extras = parseExtraCities(readFileSync(new URL("./extra-cities.txt", impor
 // Free-text country → ISO code: English names, the code itself, and a few common aliases.
 const codes = new Map();
 const names = new Intl.DisplayNames(["en"], { type: "region" });
+// Retired or non-country codes that share a name with a real one (Germany: DD, France: FX, Vietnam: VD…).
+const SKIP = new Set("AN BU CS DD FX NH QO RH TP UK VD YD YU ZR XA XB ZZ EU EZ UN".split(" "));
+// "St. Kitts & Nevis" is also typed "Saint Kitts and Nevis"; "Macao SAR China" as "Macao".
+const variants = (n) => {
+  const and = n.replace(/ & /g, " and ");
+  return new Set([n, and, and.replace(/^st\. /, "saint "), and.replace(/^st\. /, "st "), n.replace(/ sar china$/, "")]);
+};
 for (let a = 65; a <= 90; a++)
   for (let b = 65; b <= 90; b++) {
     const code = String.fromCharCode(a, b);
     const n = names.of(code);
-    // First code wins, so a name shared with a deprecated code (France: FR before FX) keeps the real one.
-    if (n && n !== code && !codes.has(key(n))) codes.set(key(n), code), codes.set(key(code), code);
+    if (SKIP.has(code) || !n || n === code) continue;
+    for (const v of variants(key(n))) codes.set(v, code);
+    codes.set(key(code), code);
   }
 const aliases = {
   usa: "US", "united states of america": "US", america: "US", uk: "GB", england: "GB", scotland: "GB",
@@ -55,6 +63,8 @@ const aliases = {
   polonia: "PL", ucrania: "UA", rumania: "RO", maroc: "MA", "republica dominicana": "DO", columbia: "CO",
   paraquay: "PY", belguim: "BE", doninica: "DM", "trinida y tobago": "TT", "antigua and barbuda": "AG",
   "brunei darussalam": "BN", "казахстан": "KZ", florida: "US", maine: "US", wisconsin: "US", queens: "US",
+  "u.s.": "US", "u.s": "US", findland: "FI", philipines: "PH", philippined: "PH", tunisa: "TN", tailandia: "TH",
+  guatamala: "GT", alemania: "DE", magyarorszag: "HU", "dominicsn republic": "DO", "san vicente y las granadinas": "VC",
 };
 for (const [k, v] of Object.entries(aliases)) codes.set(k, v);
 const toCode = (country) => codes.get(key(country)) ?? null;
