@@ -88,7 +88,10 @@ export function parseCardText(text: string, sized?: OcrLine[]): CardRead {
  * `lines` starts at the heading, so the status bar and the now-playing bar above it are left out.
  */
 function parseProfile(lines: string[]): Omit<CardRead, "screen"> {
-  const flat = ` ${words(lines.join(" ").replace(/^.*?close\s*to/i, ""))} `;
+  // Values are read from the first label down, so a city named like a sign or a month isn't taken.
+  const labels = lines.findIndex((l) => /\bage\b|star\s*sign|usually|joined/i.test(l));
+  const values = labels > 0 ? lines.slice(labels) : lines;
+  const flat = ` ${words(values.join(" ").replace(/^.*?close\s*to/i, ""))} `;
   const fields: CardRead["fields"] = {};
 
   // The first sign on the card, not the first in zodiac order.
@@ -114,7 +117,7 @@ function findAge(lines: string[]): number | null {
   const label = lines.findIndex((l) => /\bage\b/i.test(l));
   if (label < 0) return null;
   for (const line of lines.slice(label, label + 3)) {
-    const hit = line.replace(/\bage\b/gi, "").match(/(?<!\d)(\d{2})(?!\d)/);
+    const hit = line.replace(/\bage\b/gi, "").match(/(?<!\d)(\d{2,3})(?!\d)/);
     if (hit) {
       const age = Number(hit[1]);
       if (age >= 10 && age <= 100) return age;
@@ -143,7 +146,11 @@ function findCity(lines: string[]): CardRead["city"] {
  * Musical without missing a beat. Your listening ages are both in the 30s. And you share French
  * Indie Pop as a top genre." The song and shared-artists phrasings follow the site's own hints.
  */
-function parseConnection(flat: string): CardRead["fields"] {
+function parseConnection(text: string): CardRead["fields"] {
+  // The now-playing bar sits above the heading: start below it, so a song like "Share the Land"
+  // can't open the genre match.
+  const heading = text.search(/how you'?re connected/i);
+  const flat = heading >= 0 ? text.slice(heading) : text;
   const fields: CardRead["fields"] = {};
   // Ends at "without missing a beat", else at a sentence end: a period inside a name ("Mr. Oizo")
   // isn't one when "without" follows.

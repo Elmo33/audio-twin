@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { cityQuery, searchCities } from "@/lib/cities";
 import { fmt, t } from "@/lib/copy";
+import { CITY_SEARCH_TIMEOUT_MS } from "@/lib/retry";
 import { keepEdits, ocrLines, parseCardText, pickCity, type CardRead } from "@/lib/cardText";
 import type { City, Profile } from "@/lib/types";
 
@@ -13,8 +14,33 @@ type Status =
   | { kind: "done"; filled: number; unread: number; skipped: number; cityMissed: boolean }
   | { kind: "failed" };
 
+// The engine and English model are ~4 MB, so allow a slow phone connection plenty of time.
+const OCR_LOAD_TIMEOUT_MS = 60_000;
+
 async function lookupCity(card: NonNullable<CardRead["city"]>): Promise<City | null> {
-  return pickCity(card, await searchCities(cityQuery(card.name)));
+  // Aborted on a deadline like CityPicker's, so a stalled shard fills the other fields and isn't
+  // left cached for the picker to wait on.
+  return pickCity(card, await searchCities(cityQuery(card.name), AbortSignal.timeout(CITY_SEARCH_TIMEOUT_MS)));
+}
+
+/**
+ * Tesseract.js swallows a failed model download inside createWorker and never settles its promise,
+ * reporting the error only through errorHandler, so both that and a deadline end the wait here.
+ */
+async function startWorker() {
+  const { createWorker } = await import("tesseract.js");
+  let fail!: (err: unknown) => void;
+  const failed = new Promise<never>((_, reject) => (fail = reject));
+  const timer = setTimeout(() => fail(new Error("OCR engine load timed out")), OCR_LOAD_TIMEOUT_MS);
+  const created = createWorker("eng", undefined, { errorHandler: (err) => fail(err) });
+  try {
+    return await Promise.race([created, failed]);
+  } catch (err) {
+    void created.then((w) => w.terminate()).catch(() => {});
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Tesseract misreads small or heavily compressed text (a 720px JPEG read "28" as "p:]").
@@ -61,8 +87,7 @@ export function useScreenshotFill(twin: Profile, setTwin: Dispatch<SetStateActio
     const before = twin;
     setStatus({ kind: "reading", done: 0, total: files.length });
     try {
-      const { createWorker } = await import("tesseract.js");
-      const worker = await createWorker("eng");
+      const worker = await startWorker();
       const fields: Partial<Profile> = {};
       let unread = 0;
       let cityCard: CardRead["city"] = null;

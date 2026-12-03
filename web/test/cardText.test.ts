@@ -136,8 +136,12 @@ describe("parseCardText", () => {
     expect(parseCardText(text).fields).toEqual({ age: 33, star_sign: "Leo", listens: "Early evening", joined_month: 2, joined_year: 2017 });
   });
 
-  it("takes the sign that comes first on the card", () => {
-    expect(parseCardText("Your audio twin is close to\nLeo, Spain\nAge Star sign\n30 Virgo").fields.star_sign).toBe("Leo");
+  it("takes the sign that comes first on the card, not one in the city name", () => {
+    expect(parseCardText("Your audio twin is close to\nLeo, Spain\nAge Star sign\n30 Virgo Leo").fields.star_sign).toBe("Virgo");
+  });
+
+  it("reads an age of 100", () => {
+    expect(parseCardText("Your audio twin is close to\nOslo, Norway\nAge Star sign\n100 Leo").fields.age).toBe(100);
   });
 
   it("finds the heading when OCR merges \"twin is\" into \"twins\"", () => {
@@ -165,6 +169,11 @@ describe("parseCardText", () => {
       song_artist: "Ben E. King",
       play_threshold: 30,
     });
+  });
+
+  it("doesn't read the genre from a now-playing song with \"Share\" in it", () => {
+    const text = CONNECTION.replace("11 The Mind Electric - Miracle Mus", "Share the Land - The Guess Who");
+    expect(parseCardText(text).fields.genre).toBe("French Indie Pop");
   });
 
   it("ends the hop at the sentence when \"without\" isn't there", () => {
