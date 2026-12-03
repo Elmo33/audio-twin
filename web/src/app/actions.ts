@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
 import { SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, isPerfectMatch } from "@/lib/data";
+import { ADULT_FLAG } from "@/lib/session-flag";
 import { increment, isClientEvent } from "@/lib/analytics";
 import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
 import { confirmPair, type ConfirmKind } from "@/lib/pairs";
@@ -41,6 +42,7 @@ export async function deleteMe() {
   const store = await cookies();
   store.delete(SESSION_COOKIE);
   store.delete(SESSION_FLAG_COOKIE);
+  store.delete(ADULT_FLAG);
   redirect("/");
 }
 

@@ -15,9 +15,9 @@ const copy = {
     followOnInstagram: "Follow on Instagram",
     cityData: "City data:",
     sponsor: "Help cover hosting ☕",
-    supportTitle: "Free, no ads, no data selling",
+    supportTitle: "Free, no trackers, no data selling",
     supportBody:
-      "Audio Twin is built and run by a small team. There are no ads or trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
+      "Audio Twin is built and run by a small team. There are no trackers, and your answers are never sold. Hosting costs grow with every visitor, so if this helped you, a small donation keeps it online.",
     askTitle: "Hey, quick one 👋",
     askBody:
       "Audio Twin outgrew its free hosting on day one. Keeping it online has already cost me over $100 out of my own pocket, and the bill grows with every new visitor. If it helped you find your twin, any amount helps keep it running.",
@@ -413,6 +413,19 @@ const copy = {
       shared_artists: "Top artists in common", listening_age: "Listening age",
       age: "Age", sign: "Star sign", joined_year: "Joined year", joined_month: "Joined month", listens: "Listening time",
     } as Record<string, string>,
+  },
+  partner: {
+    label: "Partner",
+    title: "connect with your twin!",
+    // {brand} and {n} are drawn bold. The 150 million figure is Equals' own, so it's credited to them.
+    body: "{brand} is a music social app on a mission to unite the world through music, and says it has already made {n} friendships that way. Get on the app and find your people!",
+    brand: "EQUALS",
+    n: "150 million",
+    // Only true while the deal is a no-money swap. If Equals ever pays, change this line.
+    honest:
+      "Not a paid ad: nobody is paying us for this. We teamed up with Equals to swap shoutouts, so more people hear about Audio Twin and your twin is more likely to find you.",
+    ctaBefore: "download",
+    note: "Opens Equals in a new tab. We don't share anything about you with Equals.",
   },
   share: {
     cta: "Share my twin search",
