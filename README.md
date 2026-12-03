@@ -2,7 +2,7 @@
 
 Spotify Wrapped 2026 pairs you with an anonymous **Audio Twin**, a listener with similar taste, and gives you no way to reach them. This site lets twins find each other: each person types in what their card shows, and when the twin does the same, they match.
 
-**Live:** [audio-twin.vercel.app](https://audio-twin.vercel.app)
+**Live:** [audio-twin.vercel.app](https://audio-twin.vercel.app) · **X:** [@AudioTwinApp](https://x.com/AudioTwinApp)
 
 <p>
   <img src="docs/find.png" width="380" alt="Story-style form mirroring the Wrapped card">
@@ -28,6 +28,12 @@ A match is scored by comparing:
 
 Blank fields are skipped and never penalized. **Mutual** = everything agrees in both directions; otherwise it's a **possible twin**. Contact details unlock only after **both** people confirm, and only if both are 18+.
 
+### Perfect matches
+
+The home page shows how many confirmed pairs were a **perfect match**, once there are at least 10. A pair is perfect when it is **mutual** (every field both people filled in agrees, in both directions, and both locations are in range) **and** both top artists match exactly. Blank fields are skipped and never count against a pair. The artist check is stricter than normal scoring on purpose: ranking forgives one mistyped artist, a perfect match doesn't.
+
+The count is a lifetime total kept in the aggregate counters (`perfect_pair_confirmed`, written when a pair is confirmed), so it survives people deleting their data. Pairs confirmed before it existed can be added once with `node db/backfill-perfect.mjs --before=<ISO time>` (a dry run; add `--apply` to write). The rule lives in `isPerfect` in `web/src/lib/match.ts`.
+
 See [DESIGN.md](DESIGN.md) for the original design notes.
 
 ## Privacy & security
@@ -41,7 +47,19 @@ See [DESIGN.md](DESIGN.md) for the original design notes.
 
 ## Stack
 
-Next.js 16 (App Router, Server Actions) · Tailwind CSS 4 · Postgres + PostGIS · [GeoNames](https://www.geonames.org/) `cities15000` for city autocomplete · Vercel + Neon
+Next.js 16 (App Router, Server Actions, Cache Components) · Tailwind CSS 4 · Postgres + PostGIS · [GeoNames](https://www.geonames.org/) `cities1000` plus a hand-kept list of missing places for city search · Vercel + Neon
+
+### City search
+
+The city picker runs in the browser over static JSON shards in `public/cities/`, written at build time by `db/cities-export.mjs`. It is served from the CDN, so a search never runs a function or touches the database. The shards are gitignored; run `npm run db:cities` locally. The Vercel build writes them too, and **fails a production build** if the export can't run, since a site without them has a picker that finds nothing.
+
+Places GeoNames leaves out (suburbs, districts) go in `web/db/extra-cities.txt`, one per line, and are added on the next deploy. When someone can't find their town, the picker lets them report it. List the reports with `npm run db:city-reports`, add the town to `extra-cities.txt`, then clear it with `--done "Name" "Country"`.
+
+### Caching and cost
+
+Match lists are cached per user in Vercel's Runtime Cache (`"use cache: remote"`, tagged `candidates:<id>`), so `/matches` and each match page don't each re-run the PostGIS search. Someone else's new or edited card can take a couple of minutes to appear. A person's own save and any deletion clear the affected entries at once. Anything that is counted and can't be undone, such as the perfect-match check, uses the uncached `computeCandidates` instead.
+
+`/find` is static; a saved card is fetched from `/api/me` only for browsers that have the `twin_has_card` flag cookie. The matches routes keep their prefetches static (`ensureStatic`).
 
 ## Running locally
 
@@ -51,7 +69,7 @@ Requires Node 20+ and Docker.
 cd web
 npm install
 npm run db:up      # PostGIS on localhost:5433
-npm run db:setup   # schema + 34k cities (downloads GeoNames on first run)
+npm run db:setup   # schema + cities (downloads GeoNames on first run)
 npm run db:seed    # optional: fake listeners around Vienna
 npm run db:cities  # city search shards in public/cities (the Vercel build writes them too)
 npm run dev
@@ -69,7 +87,9 @@ Give each fan account its own link:
 https://audio-twin.vercel.app/?ref=<slug>
 ```
 
-To add a fan account, add its slug (lowercase, e.g. `deftones-fanpage`) to `CAMPAIGNS` in `web/src/lib/campaigns.ts` and deploy. Unknown `ref` values are counted as `other`, and visits without one as `direct`. The ref is remembered for 30 days in a first-party cookie and attached to the card when it's submitted. It's never forwarded or put in share links.
+To add a fan account, add its slug (lowercase, e.g. `deftones-fanpage`) to `CAMPAIGNS` in `web/src/lib/campaigns.ts` and deploy. Unknown `ref` values are counted as `other`, and visits without one as `direct`. The ref is remembered for 30 days in a first-party cookie, set in the browser, and attached to the card when it's submitted; the server re-checks it against the allowlist then. It's never forwarded or put in share links.
+
+**Landing visits and form starts are no longer counted** (each cost a function call and a write on every visit). Older rows are still in the table, but the funnel starts at `cards`.
 
 To see results per campaign over the last 30 days (pass another number for a different window):
 
@@ -82,36 +102,43 @@ Or paste this into the Neon SQL editor:
 
 ```sql
 SELECT campaign,
-  sum(count) FILTER (WHERE event = 'landing_visit')  AS visits,
-  sum(count) FILTER (WHERE event = 'form_start')     AS form_starts,
   sum(count) FILTER (WHERE event = 'card_submitted') AS cards,
   sum(count) FILTER (WHERE event = 'share_native')   AS native_shares,
   sum(count) FILTER (WHERE event = 'share_copy')     AS links_copied,
   sum(count) FILTER (WHERE event = 'share_download') AS images_downloaded,
-  sum(count) FILTER (WHERE event = 'pair_confirmed') AS pairs
+  sum(count) FILTER (WHERE event = 'pair_confirmed') AS pairs,
+  sum(count) FILTER (WHERE event IN ('perfect_pair_confirmed', 'perfect_pair_backfilled')) AS perfect_pairs
 FROM analytics_daily
 WHERE day > current_date - 30
-GROUP BY campaign ORDER BY visits DESC NULLS LAST;
+GROUP BY campaign ORDER BY cards DESC NULLS LAST;
 ```
 
-These are daily aggregate counters only: no URLs, tokens, contacts, cities or answers. `cards` counts only new cards saved to the database. `pairs` counts each mutual confirmation once. Share columns count share *actions*. A share or download doesn't prove anything was posted.
+These are daily aggregate counters only: no URLs, tokens, contacts, cities or answers. `cards` counts only new cards saved to the database. `pairs` counts each mutual confirmation once, and `perfect_pairs` the ones that were perfect matches. Share columns count share *actions*. A share or download doesn't prove anything was posted.
 
 Set `NEXT_PUBLIC_SITE_URL` if the site moves off `https://audio-twin.vercel.app`. Share links always point to that origin.
 
 ## Deploying
 
-Import the repo in Vercel with **Root Directory** set to `web`, and add a Neon database from the Vercel Storage tab. The `vercel-build` script creates the schema and loads cities on every deploy. It's idempotent, so it's safe to rerun.
+Import the repo in Vercel with **Root Directory** set to `web`, and add a Neon database from the Vercel Storage tab. The `vercel-build` script creates the schema, loads cities, and writes the city search shards on every deploy. It's idempotent, so it's safe to rerun. Preview deployments use the same database as production unless you give them their own.
 
 ## Project layout
 
 ```
 web/
-  db/            schema.sql, setup (idempotent), seed (dev)
-  src/app/       pages: landing, /find, /matches, /matches/[id], /r/[token], /api/submit, /api/me
-  src/lib/       match.ts (scoring), data.ts (queries, session, rate limit)
+  db/            schema.sql, setup (idempotent), seed (dev), cities-export (search shards),
+                 extra-cities.txt, city-reports, funnel, backfill-perfect
+  src/app/       pages: landing, /find, /matches, /matches/[id], /r/[token], /how-it-works,
+                 /privacy, /terms, /api/submit, /api/me, /api/city-report
+  src/lib/       match.ts (scoring, isPerfect), data.ts (queries, session, rate limit, caching),
+                 pairs.ts (confirmations), submit.ts, cities.ts (browser search), analytics.ts
   src/components/
+  test/          vitest; most need the local Docker DB
 docker-compose.yml   local PostGIS
 ```
+
+## Supporting the project
+
+The site is free and has no ads. If you'd like to chip in: [GitHub Sponsors](https://github.com/sponsors/Elmo33), [Ko-fi](https://ko-fi.com/sabamom) or [PayPal](https://paypal.me/sabamom).
 
 ## Contributing
 
