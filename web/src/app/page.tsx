@@ -5,10 +5,11 @@ import { Suspense, type ReactNode } from "react";
 import { cacheLife } from "next/cache";
 import { CampaignRef } from "@/components/CampaignRef";
 import { JsonLd } from "@/components/JsonLd";
+import { ShareSearch } from "@/components/ShareSearch";
 import { countSearchers } from "@/lib/data";
 import { getMatchStats, perfectFound } from "@/lib/stats";
 import { fmt, t, type Dict } from "@/lib/copy";
-import { FEATURED_POST_URL, PUBLIC_ORIGIN, REPO_URL, X_URL } from "@/lib/site";
+import { FEATURED_POST_URL, PUBLIC_ORIGIN, REPO_URL, X_HANDLE, X_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
@@ -124,6 +125,28 @@ export default function Home() {
       <section className="rounded-xl bg-elevated p-6 sm:p-8">
         <h2 className="text-xl font-bold">{t.landing.trollTitle}</h2>
         <p className="mt-2 max-w-2xl text-muted">{t.landing.trollBody}</p>
+      </section>
+
+      {/* Right above the footer's donation card. Leads with the visitor's own reason to share; the volunteer ask is one line. */}
+      <section className="rounded-xl bg-gradient-to-br from-[#3b1d6e] via-[#7b2ff7] to-[#c23cc9] p-6 sm:p-8">
+        <h2 className="text-xl font-bold">{t.landing.helpTitle}</h2>
+        <p className="mt-2 max-w-2xl text-white/90">{t.landing.helpBody}</p>
+        <div className="mt-5">
+          <ShareSearch twinCard={null} label={t.landing.helpShare} />
+        </div>
+        {X_URL && X_HANDLE && (
+          <p className="mt-5 max-w-2xl text-sm text-white/85">
+            {t.landing.helpVolunteer}{" "}
+            <a
+              href={X_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded font-bold text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
+            >
+              {fmt(t.landing.helpVolunteerCta, { handle: X_HANDLE })}
+            </a>
+          </p>
+        )}
       </section>
     </div>
   );

@@ -13,7 +13,16 @@ const FILE_NAME = "audio-twin-story.png";
  * Takes only the twin-card summary from pickTwinCard (on by default, the user can switch it off). It never
  * receives the recovery link, user id, contact details or connection clues, so none of those can end up in a share.
  */
-export function ShareSearch({ twinCard, variant = "primary" }: { twinCard: TwinCardSummary | null; variant?: "primary" | "ghost" }) {
+export function ShareSearch({
+  twinCard,
+  variant = "primary",
+  label,
+}: {
+  twinCard: TwinCardSummary | null;
+  variant?: "primary" | "ghost";
+  /** Button text, when the default "Share my twin search" doesn't fit (the home page has no search yet) */
+  label?: string;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [includeCard, setIncludeCard] = useState(true);
@@ -85,7 +94,7 @@ export function ShareSearch({ twinCard, variant = "primary" }: { twinCard: TwinC
   return (
     <>
       <button type="button" onClick={show} className={variant === "primary" ? "btn-primary text-lg" : "btn-ghost"}>
-        {t.share.cta}
+        {label ?? t.share.cta}
       </button>
 
       <dialog

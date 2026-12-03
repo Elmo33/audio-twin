@@ -72,6 +72,12 @@ const copy = {
     trollBody:
       "The “How you're connected” screen — the shared song, the artist hop, the genre — is the same on both twins' cards. You can't guess it without the card, and it's the heaviest signal in our matching.",
     howMore: "How matching works →",
+    helpTitle: "Help your twin find you",
+    helpBody:
+      "Spotify only tells you your twin exists. They can only find you if they find this site too, so every share raises the odds for both of you.",
+    helpShare: "Share the site",
+    helpVolunteer: "Good at marketing, or have an audience who'd love this? Help us reach more twins.",
+    helpVolunteerCta: "DM @{handle} →",
   },
   how: {
     title: "How Audio Twin matching works",
