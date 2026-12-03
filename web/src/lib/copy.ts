@@ -170,10 +170,11 @@ const copy = {
       start: "Start",
     },
     screenshot: {
-      button: "📷 Fill in from screenshots",
+      button: "Fill in from screenshots",
+      drop: "Drop them here",
       reading: "Reading your screenshots…",
       progress: "Read {x} of {y}…",
-      hint: "Pick any of your twin's 3 Wrapped screens, one or all at once. Read on your device, never uploaded or stored.",
+      hint: "Pick any of your twin's 3 Wrapped screens, one or all at once, or drop or paste them here. Read on your device, never uploaded or stored.",
       filled: "Filled in {n} fields. Check them on each step before you continue.",
       filledOne: "Filled in 1 field. Check it before you continue.",
       cityMissed: "Pick the city by hand.",

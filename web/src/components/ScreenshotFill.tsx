@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useId, useRef, useState, type Dispatch, type DragEvent, type SetStateAction } from "react";
 import { cityQuery, searchCities } from "@/lib/cities";
 import { fmt, t } from "@/lib/copy";
 import { CITY_SEARCH_TIMEOUT_MS } from "@/lib/retry";
@@ -123,10 +123,35 @@ export function useScreenshotFill(twin: Profile, setTwin: Dispatch<SetStateActio
   return { status, read };
 }
 
+function ImageIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-5 w-5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="4" />
+      <circle cx="9" cy="9" r="1.75" />
+      <path d="m21 15-4.5-4.5L6 21" />
+    </svg>
+  );
+}
+
+const images = (files: FileList | null | undefined) => [...(files ?? [])].filter((f) => f.type.startsWith("image/"));
+
+/** The dragged items, if they're files (not text or a link dragged from another tab). */
+const draggingFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
+
 export function ScreenshotFill({ status, read }: ReturnType<typeof useScreenshotFill>) {
   const S = t.find.screenshot;
   const input = useRef<HTMLInputElement>(null);
   const statusId = useId();
+  const [over, setOver] = useState(false);
 
   const message = () => {
     if (!status) return S.hint;
@@ -143,8 +168,55 @@ export function ScreenshotFill({ status, read }: ReturnType<typeof useScreenshot
   };
 
   const reading = status?.kind === "reading";
+  const pick = () => !reading && input.current?.click();
+
+  // A screenshot copied to the clipboard can be pasted anywhere on the step. Only images are taken,
+  // so pasting text into a field works as before.
+  const readRef = useRef(read);
+  useEffect(() => {
+    readRef.current = read;
+  });
+  useEffect(() => {
+    if (reading) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const files = images(e.clipboardData?.files);
+      if (!files.length) return;
+      e.preventDefault();
+      void readRef.current(files);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [reading]);
   return (
-    <div className="rounded-md bg-black/30 p-3">
+    // The whole box is a drop target on desktop and opens the file picker when clicked; the button
+    // inside is what keyboards and screen readers use.
+    <div
+      onClick={pick}
+      onDragEnter={(e) => {
+        if (!draggingFiles(e) || reading) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragOver={(e) => {
+        if (!draggingFiles(e) || reading) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(e) => {
+        if (!draggingFiles(e)) return;
+        e.preventDefault();
+        setOver(false);
+        if (reading) return;
+        const files = images(e.dataTransfer.files);
+        if (files.length) void read(files);
+      }}
+      className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-md border-2 border-dashed px-4 py-4 text-center transition ${
+        over ? "border-white bg-white/15" : "border-white/35 bg-black/15 hover:border-white/70 hover:bg-black/25"
+      } ${reading ? "cursor-progress" : ""}`}
+    >
       <input
         ref={input}
         type="file"
@@ -161,12 +233,16 @@ export function ScreenshotFill({ status, read }: ReturnType<typeof useScreenshot
         type="button"
         disabled={reading}
         aria-describedby={statusId}
-        onClick={() => input.current?.click()}
-        className="chip w-full bg-white text-black disabled:opacity-60"
+        onClick={(e) => {
+          e.stopPropagation();
+          pick();
+        }}
+        className="flex items-center gap-2 font-bold disabled:opacity-60"
       >
-        {reading ? S.reading : S.button}
+        <ImageIcon />
+        {reading ? S.reading : over ? S.drop : S.button}
       </button>
-      <p id={statusId} role="status" className="mt-2 text-xs text-white/80">
+      <p id={statusId} role="status" className="text-xs text-white/75">
         {message()}
       </p>
     </div>
