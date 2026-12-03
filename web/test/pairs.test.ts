@@ -31,7 +31,7 @@ describe("mutual confirmation is counted exactly once", () => {
     expect(await confirmPair(a, b, CAMPAIGN)).toEqual({ mutual: false, counted: false });
     expect(await pairCount()).toBe(0);
 
-    expect(await confirmPair(b, a, CAMPAIGN)).toEqual({ mutual: true, counted: true });
+    expect(await confirmPair(b, a, CAMPAIGN)).toEqual({ mutual: true, counted: true, kind: "twin" });
     await confirmPair(b, a, CAMPAIGN);
     await confirmPair(a, b, CAMPAIGN);
     expect(await pairCount()).toBe(1);
@@ -83,6 +83,48 @@ describe("mutual confirmation is counted exactly once", () => {
     await confirmPair(c, d, CAMPAIGN, { perfect: true });
     expect(await pairCount()).toBe(2);
     expect(await perfectCount()).toBe(1);
+  });
+
+  it("makes audio cousins when either side says cousin, counted apart from twins and never as perfect", async () => {
+    const eventCount = async (event: string) =>
+      (await sql<{ n: number }[]>`
+        SELECT coalesce(sum(count), 0)::int AS n FROM analytics_daily
+        WHERE event = ${event} AND campaign = ${CAMPAIGN}`)[0].n;
+    const kindOf = async (x: string, y: string) =>
+      (await sql<{ kind: string }[]>`
+        SELECT kind FROM confirmed_pairs WHERE user_a = ${x < y ? x : y} AND user_b = ${x < y ? y : x}`)[0]?.kind;
+
+    const [a, b, c, d, e, f] = [
+      await makeUser(), await makeUser(), await makeUser(), await makeUser(), await makeUser(), await makeUser(),
+    ];
+
+    // twin + cousin: cousins, even if the twin side thought it was perfect
+    await confirmPair(a, b, CAMPAIGN, { kind: "twin", perfect: true });
+    expect(await confirmPair(b, a, CAMPAIGN, { kind: "cousin" })).toEqual({ mutual: true, counted: true, kind: "cousin" });
+    expect(await kindOf(a, b)).toBe("cousin");
+
+    // cousin + cousin: cousins
+    await confirmPair(c, d, CAMPAIGN, { kind: "cousin" });
+    await confirmPair(d, c, CAMPAIGN, { kind: "cousin" });
+    expect(await kindOf(c, d)).toBe("cousin");
+
+    // twin + twin: still twins
+    await confirmPair(e, f, CAMPAIGN);
+    await confirmPair(f, e, CAMPAIGN, { kind: "twin" });
+    expect(await kindOf(e, f)).toBe("twin");
+
+    expect(await eventCount("cousin_pair_confirmed")).toBe(2);
+    expect(await pairCount()).toBe(1);
+    expect(await eventCount("perfect_pair_confirmed")).toBe(0);
+  });
+
+  it("keeps the first answer when a confirmation is retried with the other kind", async () => {
+    const [a, b] = [await makeUser(), await makeUser()];
+    await confirmPair(a, b, CAMPAIGN, { kind: "cousin" });
+    await confirmPair(a, b, CAMPAIGN, { kind: "twin" });
+    const [{ kind }] = await sql<{ kind: string }[]>`
+      SELECT kind FROM confirmations WHERE from_user = ${a} AND to_user = ${b}`;
+    expect(kind).toBe("cousin");
   });
 
   it("counts once per pair under concurrent confirmations and retries", async () => {

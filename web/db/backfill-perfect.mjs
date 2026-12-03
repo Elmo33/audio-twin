@@ -48,12 +48,12 @@ const rows = await sql`
   JOIN cities c_am ON c_am.id = a_m.city_id
   JOIN cities c_bt ON c_bt.id = b_t.city_id
   JOIN cities c_bm ON c_bm.id = b_m.city_id
-  WHERE cp.created_at < ${before}`;
+  WHERE cp.created_at < ${before} AND cp.kind = 'twin'`;
 
 const [{ total, skipped }] = await sql`
   SELECT count(*) FILTER (WHERE created_at < ${before})::int AS total,
          count(*) FILTER (WHERE created_at >= ${before})::int AS skipped
-  FROM confirmed_pairs`;
+  FROM confirmed_pairs WHERE kind = 'twin'`;
 
 // (day, campaign) -> perfect pairs
 const buckets = new Map();

@@ -87,7 +87,7 @@ describe("perfect pairs across the site", () => {
   });
 
   it("puts the odds as 1 in N people", () => {
-    expect(oneIn({ searchers: 1000, met: 3, waiting: 21, perfectNow: 24 })).toBe(21);
-    expect(oneIn({ searchers: 10, met: 0, waiting: 0, perfectNow: 0 })).toBeNull();
+    expect(oneIn({ searchers: 1000, met: 3, waiting: 21, perfectNow: 24, cousins: 0 })).toBe(21);
+    expect(oneIn({ searchers: 10, met: 0, waiting: 0, perfectNow: 0, cousins: 0 })).toBeNull();
   });
 });
