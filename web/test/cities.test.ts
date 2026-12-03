@@ -7,10 +7,11 @@ const vientiane: Entry = [2, "Vientiane", "LA", null, 900_000, ["vientiane"], []
 const vie: Entry = [3, "Vie", "FR", null, 10, ["vie"], []];
 const wien: Entry = [4, "Wien Town", "US", null, 50, ["wien town"], ["vienna-alt"]];
 
-// "v" splits; "vi" splits with "vie" inlined; "vien" has its own leaf.
+// "vi" splits with "vie" inlined; "x" groups the tiny "xa" list.
+const xanadu: Entry = [5, "Xanadu", "MN", null, 1, ["xanadu"], []];
 const shards: Record<string, Shard> = {
-  v: { t: [], s: 1 },
   vi: { t: [{ id: 1, name: "Vienna", country: "AT", region: "Vienna" }], s: 1, c: { vie: [vienna, vientiane, vie, wien] } },
+  x: { c: { xa: [xanadu] } },
 };
 const load = async (p: string) => shards[p] ?? null;
 
@@ -30,6 +31,11 @@ describe("city search over static shards", () => {
   it("matches alternate names from three characters on", async () => {
     expect((await searchShards("vienne", load)).map((c) => c.id)).toEqual([1]);
     expect((await searchShards("vienna", load)).map((c) => c.id)).toEqual([1, 4]);
+  });
+
+  it("finds tiny lists in their first character's group", async () => {
+    expect((await searchShards("xan", load)).map((c) => c.id)).toEqual([5]);
+    expect(await searchShards("xo", load)).toEqual([]);
   });
 
   it("finds nothing for a prefix no shard covers", async () => {

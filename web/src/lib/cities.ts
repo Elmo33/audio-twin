@@ -10,8 +10,12 @@ const MIN_ALT = 3;
 
 /** [id, name, country, region, population, main keys, alternate keys], keys lowercased and under the shard's prefix. */
 export type Entry = [number, string, string, string | null, number, string[], string[]];
-/** `t`: the answer for the shard's own prefix. `a`: every city under it. `s`: split one character further, with small children inlined in `c`. */
-export type Shard = { t: City[]; a?: Entry[]; s?: 1; c?: Record<string, Entry[]> };
+/**
+ * `t`: the answer for the shard's own prefix. `a`: every city under it. `s`: split one character
+ * further, with small children inlined in `c`. A 1-character file is only a group: `c` holds the
+ * 2-character lists too small for their own file.
+ */
+export type Shard = { t?: City[]; a?: Entry[]; s?: 1; c?: Record<string, Entry[]> };
 
 /** A shard that came back with an HTTP error. A missing shard is not an error: no city starts that way. */
 export class CitySearchError extends Error {
@@ -42,15 +46,22 @@ export function rankEntries(entries: Entry[], q: string): City[] {
 
 type Load = (prefix: string, signal?: AbortSignal) => Promise<Shard | null>;
 
-/** Walks the shard tree from the first character until one shard can answer `q`. */
+/** Walks the shard tree from the first two characters until one shard can answer `q`. */
 export async function searchShards(q: string, load: Load, signal?: AbortSignal): Promise<City[]> {
   const chars = [...q];
   if (chars.length < 2) return [];
-  for (let k = 1; k <= chars.length; k++) {
+  const pair = chars.slice(0, 2).join("");
+  if (!(await load(pair, signal))) {
+    // Too few cities for their own file: look in the first character's group, if there is one.
+    const group = await load(chars[0], signal);
+    const inline = group?.c?.[pair];
+    return inline ? rankEntries(inline, q) : [];
+  }
+  for (let k = 2; k <= chars.length; k++) {
     const shard = await load(chars.slice(0, k).join(""), signal);
     if (!shard) return [];
     if (shard.a) return rankEntries(shard.a, q);
-    if (k === chars.length) return shard.t;
+    if (k === chars.length) return shard.t ?? [];
     const inline = shard.c?.[chars.slice(0, k + 1).join("")];
     if (inline) return rankEntries(inline, q);
   }

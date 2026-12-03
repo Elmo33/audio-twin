@@ -8,11 +8,12 @@
 // the one file. Prefixes with too many cities are split one character further (`s: 1`).
 // The matching rules mirror the old SQL: name or ASCII name starts with the query; from 3 characters
 // on, so can any alternate name. Exact name matches first, then population.
+// Tiny 2-character lists are grouped per first character (`c` only) instead of getting their own file.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import postgres from "postgres";
 
 const LIMIT = 30; // results the picker shows
-const MAX_ALL = 500; // cities listed in a shard before it splits further
+const MAX_ALL = 150; // cities listed in a shard before it splits further
 const MIN_ALT = 3; // alternate names are only searched from 3 characters on
 const INLINE = 12; // child lists this small ride along in their parent shard instead of their own file
 
@@ -98,17 +99,27 @@ function build(prefix, pool) {
   write(prefix, Object.keys(inline).length ? { t: top, s: 1, c: inline } : { t: top, s: 1 });
 }
 
-// Every distinct first character of any key is a root. Queries need 2+ characters, so a root's own
-// `t` is never shown; roots exist to group the many tiny 2-character lists (most of them alternate
-// names in non-Latin scripts) into few files.
-const roots = new Map();
+// Every distinct 2-character start of any key gets its own shard, except tiny ones: those (mostly
+// alternate names in non-Latin scripts) are grouped by first character into one file, which the
+// browser only fetches when the 2-character shard doesn't exist. Common queries never load it.
+const pairs = new Map();
 for (const c of cities)
   for (const k of [...c.main, ...c.alt]) {
     if (cp(k).length < 2) continue;
-    const p = cp(k)[0];
-    if (!roots.has(p)) roots.set(p, new Set());
-    roots.get(p).add(c);
+    const p = cp(k).slice(0, 2).join("");
+    if (!pairs.has(p)) pairs.set(p, new Set());
+    pairs.get(p).add(c);
   }
+const groups = new Map();
+for (const [p, set] of pairs) {
+  if (set.size > INLINE) {
+    build(p, [...set]);
+    continue;
+  }
+  const g = cp(p)[0];
+  if (!groups.has(g)) groups.set(g, {});
+  groups.get(g)[p] = entries([...set], p);
+}
+for (const [g, c] of groups) write(g, { c });
 
-for (const [p, pool] of roots) build(p, [...pool]);
 console.log(`cities export: ${cities.length} cities, ${files} shards, ${(bytes / 1e6).toFixed(1)} MB`);
