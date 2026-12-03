@@ -7,16 +7,13 @@ import { Avatar } from "@/components/Avatar";
 import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
 import { fieldDetail } from "@/lib/format";
 import { fmt, t, type Dict } from "@/lib/copy";
-import type { Direction, FieldResult } from "@/lib/match";
+import { COUSIN_MIN_RATIO, type Direction, type FieldResult } from "@/lib/match";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
 
 export const metadata: Metadata = { title: "Match", robots: NOINDEX };
 
 export const ensureStatic = "prefetch";
-
-// "Audio cousins" is offered from this score up: below it there isn't much shared taste to bond over.
-const COUSIN_MIN_RATIO = 0.5;
 
 export default function MatchPage(props: PageProps<"/matches/[id]">) {
   return (

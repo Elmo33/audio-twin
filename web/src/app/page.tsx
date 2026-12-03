@@ -113,6 +113,14 @@ export default function Home() {
         )}
       </section>
 
+      <section className="rounded-xl bg-gradient-to-br from-[#2a2140] to-[#3b1d6e] p-6 sm:p-8">
+        <h2 className="text-xl font-bold">{t.landing.cousinTitle}</h2>
+        <p className="mt-2 max-w-2xl text-white/90">{t.landing.cousinBody}</p>
+        <Link href="/find" className="btn-ghost mt-5">
+          {t.landing.cousinCta}
+        </Link>
+      </section>
+
       <section className="rounded-xl bg-elevated p-6 sm:p-8">
         <h2 className="text-xl font-bold">{t.landing.trollTitle}</h2>
         <p className="mt-2 max-w-2xl text-muted">{t.landing.trollBody}</p>

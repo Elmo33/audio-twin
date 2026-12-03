@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { navigation } from "next/cache";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
+import { COUSIN_MIN_RATIO } from "@/lib/match";
 import { getMatchStats } from "@/lib/stats";
 import { Avatar } from "@/components/Avatar";
 import { CopyButton } from "@/components/CopyButton";
@@ -48,6 +49,7 @@ async function Matches() {
   const [candidates, mine, stats] = await Promise.all([findCandidates(user), getProfiles(user.id), getMatchStats()]);
   const mutual = candidates.filter((c) => c.result.mutual);
   const possible = candidates.filter((c) => !c.result.mutual);
+  const closeCount = possible.filter((c) => c.result.ratio >= COUSIN_MIN_RATIO).length;
   const twinCardCity = mine?.twin.city?.name ?? null;
 
   const privateLink = (
@@ -107,6 +109,15 @@ async function Matches() {
               <ShareSearch twinCardCity={twinCardCity} variant="ghost" />
             </div>
             {mutual.length > 0 && <Section t={t} title={t.matches.mutual} items={mutual} offset={0} />}
+            {mutual.length === 0 && closeCount > 0 && (
+              // No twin yet: point at the close matches instead of letting the list read as "nothing".
+              <section className="rounded-xl border border-[#ff6ad5]/30 bg-gradient-to-br from-[#2a2140] to-[#3b1d6e] p-5 sm:p-6">
+                <h2 className="text-lg font-bold">{t.matches.cousinsTitle}</h2>
+                <p className="mt-1 max-w-2xl text-white/90">
+                  {closeCount === 1 ? t.matches.cousinsBodyOne : fmt(t.matches.cousinsBody, { n: closeCount })}
+                </p>
+              </section>
+            )}
             {possible.length > 0 && <Section t={t} title={t.matches.possible} items={possible} offset={mutual.length} />}
             {privateLink}
             <SupportCard />
