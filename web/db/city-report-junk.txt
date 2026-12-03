@@ -1,0 +1,28 @@
+# "Can't find my city" reports that are junk (jokes, keyboard mashes, not a place), so
+# db/city-triage.mjs hides them. One per line: name | country, as reported. Case and accents don't matter.
+# Add with: node db/city-triage.mjs --junk "Name" "Country"
+
+# Countries, regions or provinces typed as the town
+Polonia | Mazovia
+Polonia | Valvenia
+Italia | Marche
+Italia | Italia
+Saudi Arabia | Saudi Arabia
+USA or Spain | USA or Spain
+Philippines | Laguna
+Andhra Pradesh | India
+Gujarat | India
+Gunma | Japan
+Hyogo | Japan
+Pampanga | Philippines
+Bicol | Philippines
+Calabria | Italia
+Кызылординской область | Казахстан
+Louth | Ireland
+Duarte | República Dominicana
+Jhapa | Nepal
+México | México
+Sinaloa | Mexico
+
+# Nonsense
+Vienna | Australia
