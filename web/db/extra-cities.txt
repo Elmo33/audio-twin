@@ -55,3 +55,8 @@ Newtonville | CA | Ontario | 43.9300, -78.4600
 Port Alice | CA | British Columbia | 50.3880, -127.4560
 Waterville | CA | Quebec | 45.2670, -71.9000
 Őriszentpéter | HU | Vas | 46.8400, 16.4200
+
+# Added from city reports, second batch (town-level coordinates)
+Msida | MT | Msida | 35.8967, 14.4861
+Birtamode | NP | Koshi | 26.6333, 87.9833
+Damak | NP | Koshi | 26.6667, 87.7000
