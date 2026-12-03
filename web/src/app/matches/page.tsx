@@ -8,9 +8,9 @@ import { getMatchStats } from "@/lib/stats";
 import { Avatar } from "@/components/Avatar";
 import { CopyButton } from "@/components/CopyButton";
 import { HasCardFlag } from "@/components/HasCardFlag";
-import { AdultFlag } from "@/components/AdultFlag";
+import { PartnerFlag } from "@/components/PartnerFlag";
 import { PartnerEquals } from "@/components/PartnerEquals";
-import { equalsOn } from "@/lib/partners";
+import { equalsOn, partnerAgeOk } from "@/lib/partners";
 import { ShareSearch } from "@/components/ShareSearch";
 import { SupportCard } from "@/components/SupportCard";
 import { pickTwinCard } from "@/lib/share";
@@ -59,8 +59,9 @@ async function Matches() {
   // findCandidates sorts mutual first, then by score, so the first one is the closest.
   const best = candidates[0];
 
-  // 18+ only: the partner is a chat app with strangers.
-  const partner = user.is_adult && equalsOn() && <PartnerEquals />;
+  // 16+ only (ticked 18+, or own age 16 or more). Contact exchange stays 18+.
+  const partnerOk = partnerAgeOk(user.is_adult, mine?.me.age);
+  const partner = partnerOk && equalsOn() && <PartnerEquals />;
 
   const privateLink = (
     // Most people submit once and never return, so this doubles as the reason to come back.
@@ -83,7 +84,7 @@ async function Matches() {
   return (
     <div className="flex flex-col">
       <HasCardFlag />
-      <AdultFlag adult={user.is_adult} />
+      <PartnerFlag eligible={partnerOk} />
       {candidates.length === 0 ? (
         <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-6 pt-8 sm:px-5 sm:pt-12">
           <section className="rounded-2xl bg-gradient-to-br from-[#3b1d6e] via-[#7b2ff7] to-[#c23cc9] p-6 sm:p-8">
