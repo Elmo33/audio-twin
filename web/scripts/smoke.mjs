@@ -84,6 +84,18 @@ const checks = [
     },
   },
   {
+    name: "llms.txt and llms-full.txt",
+    path: "/llms.txt",
+    async verify({ res, body }) {
+      expect(res.status === 200, `llms.txt status ${res.status}`);
+      expect(res.headers.get("content-type")?.includes("text/plain"), "llms.txt isn't plain text");
+      expect(body.startsWith("# Audio Twin"), `llms.txt starts with ${JSON.stringify(body.slice(0, 40))}`);
+      const full = await request("/llms-full.txt");
+      expect(full.res.status === 200, `llms-full.txt status ${full.res.status}`);
+      expect(full.body.includes("## FAQ"), "llms-full.txt has no FAQ");
+    },
+  },
+  {
     name: "city search shard (built from the DB at deploy time)",
     // "lo": London, Los Angeles... Always has entries, so a 404 means the export was skipped.
     path: "/cities/6c6f.json",
