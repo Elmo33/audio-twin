@@ -54,8 +54,16 @@ export type MatchResult = {
   /** fields that went into the score: a bonus field that disagrees and an unused direction aren't counted */
   compared: number;
   matched: number;
-  /** a card describes the other person and nothing that counts on the connection screen disagrees */
+  /**
+   * A twin match (shown to people as "Twin"): a card describes the other person and nothing that
+   * counts on the connection screen disagrees.
+   */
   strong: boolean;
+  /**
+   * A perfect twin: a twin match where each card describes the other, both ways. Spotify's twins are
+   * usually one-way, so this is rare (fewer than 1 in 100 confirmed twins) and pointed out.
+   */
+  perfect: boolean;
 };
 
 export const norm = (s: string | null | undefined) => {
@@ -181,8 +189,9 @@ function tally(fields: FieldResult[]) {
 }
 
 /**
- * Whether a match is "perfect", the bar for the home page counter and its backfill: the same as
- * `strong`. A card describes the other person (in range, at least MIN_FIT_FIELDS fields that can count
+ * Whether a pair counts as twins for the home page counter ("twin pairs found") and its backfill: the
+ * same as `strong`. (The name and the perfect_pair_* analytics events predate one-way twins; what
+ * people see as a "perfect twin" is `MatchResult.perfect`, a twin match both ways.) A card describes the other person (in range, at least MIN_FIT_FIELDS fields that can count
  * against them compared, all agreeing), and nothing that counts on the connection screen disagrees.
  * It needn't be both cards: Spotify's twins are one-way, so most real twins are on only one of the two.
  * It is judged only on what both people filled in: a blank field is skipped and never counts against
@@ -247,6 +256,7 @@ export function scoreMatch(
     ...(used.includes("theirs") ? theirsToMe.fields : []),
   ];
   const counted = all.filter(counts);
+  const strong = way !== null && connection.every((f) => f.ok || f.bonus);
 
   return {
     connection,
@@ -257,6 +267,7 @@ export function scoreMatch(
     ratio: tally(all).ratio,
     compared: counted.length,
     matched: counted.filter((f) => f.ok).length,
-    strong: way !== null && connection.every((f) => f.ok || f.bonus),
+    strong,
+    perfect: strong && way === "both",
   };
 }

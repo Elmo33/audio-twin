@@ -164,6 +164,7 @@ describe("one-way matches", () => {
       expect(r.way).toBe("mine");
       expect(r.used).toEqual(["mine"]);
       expect(r.strong).toBe(true);
+      expect(r.perfect).toBe(false); // twins, but only one way
       expect(isPerfect(r)).toBe(true);
       // their card's misses and the different artists don't lower the score
       expect(r.ratio).toBe(1);
@@ -184,6 +185,21 @@ describe("one-way matches", () => {
     expect(r.way).toBe("both");
     expect(r.used).toEqual(["mine", "theirs"]);
     expect(r.compared).toBe(5);
+    expect(r.perfect).toBe(true);
+  });
+
+  it("isn't a perfect twin when both cards fit but something on the connection screen disagrees", () => {
+    const r = scoreMatch(
+      profile({ ...mine, genre: "Indie" }),
+      me,
+      profile({ age: 31, star_sign: "Gemini", genre: "Metal" }),
+      them,
+      0,
+      0,
+    );
+    expect(r.way).toBe("both");
+    expect(r.strong).toBe(false);
+    expect(r.perfect).toBe(false);
   });
 
   it("still counts my card's misses when neither card fits", () => {
