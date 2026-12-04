@@ -28,7 +28,7 @@ export type FieldResult = {
   detail?: string;
   /**
    * Only adds when it agrees: a mismatch neither lowers the score nor blocks a strong match. For fields
-   * that real twins often don't share, because Spotify's twins are one-way (the artist hop, play
+   * that real twins often don't share, because Spotify's twins are mostly one-way (the artist hop, play
    * counts) or because people can't know them for sure (when they usually listen).
    */
   bonus?: boolean;
@@ -92,7 +92,7 @@ export const norm = (s: string | null | undefined) => {
 };
 
 /**
- * Card against card. Spotify's twins are one-way (your twin's twin is usually someone else), so the two
+ * Card against card. Spotify's twins are mostly one-way (your twin's twin is usually someone else), so the two
  * cards often show different things. Of the ~3,700 "that's my twin" answers on the site, 85% had no
  * artist in common, so the artist hop and play count only add when they agree. The song, genre and
  * shared-artist count still agree far more often than chance and keep their penalty.
@@ -203,10 +203,10 @@ function tally(fields: FieldResult[]) {
  * same as `strong`. A card describes the other person (in range, at least MIN_FIT_FIELDS fields that
  * can count against them compared, all agreeing), something musical agrees (MUSIC_FIELDS), and nothing
  * that counts on the connection screen disagrees. It needn't be both cards: Spotify's twins are
- * one-way, so most real twins are on only one of the two. It is judged only on what both people filled
+ * mostly one-way, so most real twins are on only one of the two. It is judged only on what both people filled
  * in: a blank field is skipped and never counts against the pair. Age keeps its one-year slack, since
  * Wrapped data predates people's birthdays.
- * (The name and the perfect_pair_* analytics events predate one-way twins. What people see as a
+ * (The name and the perfect_pair_* analytics events predate knowing twins are mostly one-way. What people see as a
  * "perfect twin" is `MatchResult.perfect`: a twin match both ways.)
  */
 export function isPerfect(r: MatchResult): boolean {

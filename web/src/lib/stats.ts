@@ -34,7 +34,7 @@ const ARTIST = (col: string) => `
  * Pairs on the site that are twins right now (see isPerfect), with whether each has
  * confirmed. Scoring every pair of cards is out of reach, so only two kinds of pair are scored:
  * - cards naming the same two top artists (with either card's location in range), the pairs this
- *   counted before twins were known to be one-way, so nothing it found then is dropped;
+ *   counted before twins were known to be mostly one-way, so nothing it found then is dropped;
  * - pairs where at least one person has already answered the other, which is how a one-way twin
  *   with different artists on the two cards shows up.
  * A perfect one-way pair that nobody has answered yet and whose artists differ isn't counted until
