@@ -133,17 +133,20 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
               )}
             </div>
           )}
+          {!both && (
+            // The last answer in the box: small, so it isn't hit instead of the yes, but red so it's found.
+            // A misclick is undoable from the "Hidden" list on /matches.
+            <form
+              action={notMyTwin.bind(null, id)}
+              className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 pt-4"
+            >
+              <button className="rounded text-sm font-bold text-danger underline underline-offset-2 hover:text-danger/80">
+                ✕ {t.detail.notTwinBtn}
+              </button>
+              <span className="text-xs text-muted">{t.detail.notTwinNote}</span>
+            </form>
+          )}
         </section>
-
-        {!both && (
-          // Quieter than the yes: a misclick is undoable from the "Hidden" list, but shouldn't be easy.
-          <form action={notMyTwin.bind(null, id)} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <button className="rounded text-sm font-bold text-muted underline underline-offset-2 hover:text-white">
-              {t.detail.notTwinBtn}
-            </button>
-            <span className="text-xs text-muted">{t.detail.notTwinNote}</span>
-          </form>
-        )}
 
         <Link href="/matches" className="inline-block rounded text-sm font-bold text-muted hover:text-white">
           {t.detail.back}
