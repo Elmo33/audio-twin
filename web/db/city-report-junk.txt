@@ -41,3 +41,288 @@ Goicochea | Costa Rica
 
 # Not a place
 APO | United States
+
+
+# Third pass: countries, regions and non-answers typed as the town
+Al batinah | oman
+Anzoátegui | venezuela
+Armenia | gyumri
+Belgium | bruges
+Brazil | minas gerais
+Brazil | pe
+Chile | san felipe
+China | wenzhou
+Costa rica | san jose
+Crete | greece
+Denmark | nederland
+Egypt | gharbia
+Egypt | giza
+Egypt | damietta
+Egypt | el salam
+Egypt | suez
+Egypt | cairo
+Egypt | damnhour
+Egypt | egypt
+England | united kingdom
+England | uk
+Essex | england
+Fife | scotland
+Greece | ελλαδα
+Greece | crete
+Greece | greece
+Greenland | nuuk
+Grenada | saint george's
+Guernsey | united kingdom
+Guernsey | england
+Guernsey | guernsey (channel islands)
+Jamaica | jamaica
+Japan | japan
+Japan | toyama
+Jordan | amman
+jordan | عمان
+jordan | jordan
+Korea | gwangju
+Laguna | philipines
+Malta | malta
+Malta | italy
+Morocco | casablanca
+New Brunswick | canada
+Norway | stavanger
+Norway | norway
+Ontario | canada
+Palestine | palestine
+Queensland | australia
+río negro | argentina
+Santa Lucia | castries
+Surrey | england
+Sussex | united kingdom
+ticino | switzerland
+venezuela | venezuela
+Venezuela | margarita
+Kerry | ireland
+united states | nevada
+United States | miami
+United States | usa
+United states | america
+madeira island | portugal
+Finland | helsinki
+Tanahun | nepal
+Türkiye | izmir
+Türkiye | ankara
+Türkiye | gaziantep
+Türkiye | bursa
+Türkiye | turkiye
+Batinah | oman
+Cambodia | pnhom peng
+Grecia | ateneas
+Don't know | qatar
+Don’t know | egypt
+Czech | czech
+Uruguay | uruguay
+Telangana | india
+Northern Samar | philippines
+Mindoro | philippines
+Misiones | argentina
+Uttar Pradesh | india
+Jeonlabukdo | korea
+Tamil Nadu | india
+Stati Uniti | charlotte
+FCT | nigeria
+UAE | uae
+Malaysia | malaysia
+Malaysia | terengganu
+Aceh Besar | indonesia
+Al-Qassim | saudi arabia
+Perto de nova York | eua
+Azerbaijan | baku
+Scottish Borders | scotland
+South tyneside | united kingdom
+Netherlands | netherlands
+Netherlands | amsterdam
+Al-Ahsa | saudi arabia
+Zimbabwe | africa
+New Zealand | new zealand
+Lower saxony | germany
+Bulgarian | brazil
+Bangladesh | romania
+bangladesh | bangladesh
+Bangladesh | dhaka
+Galicia | spain
+Ireland | dublin
+Ireland | mayo
+Jammu and Kashmir | india
+Chitwan | nepal
+Diyala | iraq
+Bavaria | germany
+United king | luton
+Seychelles | republic of seychelles
+Seychelles | seychelles
+seychelles | victoria
+Curaçao | willemstad
+Curaçao | kingdom of netherlands
+Kuveyt | kuveyt
+Himachal | india
+Carinthia | vienna
+Marinduque | philippines
+Epirus | greece
+Oman | muscat
+Iraq | hillah
+iraq | samwa
+Iraq | baghdad
+Iraq | erbil
+Iraq | دهوك
+Iraq | basra
+Iraq | bagdad
+Iraq | العراق
+iraq | iraq
+Dorset | england
+Negros | philippines
+Indonesian | indonesian
+Honduras | tegucigalpa
+Czech republic | prague
+Aruba | aruba
+United states of america | usa
+Assam | india
+Assam | sivasagar
+Wirral | england
+Vietnam | ho chi minh
+Vietnam | vietnam
+Austria | hall in tirol
+Austria | germany
+ไทย | ไทย
+Lithuania | lithuania
+Dinamarca | rusia
+Senegal | داكار
+Turkey | adana
+Turkey | istanbul
+Turkey | turkey
+Nineveh | iraq
+chzechia | parague
+Latvia | latvia
+Finnország | hungary
+Georgia | georgia
+United Kingdom | norfolk
+United kingdom | united kingdom
+United Kingdom | luton
+United Kingdom | glasgow
+saudi | saudi arabe
+Saudi | arabica
+Norway🇳🇴 | stavanger
+Israel | even yehuda
+Israel | israel
+Azores | portugal
+maldives | male
+Maldives | asia
+Maldives | south aisa
+Moldova | chisinau
+Eastern | saudi arabia
+serbia | kladovo\beograd
+no | vietnam
+Tajikistan | tajikistan
+Sarawak | malaysia
+Odisha | india
+Sulawesi | indonesia
+Menoufia | egypt
+Ecuador | quito
+Nicaragua | mexico
+Nueva Vizcaya | philippines
+Bulgaria | bulgaria
+Liguria | italy
+Болгария | bulgaria
+Rajasthan | india
+El Sharqia | egypt
+Laois | ireland
+I’m not saying oops xx | united kingdom
+North Macedonia | skopje
+idk | germany
+idk | india
+Hungary | szeged
+idk | ireland
+Idk | poland
+Hungary | hungary
+Idk | singapore
+Hungary | szentes
+Hungary | budapest
+Sicily | italy
+Kashmir | india
+Qld | australia
+Himachal Pradesh | india
+Czechia | prague
+Czechia | czech republic
+Czechia | prauge
+Tasmania | australia
+Cyprus | cyprus
+Cyprus | middle east
+Hokkaido | japan
+Thailand | bangkok
+Maharashtra | india
+Laos | cambodia
+Occidental Mindoro | philippines
+Negros Occidental | philippines
+kalimantan tengah | indonesia
+Kalimantan Tengah | indonesian
+Madagascar | madagascar
+Madagascar | antananarivo
+Dornogovi | mongolia
+Portuguesa | venezuela
+Sri Lanka | colombo
+Sierra leone | freetown
+indonesia | kalimantan
+indonesia | indonesia
+Nigeria | nigeria
+South Africa | cape town
+I don't know | pakistan
+United kindom | luton
+Tamilnadu | india
+Located Close to | singapore
+Arunachal Pradesh | india
+Mongolian | ulaanbaa
+Gharbia | egypt
+Gharbia | eg
+Uttrakhand | india
+Pakistan | islamabad
+Pakistan | pakistan
+Apure | venezuela
+Germany | fehmarn
+Algeria | algeria
+dominican Republic | santo domingo
+Dominican Republic | dominican republic
+Estados Unidos | estados unidos
+Delta State | nigeria
+Andaman and Nicobar Islands | india
+Trinidad and tobago | trinidad and tobago
+Punjab | india
+Málta | msida
+Menorca | spain
+Saudi arabia | jeddah
+Saudi arabia | jubail
+Saudi Arabia | saudi
+Saudi Arabia | riyadh
+Saudi Arabia | uae
+Saudi Arabia | tabuk
+western australia | australia
+Qatar | qatar
+Fiji | oceania
+Estonia | tallinn
+Estonia | estonia
+Western Region | ghana
+Not Listed | usa
+Thaïlande | thailande
+Spain | spain
+Philippine | netherlands
+Philippine | bicol
+South Korea | south korea
+Zambia | zambia
+Close to | vienna
+Maysan | iraq
+No se que poner | argentina
+Philippines | davao
+Philippines | masbate
+Philippines | bohol
+Philippines | philippines
+Philippines | bi
+Philippines | cebu
+Philippines | cotabato south
+Bagmati | nepal
+Balearic Islands | spain
+France | la reunion

@@ -34,9 +34,17 @@ const pairKey = (name, country) => `${key(name)}|${key(country)}`;
 const junk = new Set(readLines(junkFile).map((l) => pairKey(...l.split("|").map((s) => s.trim()))));
 const extras = parseExtraCities(readFileSync(new URL("./extra-cities.txt", import.meta.url), "utf8"));
 
-// Free-text country → ISO code: English names, the code itself, and a few common aliases.
+// Free-text country → ISO code: country names in the languages people report in ("Alemania",
+// "Allemagne", "Германия", "ไทย"…), the code itself, and common aliases and misspellings.
 const codes = new Map();
-const names = new Intl.DisplayNames(["en"], { type: "region" });
+const LANGS = "es fr de it pt tr ru uk pl nl cs sk sv da nb fi hu ro el he ar th zh zh-Hant vi id ms hr sr sr-Latn bs sq lt lv et sl ja ko ka hy az kk uz ky mn fa ur hi bn tl ca is mt en";
+const displayNames = LANGS.split(" ").flatMap((l) => {
+  try {
+    return [new Intl.DisplayNames([l], { type: "region" })];
+  } catch {
+    return [];
+  }
+});
 // Retired or non-country codes that share a name with a real one (Germany: DD, France: FX, Vietnam: VD…).
 const SKIP = new Set("AN BU CS DD FX NH QO RH TP UK VD YD YU ZR XA XB ZZ EU EZ UN".split(" "));
 // "St. Kitts & Nevis" is also typed "Saint Kitts and Nevis"; "Macao SAR China" as "Macao".
@@ -44,14 +52,16 @@ const variants = (n) => {
   const and = n.replace(/ & /g, " and ");
   return new Set([n, and, and.replace(/^st\. /, "saint "), and.replace(/^st\. /, "st "), n.replace(/ sar china$/, "")]);
 };
-for (let a = 65; a <= 90; a++)
-  for (let b = 65; b <= 90; b++) {
-    const code = String.fromCharCode(a, b);
-    const n = names.of(code);
-    if (SKIP.has(code) || !n || n === code) continue;
-    for (const v of variants(key(n))) codes.set(v, code);
-    codes.set(key(code), code);
-  }
+// English goes last so its names win where two languages spell different countries the same way.
+for (const names of displayNames)
+  for (let a = 65; a <= 90; a++)
+    for (let b = 65; b <= 90; b++) {
+      const code = String.fromCharCode(a, b);
+      const n = names.of(code);
+      if (SKIP.has(code) || !n || n === code) continue;
+      for (const v of variants(key(n))) codes.set(v, code);
+      codes.set(key(code), code);
+    }
 const aliases = {
   usa: "US", "united states of america": "US", america: "US", uk: "GB", england: "GB", scotland: "GB",
   wales: "GB", "northern ireland": "GB", "great britain": "GB", britain: "GB", holland: "NL",

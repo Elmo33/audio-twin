@@ -60,3 +60,121 @@ Waterville | CA | Quebec | 45.2670, -71.9000
 Msida | MT | Msida | 35.8967, 14.4861
 Birtamode | NP | Koshi | 26.6333, 87.9833
 Damak | NP | Koshi | 26.6667, 87.7000
+Tres de Febrero | AR | Buenos Aires | -34.6000, -58.5600 | 340000
+Ramos Mejía | AR | Buenos Aires | -34.6400, -58.5650 | 100000
+Rafael Calzada | AR | Buenos Aires | -34.7900, -58.3600 | 56000
+Virrey del Pino | AR | Buenos Aires | -34.8300, -58.6600 | 40000
+José León Suárez | AR | Buenos Aires | -34.5300, -58.5800 | 45000
+Minga Guazú | PY | Alto Paraná | -25.4800, -54.8000 | 90000
+Trece Martires | PH | Calabarzon | 14.2800, 120.8700 | 200000
+Manjuyod | PH | Central Visayas | 9.6800, 123.1500
+Kurukshetra | IN | Haryana | 29.9700, 76.8500 | 200000
+Jatiluhur | ID | West Java | -6.5220, 107.3900
+Addu City | MV | Seenu | -0.6300, 73.1500 | 33000
+Ragama | LK | Western | 7.0300, 79.9200
+Kadawatha | LK | Western | 7.0000, 79.9500
+Bandarawela | LK | Uva | 6.8300, 80.9900 | 30000
+Ya'ad | IL | Northern District | 32.8600, 35.2500
+Kwabenya | GH | Greater Accra | 5.6800, -0.2100
+Kempton Park | ZA | Gauteng | -26.1000, 28.2300 | 170000
+Deurne | NL | North Brabant | 51.4600, 5.7900 | 32000
+Hellendoorn | NL | Overijssel | 52.3900, 6.4500
+Lemele | NL | Overijssel | 52.4400, 6.4200
+Gees | NL | Drenthe | 52.7500, 6.6800
+Eygelshoven | NL | Limburg | 50.8900, 6.0600
+Poortugaal | NL | South Holland | 51.8600, 4.4000
+Stellendam | NL | South Holland | 51.8100, 4.0400
+Rilland | NL | Zeeland | 51.4200, 4.1800
+Wamel | NL | Gelderland | 51.8800, 5.4700
+Kreileroord | NL | North Holland | 52.8000, 4.9800
+Kluisbergen | BE | Flanders | 50.7700, 3.5100
+Bischofszell | CH | Thurgau | 47.5000, 9.2400
+Ponte Tresa | CH | Ticino | 45.9700, 8.8600
+Massongex | CH | Valais | 46.2400, 6.9900
+Treiten | CH | Bern | 46.9900, 7.1600
+Flauenskjold | DK | North Denmark | 57.2500, 10.2300
+Kolind | DK | Central Jutland | 56.3600, 10.6000
+Longaulnay | FR | Brittany | 48.3000, -1.9400
+Saint-Rivoal | FR | Brittany | 48.3500, -3.9900
+Saint-Paul-lès-Durance | FR | Provence-Alpes-Côte d'Azur | 43.6900, 5.7100
+Esterri d'Àneu | ES | Catalonia | 42.6300, 1.1200
+Felechosa | ES | Asturias | 43.1200, -5.5300
+Ľubochňa | SK | Žilina | 49.1100, 19.1700
+Spišský Hrhov | SK | Prešov | 49.0000, 20.6500
+Fülöpháza | HU | Bács-Kiskun | 46.8800, 19.4300
+Nagylók | HU | Fejér | 46.9800, 18.6400
+Butrimonys | LT | Alytus County | 54.5000, 24.2500
+Przygłów | PL | Łódź Voivodeship | 51.3900, 19.8400
+Zabrodzie | PL | Masovia | 52.6200, 21.4000
+Mousehole | GB | England | 50.0800, -5.5400
+Cynwyd | GB | Wales | 52.9700, -3.4200
+Otautau | NZ | Southland | -46.1500, 168.0000
+Roxburgh | NZ | Otago | -45.5400, 169.3100
+Tirau | NZ | Waikato | -37.9800, 175.7600
+Biggenden | AU | Queensland | -25.5100, 151.9500
+Braemar | AU | New South Wales | -34.4300, 150.4900
+Koondrook | AU | Victoria | -35.6300, 144.1300
+St Arnaud | AU | Victoria | -36.6200, 143.2500
+Darkan | AU | Western Australia | -33.3300, 116.7300
+Fonthill | CA | Ontario | 43.0400, -79.2800
+Bewdley | CA | Ontario | 44.0800, -78.3200
+Combermere | CA | Ontario | 45.3700, -77.6200
+Shedden | CA | Ontario | 42.7100, -81.3400
+Ingleside | CA | Ontario | 45.0000, -74.9900
+Wainfleet | CA | Ontario | 42.9200, -79.3800
+Thornbury | CA | Ontario | 44.5600, -80.4500
+Smithville | CA | Ontario | 43.0900, -79.5500
+Odessa | CA | Ontario | 44.2800, -76.7200
+Béthanie | CA | Quebec | 45.4800, -72.4300
+Saint-Anicet | CA | Quebec | 45.1200, -74.3500
+Ashern | CA | Manitoba | 51.1800, -98.3500
+Starbuck | CA | Manitoba | 49.7700, -97.6200
+Treherne | CA | Manitoba | 49.6300, -98.6900
+St. Walburg | CA | Saskatchewan | 53.6400, -109.2000
+Baddeck | CA | Nova Scotia | 46.1000, -60.7500
+Pender Island | CA | British Columbia | 48.7700, -123.2800
+Mayo | CA | Yukon | 63.5900, -135.9000
+Islesboro | US | Maine | 44.3100, -68.9100
+Eldred | US | New York | 41.5300, -74.8800
+Poughquag | US | New York | 41.6200, -73.6700
+Neversink | US | New York | 41.8200, -74.6300
+Manalapan | US | New Jersey | 40.3000, -74.3200
+Pequannock | US | New Jersey | 40.9500, -74.3000
+Clifford Township | US | Pennsylvania | 41.6600, -75.6000
+Drums | US | Pennsylvania | 41.0000, -75.9800
+Eynon | US | Pennsylvania | 41.5300, -75.5800
+Meshoppen | US | Pennsylvania | 41.6100, -76.0500
+Rillton | US | Pennsylvania | 40.3000, -79.7300
+Renfrew | US | Pennsylvania | 40.8100, -79.9700
+Shohola | US | Pennsylvania | 41.4700, -74.9100
+Thornhurst | US | Pennsylvania | 41.2100, -75.6200
+Tobyhanna | US | Pennsylvania | 41.1800, -75.4200
+Wyalusing | US | Pennsylvania | 41.6700, -76.2600
+Finksburg | US | Maryland | 39.5000, -76.8800
+Aylett | US | Virginia | 37.7700, -77.1000
+Bergton | US | Virginia | 38.7900, -78.9800
+Hubert | US | North Carolina | 34.7000, -77.2300
+Nebo | US | North Carolina | 35.7200, -81.9300
+Mossy Head | US | Florida | 30.7500, -86.3100
+Niota | US | Tennessee | 35.5100, -84.5500
+Adolphus | US | Kentucky | 36.6600, -86.2700
+Coahoma | US | Mississippi | 34.3700, -90.5200
+Gattman | US | Mississippi | 33.8800, -88.2400
+Pheba | US | Mississippi | 33.5900, -88.9500
+Geismar | US | Louisiana | 30.2200, -91.0100
+Smiley | US | Texas | 29.2700, -97.6400
+Strawn | US | Texas | 32.5500, -98.5000
+Floyds Knobs | US | Indiana | 38.3200, -85.8700
+Kimmell | US | Indiana | 41.4000, -85.5300
+Ladoga | US | Indiana | 39.9100, -86.8000
+Shipshewana | US | Indiana | 41.6700, -85.5800
+Pewamo | US | Michigan | 43.0000, -84.8500
+Hamel | US | Illinois | 38.8900, -89.8500
+Emden | US | Illinois | 40.3000, -89.4800
+Puxico | US | Missouri | 36.9500, -90.1600
+Borup | US | Minnesota | 47.1800, -96.5100
+Pilger | US | Nebraska | 42.0100, -97.0500
+Alcester | US | South Dakota | 43.0200, -96.6300
+Alsea | US | Oregon | 44.3800, -123.6000
+Eastsound | US | Washington | 48.7000, -122.9100
+Cardiff | US | California | 33.0200, -117.2800
