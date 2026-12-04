@@ -24,7 +24,7 @@ export function Header() {
 
 export function Footer() {
   return (
-    <footer className="px-5 py-8 text-center text-xs text-muted">
+    <footer data-sticky-mobile-cta-stop className="px-5 py-8 text-center text-xs text-muted">
       <Suspense>
         <FooterSupport />
       </Suspense>
