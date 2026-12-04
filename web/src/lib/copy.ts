@@ -27,11 +27,6 @@ const copy = {
       github: { label: "or sponsor on GitHub", url: "https://github.com/sponsors/Elmo33" },
     },
     dismiss: "Dismiss",
-    devNotice: {
-      title: "Audio Twin is brand new and improving every day.",
-      body: "Scores, labels and pages may look different from your last visit: that's expected, and your card and matches stay saved.",
-      report: "Something broken? Tell me",
-    },
     footer: "Not affiliated with Spotify. We store only the fields you type — never screenshots.",
   },
   landing: {
