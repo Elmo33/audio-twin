@@ -239,3 +239,11 @@ CREATE TABLE IF NOT EXISTS site_stats (
   stats        jsonb NOT NULL,
   computed_at  timestamptz NOT NULL DEFAULT now()
 );
+
+-- The home page's "is it real?" numbers (lib/proof.ts ProofStats), one row. The proof cron recomputes
+-- them about once a day: the check compares over a million pairs of cards, far too slow for a page.
+CREATE TABLE IF NOT EXISTS proof_stats (
+  id           smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  stats        jsonb NOT NULL,
+  computed_at  timestamptz NOT NULL DEFAULT now()
+);

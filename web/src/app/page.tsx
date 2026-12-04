@@ -8,6 +8,7 @@ import { PartnerLanding } from "@/components/PartnerEquals";
 import { JsonLd } from "@/components/JsonLd";
 import { countSearchers } from "@/lib/data";
 import { getMatchStats, perfectFound } from "@/lib/stats";
+import { PROOF_FIELDS, getProof } from "@/lib/proof";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { INSTAGRAM_URL, PUBLIC_ORIGIN, REPO_URL, X_URL } from "@/lib/site";
 
@@ -77,6 +78,10 @@ export default function Home() {
         </Suspense>
       </section>
 
+      <Suspense>
+        <Proof t={t} />
+      </Suspense>
+
       <section>
         <h2 className="mb-6 text-2xl font-bold">{t.landing.howTitle}</h2>
         <ol className="grid gap-4 sm:grid-cols-3">
@@ -108,6 +113,69 @@ export default function Home() {
         <p className="mt-2 max-w-2xl text-muted">{t.landing.trollBody}</p>
       </section>
     </div>
+  );
+}
+
+/** "1.1 million", "250,000": rounded down, since the copy says "over". */
+function roughly(n: number) {
+  if (n >= 1_000_000) return `${Math.floor(n / 100_000) / 10} million`;
+  if (n >= 10_000) return (Math.floor(n / 1_000) * 1_000).toLocaleString();
+  return n.toLocaleString();
+}
+
+/**
+ * "Is it real?": how many pairs of people match on 9, 8 and 7 of the 9 things a card can match, next to
+ * what fake cards get by chance (lib/proof.ts). Only the top of the scale: below 7, real and fake cards
+ * look the same, which is the point of showing the top. Hidden until the cron has stored numbers and
+ * there are enough at 8 or 9 to be worth showing.
+ */
+async function Proof({ t }: { t: Dict }) {
+  const p = await getProof();
+  if (!p || p.pairs9 + p.pairs8 < STATS_MIN_SHOWN) return null;
+  const rows = [
+    { score: 9, n: p.pairs9 },
+    { score: 8, n: p.pairs8 },
+    { score: 7, n: p.pairs7 },
+  ];
+  return (
+    <section className="rounded-2xl bg-elevated p-5 sm:p-8" aria-labelledby="proof-title">
+      <h2 id="proof-title" className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">
+        {t.landing.proofTitle}
+      </h2>
+      <p className="mt-2 max-w-2xl text-muted">{t.landing.proofBody}</p>
+      <ul className="mt-5 space-y-2.5">
+        {rows.map(({ score, n }) => (
+          <li
+            key={score}
+            className={`flex items-center gap-3 rounded-xl px-4 py-3 sm:gap-5 sm:px-5 ${
+              score === PROOF_FIELDS ? "bg-accent/10 ring-2 ring-accent" : "bg-white/5"
+            }`}
+          >
+            <span className="w-10 shrink-0 text-xl font-black sm:w-12 sm:text-2xl">
+              <span className="sr-only">{fmt(t.landing.proofRowLabel, { n: score })}</span>
+              <span aria-hidden>
+                {score}/{PROOF_FIELDS}
+              </span>
+            </span>
+            <span aria-hidden className="flex flex-1 gap-1 sm:gap-1.5">
+              {Array.from({ length: PROOF_FIELDS }, (_, i) => (
+                <span key={i} className={`h-2.5 w-2.5 rounded-full sm:h-3.5 sm:w-3.5 ${i < score ? "bg-accent" : "bg-white/15"}`} />
+              ))}
+            </span>
+            <span className="shrink-0 text-right">
+              <span className="text-xl font-black sm:text-2xl">{n.toLocaleString()}</span>{" "}
+              <span className="text-xs text-muted">{n === 1 ? t.landing.proofPairsOne : t.landing.proofPairs}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 max-w-2xl text-sm text-white/90">
+        {p.decoy8plus === 0
+          ? fmt(t.landing.proofDecoyZero, { tries: roughly(p.decoyTries) })
+          : fmt(t.landing.proofDecoy, { n: p.decoy8plus.toLocaleString(), tries: roughly(p.decoyTries) })}
+      </p>
+      <p className="mt-1 text-xs text-muted">{t.landing.proofUpdated}</p>
+    </section>
   );
 }
 

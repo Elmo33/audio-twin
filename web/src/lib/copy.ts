@@ -70,6 +70,14 @@ const copy = {
     trollBody:
       "The “How you're connected” screen — the shared song, the artist hop, the genre — is the same on both twins' cards. You can't guess it without the card, and it's the heaviest signal in our matching.",
     howMore: "How matching works →",
+    proofTitle: "Wait… is it real, or just Spotify marketing?",
+    proofBody: "We checked. A twin card has 9 things that can match a real person: city, age, star sign, when they listen, when they joined Spotify, and the music you share.",
+    proofPairs: "pairs",
+    proofPairsOne: "pair",
+    proofRowLabel: "{n} of 9 match",
+    proofDecoy: "Same check with fake cards: random strangers reached 8 or 9 {n} times in over {tries} tries.",
+    proofDecoyZero: "Same check with fake cards: random strangers reached 8 or 9 not once, in over {tries} tries.",
+    proofUpdated: "Updated daily, from every card on the site.",
   },
   how: {
     title: "How Audio Twin matching works",
