@@ -13,3 +13,9 @@ export const PARTNER_FLAG = "twin_partner";
 
 /** The old 18+-only version of PARTNER_FLAG. No longer read; cleared when the matches page loads. */
 export const OLD_ADULT_FLAG = "twin_adult";
+
+/**
+ * Set by the logged-out matches page just before it checks the old audio-twin.vercel.app address for
+ * a card saved there (see lib/legacy-hop.ts), so that check runs once per browser. Grants nothing.
+ */
+export const LEGACY_CHECKED = "twin_legacy_checked";
