@@ -443,6 +443,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
         const notifyField = notify ? notifyEmail : initial?.notifyEmail ? null : undefined;
         const body: Submission = {
           twin, me, alias, contact: contact || null, isAdult, consent, submitKey: key, notifyEmail: notifyField,
+          campaign: new URLSearchParams(location.search).get("ref"),
         };
         const res = await fetch("/api/submit", {
           method: "POST",

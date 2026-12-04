@@ -5,7 +5,7 @@ import { sql } from "@/lib/db";
 import { SESSION_COOKIE, SESSION_FLAG_COOKIE, atLimit, currentUser, forgetCandidates, hashToken, rateLimited } from "@/lib/data";
 import { hashIp, ipBucket } from "@/lib/ip";
 import { increment } from "@/lib/analytics";
-import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
+import { normalizeCampaign } from "@/lib/campaigns";
 import { MIN_AGE, SUBMIT_KEY, cleanEmail, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
 import { saveNotifyEmail } from "@/lib/notify";
 import type { Submission } from "@/lib/types";
@@ -63,7 +63,8 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
 
   const existing = await currentUser();
   const store = await cookies();
-  const campaign = campaignFromCookie(store.get(CAMPAIGN_COOKIE)?.value);
+  // Only used for a new card: an existing card keeps the campaign it was created with.
+  const campaign = normalizeCampaign(typeof input?.campaign === "string" ? input.campaign.slice(0, 64) : null);
   // Counts real people turned away by the save limits, to tell whether they're too tight. Never fails
   // the request. Not counted for the attempt limit, which only floods reach, so a flood adds no writes.
   const limited = async () => {

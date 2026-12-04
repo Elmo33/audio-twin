@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { campaignFromCookie, normalizeCampaign } from "@/lib/campaigns";
+import { normalizeCampaign, withCampaign } from "@/lib/campaigns";
 
 describe("campaign attribution", () => {
   it("keeps allowlisted slugs, groups everything else as other", () => {
@@ -13,10 +13,10 @@ describe("campaign attribution", () => {
     expect(normalizeCampaign("")).toBe("direct");
   });
 
-  it("re-validates tampered cookies", () => {
-    expect(campaignFromCookie("deftones-fanpage")).toBe("deftones-fanpage");
-    expect(campaignFromCookie("other")).toBe("other");
-    expect(campaignFromCookie("made-up")).toBe("direct");
-    expect(campaignFromCookie(undefined)).toBe("direct");
+  it("carries only a known campaign on to the next page", () => {
+    expect(withCampaign("/find", "?ref=share")).toBe("/find?ref=share");
+    expect(withCampaign("/find", "?ref=Deftones-Fanpage&utm=x")).toBe("/find?ref=deftones-fanpage");
+    expect(withCampaign("/find", "?ref=made-up")).toBe("/find");
+    expect(withCampaign("/find", "")).toBe("/find");
   });
 });

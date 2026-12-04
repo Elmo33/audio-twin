@@ -221,6 +221,19 @@ describe("match emails", () => {
     expect(await sessionTokenForLink("nope")).toBeNull();
   });
 
+  it("attributes a new card to the campaign the form sends, not to a cookie", async () => {
+    req.cookies.set("twin_ref", "deftones-fanpage");
+    const p = {
+      city: { id: CITY, name: "Mailville", country: "US" },
+      age: 30, star_sign: "Leo", listens: "Evening", joined_month: 1, joined_year: 2015, artist_a: "A", artist_b: "B",
+    };
+    const card = { twin: p, me: p, alias: ALIAS, consent: true, isAdult: false, campaign: "share" };
+    expect(await submitProfiles(card as unknown as Submission)).toBeNull();
+    const me = await currentUser();
+    const [row] = await sql`SELECT campaign FROM users WHERE id = ${me!.id}`;
+    expect(row.campaign).toBe("share");
+  });
+
   it("editing the card while signed in from an email updates it instead of making a new one", async () => {
     const me = await makeUser();
     const emailToken = randomBytes(12).toString("base64url");

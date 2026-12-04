@@ -3,7 +3,7 @@ import Link from "next/link";
 import { HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, publicPage } from "@/lib/seo";
 import { Suspense, type ReactNode } from "react";
 import { cacheLife } from "next/cache";
-import { CampaignRef } from "@/components/CampaignRef";
+import { CampaignLink } from "@/components/CampaignLink";
 import { PartnerLanding } from "@/components/PartnerEquals";
 import { JsonLd } from "@/components/JsonLd";
 import { countSearchers } from "@/lib/data";
@@ -54,18 +54,15 @@ export default function Home() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-4 pb-8 pt-4 sm:px-5 sm:pt-6">
       <JsonLd data={SITE_LD} />
-      <Suspense>
-        <CampaignRef />
-      </Suspense>
       <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-[#7b2ff7] via-[#c23cc9] to-[#ff6a3d] px-5 py-14 sm:px-12 sm:py-24">
         <div className="pointer-events-none absolute -right-20 -top-20 -z-10 h-80 w-80 rounded-full bg-accent/40 blur-3xl" />
         <p className="text-sm font-bold uppercase tracking-[0.2em] text-white/85">{t.landing.eyebrow}</p>
         <h1 className="mt-3 max-w-2xl text-5xl font-black leading-[0.95] tracking-tight sm:text-7xl">{t.landing.title}</h1>
         <p className="mt-6 max-w-lg text-lg text-white/95">{t.landing.subtitle}</p>
         <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-3">
-          <Link href="/find" data-sticky-mobile-cta-hero className="btn-primary text-lg">
+          <CampaignLink href="/find" data-sticky-mobile-cta-hero className="btn-primary text-lg">
             {t.landing.cta}
-          </Link>
+          </CampaignLink>
           <span className="flex items-center gap-2 text-sm font-semibold text-white">
             <span aria-hidden>✓</span>
             {t.landing.noLogin}
@@ -109,9 +106,9 @@ export default function Home() {
       <section className="rounded-xl bg-gradient-to-br from-[#2a2140] to-[#3b1d6e] p-6 sm:p-8">
         <h2 className="text-xl font-bold">{t.landing.cousinTitle}</h2>
         <p className="mt-2 max-w-2xl text-white/90">{t.landing.cousinBody}</p>
-        <Link href="/find" data-sticky-mobile-cta-stop className="btn-ghost mt-5">
+        <CampaignLink href="/find" data-sticky-mobile-cta-stop className="btn-ghost mt-5">
           {t.landing.cousinCta}
-        </Link>
+        </CampaignLink>
       </section>
       <StickyMobileCta />
     </div>

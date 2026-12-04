@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { track } from "@vercel/analytics";
+import { CampaignLink } from "@/components/CampaignLink";
 import { useStickyMobileCtaVisibility } from "@/components/useStickyMobileCtaVisibility";
 import { t } from "@/lib/copy";
 
@@ -15,14 +15,14 @@ export function StickyMobileCta() {
         visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0"
       }`}
     >
-      <Link
+      <CampaignLink
         href="/find"
         tabIndex={visible ? undefined : -1}
         onClick={() => track("sticky_mobile_cta_click")}
         className="btn-primary min-h-12 w-full px-4 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-base"
       >
         {t.landing.cta}
-      </Link>
+      </CampaignLink>
     </div>
   );
 }

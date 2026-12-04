@@ -99,12 +99,11 @@ export default function Privacy() {
             <b>Old address check</b> (1 year): remembers that we already looked for a card you saved on our old web
             address, so it happens only once.
           </li>
-          <li>
-            <b>Campaign</b> (<code>twin_ref</code>, 30 days): which link brought you here, used only for aggregate
-            counts.
-          </li>
         </ul>
-        <p>None of them track you on other sites.</p>
+        <p>
+          None of them track you on other sites. If you arrive from a campaign link, its name stays in the page address
+          (not a cookie) and is saved with a card you make in that visit, only to count cards per campaign.
+        </p>
       </Section>
 
       <Section title="Why, and on what legal basis">
