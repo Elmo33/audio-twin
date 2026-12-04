@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { track } from "@vercel/analytics";
 import { useStickyMobileCtaVisibility } from "@/components/useStickyMobileCtaVisibility";
+import { t } from "@/lib/copy";
 
 export function StickyMobileCta() {
   const visible = useStickyMobileCtaVisibility();
@@ -20,7 +21,7 @@ export function StickyMobileCta() {
         onClick={() => track("sticky_mobile_cta_click")}
         className="btn-primary min-h-12 w-full px-4 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-base"
       >
-        Find my twin
+        {t.landing.cta}
       </Link>
     </div>
   );
