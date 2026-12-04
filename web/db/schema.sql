@@ -204,3 +204,20 @@ CREATE TABLE IF NOT EXISTS story_optins (
   created_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, other_id)
 );
+
+-- "Report a problem" (/report): private messages to the maintainer, read with db/reports.mjs. Unlike a
+-- GitHub issue they're never public. user_id is set only if the person ticked "include my card", so a
+-- matching problem can be checked; it's cleared when the card is deleted. reply_to is an optional
+-- address for an answer, used for nothing else. Everything here is deleted after 60 days (feedback.ts).
+CREATE TABLE IF NOT EXISTS reports (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  kind        text NOT NULL CHECK (kind IN ('bug', 'matching', 'privacy', 'other')),
+  message     text NOT NULL,
+  reply_to    text,
+  page        text,
+  ref         text,
+  user_agent  text,
+  user_id     uuid REFERENCES users(id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS reports_created_idx ON reports (created_at);

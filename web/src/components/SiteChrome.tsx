@@ -39,6 +39,9 @@ export function Footer() {
         <Link href="/terms" prefetch={false} className="rounded underline hover:text-white">
           {t.common.terms}
         </Link>
+        <Link href="/report" prefetch={false} className="rounded underline hover:text-white">
+          {t.common.reportProblem}
+        </Link>
         <a href={REPO_URL} className="rounded underline hover:text-white">
           {t.common.openSource}
         </a>

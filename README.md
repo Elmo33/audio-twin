@@ -129,6 +129,14 @@ People can ask to be emailed when someone says they're their twin or audio cousi
 - `node db/send-test-email.mjs you@example.com` sends one sample email (needs `RESEND_API_KEY` and `EMAIL_FROM` in the environment) to check delivery and looks, without touching the database. Its links are placeholders.
 - `node db/notify-existing.mjs` is a one-off for people who left an email as their contact before match emails existed and have someone waiting on their answer. It's a dry run; `--apply` queues one email each (`source = 'contact_once'`), sent by the same job. Only run it if you've decided to: the privacy policy mentions it.
 
+## Problem reports
+
+Users report problems at `/report` (linked in the footer and on the error page, which passes along the page and error reference). Reports are private: they go to the `reports` table, never to GitHub, because a matching problem usually needs someone's card to explain. A report can carry an optional reply email and, if the person ticks the box, a link to their card. Reports are deleted after 60 days.
+
+Read them with `npm run db:reports` and remove one once it's handled with `--done <id>`. Don't copy anything personal from a report into a public issue.
+
+People who prefer GitHub can open a public issue from the same page. Blank issues are off: the bug and "matching looks wrong" forms in `.github/ISSUE_TEMPLATE/` warn against posting cards or contacts, and point to the private form.
+
 ## Deploying
 
 Import the repo in Vercel with **Root Directory** set to `web`, and add a Neon database from the Vercel Storage tab. The `vercel-build` script creates the schema, loads cities, and writes the city search shards on every deploy. It's idempotent, so it's safe to rerun. Preview deployments use the same database as production unless you give them their own.

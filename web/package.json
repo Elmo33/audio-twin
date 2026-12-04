@@ -15,7 +15,8 @@
     "db:cities": "node db/cities-export.mjs",
     "db:funnel": "node db/funnel.mjs",
     "db:city-reports": "node db/city-reports.mjs",
-    "db:city-triage": "node db/city-triage.mjs"
+    "db:city-triage": "node db/city-triage.mjs",
+    "db:reports": "node db/reports.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
