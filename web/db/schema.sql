@@ -147,3 +147,14 @@ CREATE TABLE IF NOT EXISTS city_reports (
   last_at      timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (name_key, country_key)
 );
+
+-- "No, that's not my twin": from_user stops seeing to_user in their matches. to_user isn't told and
+-- still sees from_user. A pair where either said no isn't counted as twins waiting on a yes (stats.ts).
+-- These are also the only "not a twin" answers there are, so they're used in total, never per person,
+-- to check the matching rules.
+CREATE TABLE IF NOT EXISTS dismissals (
+  from_user   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (from_user, to_user)
+);

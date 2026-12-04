@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { cacheLife, cacheTag, revalidateTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import type postgres from "postgres";
 import { sql } from "./db";
@@ -90,6 +90,15 @@ const CANDIDATES_LIFE = { stale: 60, revalidate: 600, expire: 3600 };
 /** After a person saves their card: their own list is recomputed on the next read. */
 export function forgetCandidates(userId: string) {
   revalidateTag(candidatesTag(userId), { expire: 0 });
+}
+
+/**
+ * From a server action, after a change the person should see on the very next page (hiding someone,
+ * or bringing them back): unlike revalidateTag, the next read waits for the fresh list instead of
+ * serving the cached one once more. Server actions only.
+ */
+export function refreshCandidates(userId: string) {
+  updateTag(candidatesTag(userId));
 }
 
 /**
@@ -216,6 +225,8 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
         CASE coalesce(s.hits, 0) WHEN 0 THEN 0 WHEN 1 THEN 4 ELSE 8 END AS artists
       FROM by_my_card a FULL JOIN by_their_card b USING (user_id) LEFT JOIN same_artists s USING (user_id)
       WHERE user_id <> ${userId}
+        -- people I said aren't my twin, left out before the cut so their place goes to someone else
+        AND user_id NOT IN (SELECT to_user FROM dismissals WHERE from_user = ${userId})
     ), cand AS (
       (SELECT user_id FROM ranked ORDER BY fields + artists DESC, user_id LIMIT ${KEEP_PER_RANKING})
       UNION

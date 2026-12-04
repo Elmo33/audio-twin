@@ -91,7 +91,11 @@ export async function findPerfectPairs(): Promise<{ a: string; b: string; met: b
         CASE WHEN lower(c_bt.name) = lower(c_am.name) AND c_bt.country = c_am.country THEN 0
              ELSE ST_Distance(c_bt.geog, c_am.geog) / 1000 END AS theirs
       ) d
-      WHERE d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM}`;
+      WHERE (d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM})
+        -- a pair where either said "no, that's not my twin" isn't twins waiting on a yes
+        AND NOT EXISTS (
+          SELECT 1 FROM dismissals ds
+          WHERE (ds.from_user = pr.a AND ds.to_user = pr.b) OR (ds.from_user = pr.b AND ds.to_user = pr.a))`;
   });
   return rows
     .map((r) => ({ r, result: scoreMatch(r.a_twin, r.a_me, r.b_twin, r.b_me, r.d_mine, r.d_theirs) }))

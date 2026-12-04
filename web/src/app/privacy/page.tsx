@@ -35,6 +35,11 @@ export default function Privacy() {
             which link brought you here (30 days), used only for aggregate counts.
           </li>
           <li>
+            <b>Your answers on matches:</b> who you said is your twin or audio cousin, and who you said isn&apos;t
+            your twin. Someone you say no to isn&apos;t told. We use the no&apos;s only in total, to check how well
+            matching works.
+          </li>
+          <li>
             <b>Missing city reports:</b> if you tell us a town is missing from the search, we keep the town, country and
             region you typed and how many people reported it, not who did.
           </li>
