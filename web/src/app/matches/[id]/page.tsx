@@ -7,7 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
 import { fieldDetail } from "@/lib/format";
 import { fmt, t, type Dict } from "@/lib/copy";
-import { COUSIN_MIN_RATIO, type Direction, type FieldResult } from "@/lib/match";
+import { COUSIN_MIN_RATIO, type Direction, type FieldResult, type MatchResult } from "@/lib/match";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
 
@@ -49,20 +49,28 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
         <div className="mx-auto flex max-w-3xl flex-col gap-6 sm:flex-row sm:items-end">
           <Avatar name={candidate.alias} size={144} />
           <div className="min-w-0">
-            <p className="text-sm font-bold">{r.mutual ? t.detail.mutualMatch : t.detail.possibleTwin}</p>
+            <p className="text-sm font-bold">{r.strong ? t.detail.strongMatch : t.detail.possibleTwin}</p>
             <h1 className="my-2 break-words text-5xl font-black tracking-tight sm:text-6xl">{candidate.alias}</h1>
             <p className="text-sm text-muted">
               <span className="font-bold text-white">{fmt(t.detail.matchPct, { p: Math.round(r.ratio * 100) })}</span> ·{" "}
               {fmt(t.detail.agree, { a: r.matched, b: r.compared })}
             </p>
+            {r.way && <p className="mt-1 text-sm font-semibold text-accent">{t.detail.way[r.way]}</p>}
           </div>
         </div>
       </header>
 
       <div className="mx-auto w-full max-w-3xl space-y-6 px-4 sm:px-10">
         <Block t={t} title={t.detail.connected} subtitle={t.detail.connectedSub} fields={r.connection} />
-        <DirectionBlock t={t} title={t.detail.mineVsThem} d={r.mineToThem} />
-        <DirectionBlock t={t} title={t.detail.theirsVsMe} d={r.theirsToMe} />
+        <DirectionBlock t={t} title={t.detail.mineVsThem} d={r.mineToThem} used={r.used.includes("mine")} note={t.detail.otherCard} />
+        <DirectionBlock
+          t={t}
+          title={t.detail.theirsVsMe}
+          d={r.theirsToMe}
+          used={r.used.includes("theirs")}
+          note={t.detail.otherCardTheirs}
+        />
+        {birthdayOff(r) && <p className="text-sm text-muted">{t.detail.birthdayHint}</p>}
 
         {tw.gifted_song && (
           <section className="rounded-xl bg-gradient-to-br from-[#9a3412] to-[#ea580c] p-6">
@@ -159,13 +167,28 @@ function Reveal({
   );
 }
 
-function DirectionBlock({ t, title, d }: { t: Dict; title: string; d: Direction }) {
+/** Age or sign disagrees on a card that counts: often a wrong birthday on someone's Spotify account. */
+function birthdayOff(r: MatchResult) {
+  return [...(r.used.includes("mine") ? r.mineToThem.fields : []), ...(r.used.includes("theirs") ? r.theirsToMe.fields : [])].some(
+    (f) => (f.key === "age" || f.key === "sign") && !f.ok,
+  );
+}
+
+function DirectionBlock({ t, title, d, used, note }: { t: Dict; title: string; d: Direction; used: boolean; note: string }) {
   const location: FieldResult = {
     key: "loc",
     weight: 0,
     ok: d.inRadius,
     detail: d.distanceKm != null ? fmt(t.detail.kmAway, { km: Math.round(d.distanceKm) }) : undefined,
   };
+  // A card that isn't about them is shown faded, with why it doesn't count, instead of as a list of misses.
+  if (!used) {
+    return (
+      <div className="opacity-60">
+        <Block t={t} title={title} subtitle={note} fields={[location]} />
+      </div>
+    );
+  }
   return <Block t={t} title={title} fields={[location, ...d.fields]} />;
 }
 
@@ -184,15 +207,15 @@ function Block({ t, title, subtitle, fields }: { t: Dict; title: string; subtitl
                 <span
                   aria-hidden
                   className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black ${
-                    f.ok ? "bg-accent text-black" : "bg-danger/20 text-danger"
+                    f.ok ? "bg-accent text-black" : f.bonus ? "bg-white/10 text-muted" : "bg-danger/20 text-danger"
                   }`}
                 >
-                  {f.ok ? "✓" : "✕"}
+                  {f.ok ? "✓" : f.bonus ? "–" : "✕"}
                 </span>
                 <span className="font-semibold">{t.detail.fields[f.key] ?? f.key}</span>
               </span>
               {/* values are only revealed when they match, so nobody can fish for answers */}
-              <span className="truncate text-sm text-muted">{f.ok ? fieldDetail(t, f) : t.detail.noMatch}</span>
+              <span className="truncate text-sm text-muted">{f.ok ? fieldDetail(t, f) : f.bonus ? t.detail.notShared : t.detail.noMatch}</span>
             </li>
           ))}
         </ul>

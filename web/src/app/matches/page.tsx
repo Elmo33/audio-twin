@@ -51,12 +51,12 @@ async function Matches() {
   }
 
   const [candidates, mine, stats] = await Promise.all([findCandidates(user), getProfiles(user.id), getMatchStats()]);
-  const mutual = candidates.filter((c) => c.result.mutual);
-  const possible = candidates.filter((c) => !c.result.mutual);
+  const strong = candidates.filter((c) => c.result.strong);
+  const possible = candidates.filter((c) => !c.result.strong);
   const closeCount = possible.filter((c) => c.result.ratio >= COUSIN_MIN_RATIO).length;
   const twinCardCity = mine?.twin.city?.name ?? null;
   const twinCard = pickTwinCard(mine?.twin);
-  // findCandidates sorts mutual first, then by score, so the first one is the closest.
+  // findCandidates sorts strong matches first, then by score, so the first one is the closest.
   const best = candidates[0];
 
   // 16+ only (ticked 18+, or own age 16 or more). Contact exchange stays 18+.
@@ -114,7 +114,7 @@ async function Matches() {
                 <h1 className="my-2 text-5xl font-black tracking-tight sm:text-7xl">{t.matches.title}</h1>
                 <p className="text-sm text-muted">
                   <span className="font-bold text-white">{user.alias}</span> ·{" "}
-                  {fmt(t.matches.summary, { mutual: mutual.length, possible: possible.length, city: twinCardCity ?? "—" })}
+                  {fmt(t.matches.summary, { strong: strong.length, possible: possible.length, city: twinCardCity ?? "—" })}
                 </p>
               </div>
             </div>
@@ -124,8 +124,8 @@ async function Matches() {
             <div className="pt-2">
               <ShareSearch twinCard={twinCard} variant="ghost" />
             </div>
-            {mutual.length > 0 && <Section t={t} title={t.matches.mutual} items={mutual} offset={0} />}
-            {mutual.length === 0 && closeCount > 0 && (
+            {strong.length > 0 && <Section t={t} title={t.matches.strong} items={strong} offset={0} />}
+            {strong.length === 0 && closeCount > 0 && (
               // No twin yet: point at the close matches instead of letting the list read as "nothing".
               <section className="rounded-xl border border-[#ff6ad5]/30 bg-gradient-to-br from-[#2a2140] to-[#3b1d6e] p-5 sm:p-6">
                 <h2 className="text-lg font-bold">{t.matches.cousinsTitle}</h2>
@@ -134,7 +134,7 @@ async function Matches() {
                 </p>
               </section>
             )}
-            {possible.length > 0 && <Section t={t} title={t.matches.possible} items={possible} offset={mutual.length} />}
+            {possible.length > 0 && <Section t={t} title={t.matches.possible} items={possible} offset={strong.length} />}
             {privateLink}
             {partner}
             <SupportCard />
@@ -164,11 +164,16 @@ function Section({ t, title, items, offset }: { t: Dict; title: string; items: C
       </div>
       <ol className="mt-2">
         {items.map((c, i) => {
-          const hits = [...c.result.connection, ...c.result.mineToThem.fields, ...c.result.theirsToMe.fields]
+          const r = c.result;
+          const hits = [
+            ...r.connection,
+            ...(r.used.includes("mine") ? r.mineToThem.fields : []),
+            ...(r.used.includes("theirs") ? r.theirsToMe.fields : []),
+          ]
             .filter((f) => f.ok)
             .map((f) => t.detail.fields[f.key] ?? f.key);
           const tags = [...new Set(hits)].slice(0, 4);
-          const km = c.result.mineToThem.distanceKm ?? c.result.theirsToMe.distanceKm;
+          const km = (r.used[0] === "theirs" ? r.theirsToMe : r.mineToThem).distanceKm;
           return (
             <li key={c.id}>
               <Link
@@ -180,10 +185,11 @@ function Section({ t, title, items, offset }: { t: Dict; title: string; items: C
                 <span className="flex min-w-0 items-center gap-3">
                   <Avatar name={c.alias} size={44} />
                   <span className="min-w-0">
-                    <span className={`block truncate font-semibold ${c.result.mutual ? "text-accent" : ""}`}>{c.alias}</span>
+                    <span className={`block truncate font-semibold ${r.strong ? "text-accent" : ""}`}>{c.alias}</span>
                     <span className="block truncate text-sm text-muted">
                       {c.me.city?.name}
                       {km != null && ` · ${fmt(t.matches.km, { km: Math.round(km) })}`}
+                      {r.way === "both" && ` · ⇄ ${t.matches.twoWay}`}
                     </span>
                   </span>
                 </span>
@@ -213,7 +219,7 @@ const pct = (c: Candidate) => Math.round(c.result.ratio * 100);
 
 function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
   const r = c.result;
-  const [title, body] = r.mutual
+  const [title, body] = r.strong
     ? [t.matches.spotlightTwin, t.matches.spotlightTwinBody]
     : r.ratio >= COUSIN_MIN_RATIO
       ? [t.matches.spotlightClose, t.matches.spotlightCloseBody]
@@ -221,7 +227,7 @@ function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
   return (
     <section
       className={`rounded-xl p-5 sm:p-6 ${
-        r.mutual
+        r.strong
           ? "bg-gradient-to-br from-[#14532d] to-[#1ed760]/40"
           : "border border-white/10 bg-gradient-to-br from-[#2a2140] to-[#3b1d6e]"
       }`}
@@ -233,7 +239,7 @@ function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
       >
         <Avatar name={c.alias} size={64} />
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-xl font-black ${r.mutual ? "text-accent" : ""}`}>{c.alias}</span>
+          <span className={`block truncate text-xl font-black ${r.strong ? "text-accent" : ""}`}>{c.alias}</span>
           <span className="block truncate text-sm text-muted">
             {c.me.city?.name}
             {c.me.city?.name && " · "}

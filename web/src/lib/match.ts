@@ -11,13 +11,27 @@ export type FieldResult = {
   weight: number;
   ok: boolean;
   detail?: string;
+  /**
+   * Only adds when it agrees: a mismatch neither lowers the score nor blocks a strong match. For fields
+   * that real twins often don't share, because Spotify's twins are one-way (the artist hop, play
+   * counts) or because people can't know them for sure (when they usually listen).
+   */
+  bonus?: boolean;
 };
 
 export type Direction = {
   inRadius: boolean;
   distanceKm: number | null;
   fields: FieldResult[];
+  /**
+   * This card describes the other person: they live in range, at least one field that can count
+   * against them was compared, and every such field agrees.
+   */
+  fits: boolean;
 };
+
+/** Which card describes the other person: mine, theirs, or both (each is on the other's card). */
+export type Way = "mine" | "theirs" | "both";
 
 export type MatchResult = {
   connection: FieldResult[];
@@ -25,10 +39,16 @@ export type MatchResult = {
   mineToThem: Direction;
   /** their twin card vs my self-report */
   theirsToMe: Direction;
+  /** the cards that fit, or null when neither does */
+  way: Way | null;
+  /** the directions that went into the score: both when both fit, else the better one */
+  used: ("mine" | "theirs")[];
   ratio: number;
+  /** fields that went into the score: a bonus field that disagrees and an unused direction aren't counted */
   compared: number;
   matched: number;
-  mutual: boolean;
+  /** a card describes the other person and nothing that counts on the connection screen disagrees */
+  strong: boolean;
 };
 
 export const norm = (s: string | null | undefined) => {
@@ -46,6 +66,12 @@ export const norm = (s: string | null | undefined) => {
   return out || raw.toLowerCase().replace(/\s+/g, "");
 };
 
+/**
+ * Card against card. Spotify's twins are one-way (your twin's twin is usually someone else), so the two
+ * cards often show different things. Of the ~3,700 "that's my twin" answers on the site, 85% had no
+ * artist in common, so the artist hop and play count only add when they agree. The song, genre and
+ * shared-artist count still agree far more often than chance and keep their penalty.
+ */
 function compareConnection(a: Profile, b: Profile): FieldResult[] {
   const out: FieldResult[] = [];
 
@@ -57,18 +83,14 @@ function compareConnection(a: Profile, b: Profile): FieldResult[] {
   }
 
   const pa = [a.artist_a, a.artist_b].filter(Boolean).map(norm);
-  const pb = [b.artist_a, b.artist_b].filter(Boolean).map(norm);
+  const pb = [b.artist_a, b.artist_b].filter((x): x is string => !!x);
   if (pa.length === 2 && pb.length === 2) {
-    const overlap = pa.filter((x) => pb.includes(x)).length;
-    // one of two matching is ambiguous (likely a typo), so it's skipped
-    if (overlap !== 1) {
-      out.push({
-        key: "artists",
-        weight: 8,
-        ok: overlap === 2,
-        detail: `${b.artist_a} → ${b.artist_b}`,
-      });
-    }
+    // a card naming one artist twice shares at most that one
+    const shared = [...new Map(pb.map((x) => [norm(x), x])).entries()].filter(([k]) => pa.includes(k)).map(([, x]) => x);
+    // only the shared names are shown: values are revealed when they match, never the other one
+    if (shared.length === 2) out.push({ key: "artists", weight: 8, ok: true, bonus: true, detail: `${pb[0]} → ${pb[1]}` });
+    else if (shared.length === 1) out.push({ key: "artists", weight: 4, ok: true, bonus: true, detail: shared[0] });
+    else out.push({ key: "artists", weight: 8, ok: false, bonus: true });
   }
 
   if (a.shared_artists != null && b.shared_artists != null) {
@@ -85,7 +107,8 @@ function compareConnection(a: Profile, b: Profile): FieldResult[] {
   }
 
   if (a.genre && b.genre) {
-    out.push({ key: "genre", weight: 4, ok: norm(a.genre) === norm(b.genre), detail: b.genre });
+    // agrees on 58% of confirmed twins against 5% of random pairs, about as telling as the shared-artist count
+    out.push({ key: "genre", weight: 6, ok: norm(a.genre) === norm(b.genre), detail: b.genre });
   }
 
   if (a.play_threshold != null && b.play_threshold != null) {
@@ -93,12 +116,14 @@ function compareConnection(a: Profile, b: Profile): FieldResult[] {
       key: "plays",
       weight: 2,
       ok: a.play_threshold === b.play_threshold,
+      bonus: true,
       detail: String(b.play_threshold),
     });
   }
   return out;
 }
 
+/** A card against what the other person says about themselves. */
 function compareProfile(card: Profile, self: Profile, distanceKm: number | null): Direction {
   const fields: FieldResult[] = [];
 
@@ -121,29 +146,51 @@ function compareProfile(card: Profile, self: Profile, distanceKm: number | null)
     });
   }
   if (card.listens && self.listens) {
-    fields.push({ key: "listens", weight: 1, ok: card.listens === self.listens, detail: self.listens });
+    // Spotify never tells you when you usually listen, so people guess: only adds when it agrees
+    fields.push({ key: "listens", weight: 1, ok: card.listens === self.listens, bonus: true, detail: self.listens });
   }
 
+  const inRadius = distanceKm != null && distanceKm <= RADIUS_KM;
+  const strict = fields.filter((f) => !f.bonus);
   return {
-    inRadius: distanceKm != null && distanceKm <= RADIUS_KM,
+    inRadius,
     distanceKm,
     fields,
+    fits: inRadius && strict.length > 0 && strict.every((f) => f.ok),
   };
+}
+
+/** Whether a field goes into the score: a bonus field only when it agrees. */
+export const counts = (f: FieldResult) => f.ok || !f.bonus;
+
+function tally(fields: FieldResult[]) {
+  let max = 0;
+  let got = 0;
+  for (const f of fields.filter(counts)) {
+    max += f.weight;
+    got += f.ok ? f.weight : -f.weight;
+  }
+  return { max, got, ratio: max ? got / max : 0 };
 }
 
 /**
  * Whether a match is "perfect", the bar for the home page counter and its backfill. It is judged only
- * on what both people filled in: a blank field is skipped and never counts against the pair. On top of
- * `mutual` (every compared field agrees, and both locations are in range):
- * - both top artists must be compared and match. `mutual` alone isn't enough: when exactly one of the
- *   two artists matches, scoring skips the field as a likely typo, which is fine for ranking but not
- *   for calling a match perfect. Everyone has both artists, so this is never a blank.
+ * on what both people filled in: a blank field is skipped and never counts against the pair.
+ * - `strong`: a card describes the other person (in range, every field that can count agrees), and
+ *   nothing that counts on the connection screen disagrees. It needn't be both cards: Spotify's
+ *   twins are one-way, so most real twins are only on one of the two cards.
+ * - at least two fields that can count against the pair were compared on the card(s) that fit: a
+ *   city and a star sign alone aren't enough.
  * Numbers need no extra rule: play counts and shared-artist counts are compared exactly. Age keeps
  * its one-year slack, since Wrapped data predates people's birthdays.
  */
 export function isPerfect(r: MatchResult): boolean {
-  const artists = r.connection.find((f) => f.key === "artists");
-  return r.mutual && artists?.ok === true;
+  if (!r.strong) return false;
+  const fitting = [
+    ...(r.way === "mine" || r.way === "both" ? r.mineToThem.fields : []),
+    ...(r.way === "theirs" || r.way === "both" ? r.theirsToMe.fields : []),
+  ];
+  return fitting.filter((f) => !f.bonus).length >= 2;
 }
 
 export function scoreMatch(
@@ -158,20 +205,37 @@ export function scoreMatch(
   const mineToThem = compareProfile(myTwin, theirMe, distMineToThem);
   const theirsToMe = compareProfile(theirTwin, myMe, distTheirsToMe);
 
-  const all = [...connection, ...mineToThem.fields, ...theirsToMe.fields];
-  const max = all.reduce((s, f) => s + f.weight, 0);
-  const got = all.reduce((s, f) => s + (f.ok ? f.weight : -f.weight), 0);
+  const way: Way | null =
+    mineToThem.fits && theirsToMe.fits ? "both" : mineToThem.fits ? "mine" : theirsToMe.fits ? "theirs" : null;
 
-  const clean = (d: Direction) => d.inRadius && d.fields.every((f) => f.ok);
-  const mutual = clean(mineToThem) && clean(theirsToMe) && connection.every((f) => f.ok);
+  // A card that doesn't describe the other person is about someone else, so it can't count against
+  // them. When both fit, both count; otherwise only the better of the two: one that fits, else one
+  // in range, else the higher score. Ties go to my card.
+  let used: ("mine" | "theirs")[];
+  if (way === "both") used = ["mine", "theirs"];
+  else {
+    const rank = (d: Direction) => [Number(d.fits), Number(d.inRadius), tally(d.fields).ratio];
+    const [m, t] = [rank(mineToThem), rank(theirsToMe)];
+    const theirsBetter = t[0] - m[0] || t[1] - m[1] || t[2] - m[2];
+    used = [theirsBetter > 0 ? "theirs" : "mine"];
+  }
+
+  const all = [
+    ...connection,
+    ...(used.includes("mine") ? mineToThem.fields : []),
+    ...(used.includes("theirs") ? theirsToMe.fields : []),
+  ];
+  const counted = all.filter(counts);
 
   return {
     connection,
     mineToThem,
     theirsToMe,
-    ratio: max ? got / max : 0,
-    compared: all.length,
-    matched: all.filter((f) => f.ok).length,
-    mutual,
+    way,
+    used,
+    ratio: tally(all).ratio,
+    compared: counted.length,
+    matched: counted.filter((f) => f.ok).length,
+    strong: way !== null && connection.every((f) => f.ok || f.bonus),
   };
 }

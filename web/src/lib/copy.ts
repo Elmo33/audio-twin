@@ -321,7 +321,7 @@ const copy = {
     noSearchBody: "Copy your Audio Twin card first. Already did it on another device? Use your private link.",
     playlist: "Playlist",
     title: "Twin Matches",
-    summary: "{mutual} mutual · {possible} possible · twin's card: {city}",
+    summary: "{strong} strong · {possible} possible · twin's card: {city}",
     bestLabel: "best match",
     spotlightTwin: "Looks like your twin 🎉",
     spotlightTwinBody: "Every field you both filled in matches. Open it and confirm it's them.",
@@ -339,7 +339,8 @@ const copy = {
       "Your twin may not have found the site yet, but {n} people here already match a lot of your Wrapped. Open one and tap “Let's be audio cousins”. If they say yes too, you get each other's contact.",
     cousinsBodyOne:
       "Your twin may not have found the site yet, but 1 person here already matches a lot of your Wrapped. Open them and tap “Let's be audio cousins”. If they say yes too, you get each other's contact.",
-    mutual: "Mutual matches",
+    strong: "Strong matches",
+    twoWay: "two-way",
     possible: "Possible twins",
     colListener: "Listener",
     colMatching: "Matching",
@@ -366,12 +367,18 @@ const copy = {
     km: "{km} km",
   },
   detail: {
-    mutualMatch: "Mutual match",
+    strongMatch: "Strong match",
+    way: {
+      both: "Two-way: you're each on the other's card",
+      mine: "Your twin's card describes them",
+      theirs: "Their twin's card describes you",
+    } as Record<string, string>,
     possibleTwin: "Possible twin",
     matchPct: "{p}% match",
     agree: "{a}/{b} fields agree",
     connected: "How you're connected",
-    connectedSub: "Should be identical on both cards",
+    connectedSub:
+      "Spotify's twins are one-way, so your twin's twin is often someone else and the cards can differ. Artists and play counts only add when they match.",
     mineVsThem: "Your twin's card vs them",
     theirsVsMe: "Their twin's card vs you",
     realTest: "The real test",
@@ -398,6 +405,13 @@ const copy = {
     back: "← All matches",
     nothing: "Nothing to compare — one side left these blank.",
     noMatch: "doesn't match",
+    notShared: "not shared · doesn't count",
+    otherCard:
+      "This card doesn't point to them, so it's about someone else and doesn't count against the match.",
+    otherCardTheirs:
+      "This card doesn't point to you, so it's about someone else and doesn't count against the match.",
+    birthdayHint:
+      "Age or star sign off? Spotify takes both from the birthday on the account. If yours is wrong there, your twin's card shows it wrong too, so check it in your Spotify account settings.",
     kmAway: "{km} km away",
     plays: "{n}+ plays",
     fields: {
