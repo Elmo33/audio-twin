@@ -49,7 +49,7 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
         <div className="mx-auto flex max-w-3xl flex-col gap-6 sm:flex-row sm:items-end">
           <Avatar name={candidate.alias} size={144} />
           <div className="min-w-0">
-            <p className="text-sm font-bold">{r.strong ? t.detail.strongMatch : t.detail.possibleTwin}</p>
+            <p className="text-sm font-bold">{r.perfect ? t.detail.perfectMatch : r.strong ? t.detail.twinMatch : t.detail.possibleTwin}</p>
             <h1 className="my-2 break-words text-5xl font-black tracking-tight sm:text-6xl">{candidate.alias}</h1>
             <p className="text-sm text-muted">
               <span className="font-bold text-white">{fmt(t.detail.matchPct, { p: Math.round(r.ratio * 100) })}</span> ·{" "}
@@ -61,6 +61,13 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
       </header>
 
       <div className="mx-auto w-full max-w-3xl space-y-6 px-4 sm:px-10">
+        {r.perfect && (
+          <section className="rounded-xl bg-gradient-to-br from-[#14532d] via-[#1ed760]/60 to-[#ff6ad5]/50 p-6">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/90">{t.detail.perfectMatch}</p>
+            <p className="mt-2 text-2xl font-black">{t.detail.perfectTitle}</p>
+            <p className="mt-2 text-white/90">{t.detail.perfectBody}</p>
+          </section>
+        )}
         <Block t={t} title={t.detail.connected} subtitle={t.detail.connectedSub} fields={r.connection} />
         <DirectionBlock t={t} title={t.detail.mineVsThem} d={r.mineToThem} used={r.used.includes("mine")} note={t.detail.otherCard} />
         <DirectionBlock

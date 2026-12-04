@@ -124,7 +124,7 @@ const STATS_MIN_SHOWN = 10;
 const NEW_CARDS_MIN_SHOWN = 50;
 
 /**
- * Perfect pairs found so far and how many haven't met (that line sends people to their matches),
+ * Twin pairs found so far (and how many are perfect twins, both ways) and how many are waiting on a yes (that line sends people to their matches),
  * audio cousins, and new cards in the last hour. Every line is meant to make trying feel worth it:
  * no odds, since with hundreds of thousands searching any "1 in N" looks hopeless even when the
  * site is working.
@@ -138,6 +138,14 @@ async function MatchStatsLines({ t }: { t: Dict }) {
       {found >= STATS_MIN_SHOWN && (
         <StatLine icon="✨">
           {fmt(t.landing.statsFound, { n: found.toLocaleString() })}
+          {stats.perfectTwins > 0 && (
+            <>
+              {" "}
+              {stats.perfectTwins === 1
+                ? t.landing.statsPerfectOne
+                : fmt(t.landing.statsPerfect, { n: stats.perfectTwins.toLocaleString() })}
+            </>
+          )}
           {stats.waiting > 0 && (
             <>
               {" "}

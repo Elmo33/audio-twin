@@ -51,13 +51,18 @@ async function Matches() {
   }
 
   const [candidates, mine, stats] = await Promise.all([findCandidates(user), getProfiles(user.id), getMatchStats()]);
-  const strong = candidates.filter((c) => c.result.strong);
+  const perfect = candidates.filter((c) => c.result.perfect);
+  const twins = candidates.filter((c) => c.result.strong && !c.result.perfect);
   const possible = candidates.filter((c) => !c.result.strong);
-  const closeCount = possible.filter((c) => c.result.ratio >= COUSIN_MIN_RATIO).length;
+  // Matches under 50% share too little to lead with: they wait behind a toggle (same bar as audio cousins).
+  const close = possible.filter((c) => c.result.ratio >= COUSIN_MIN_RATIO);
+  const weak = possible.filter((c) => c.result.ratio < COUSIN_MIN_RATIO);
+  const closeCount = close.length;
   const twinCardCity = mine?.twin.city?.name ?? null;
   const twinCard = pickTwinCard(mine?.twin);
   // findCandidates sorts strong matches first, then by score, so the first one is the closest.
   const best = candidates[0];
+  const weakBest = !!best && !best.result.strong && best.result.ratio < COUSIN_MIN_RATIO;
 
   // 16+ only (ticked 18+, or own age 16 or more). Contact exchange stays 18+.
   const partnerOk = partnerAgeOk(user.is_adult, mine?.me.age);
@@ -106,7 +111,11 @@ async function Matches() {
             <div className="mx-auto flex max-w-5xl flex-col gap-6 sm:flex-row sm:items-end">
               {/* The best score leads, not the count: people come to find one twin, and a small list reads as an empty site. */}
               <div className="flex h-36 w-36 shrink-0 flex-col items-center justify-center rounded-md bg-gradient-to-br from-[#7b2ff7] to-[#1ed760] shadow-2xl sm:h-44 sm:w-44">
-                <span className="text-5xl font-black sm:text-6xl">{pct(best)}%</span>
+                {weakBest ? (
+                  <span className="text-3xl font-black sm:text-4xl">{t.matches.bestWeak}</span>
+                ) : (
+                  <span className="text-5xl font-black sm:text-6xl">{pct(best)}%</span>
+                )}
                 <span className="mt-1 text-xs font-bold uppercase tracking-wider text-white/85">{t.matches.bestLabel}</span>
               </div>
               <div className="min-w-0">
@@ -114,7 +123,7 @@ async function Matches() {
                 <h1 className="my-2 text-5xl font-black tracking-tight sm:text-7xl">{t.matches.title}</h1>
                 <p className="text-sm text-muted">
                   <span className="font-bold text-white">{user.alias}</span> ·{" "}
-                  {fmt(t.matches.summary, { strong: strong.length, possible: possible.length, city: twinCardCity ?? "—" })}
+                  {fmt(t.matches.summary, { twins: perfect.length + twins.length, possible: possible.length, city: twinCardCity ?? "—" })}
                 </p>
               </div>
             </div>
@@ -130,8 +139,9 @@ async function Matches() {
             <div className="pt-2">
               <ShareSearch twinCard={twinCard} variant="ghost" />
             </div>
-            {strong.length > 0 && <Section t={t} title={t.matches.strong} items={strong} offset={0} />}
-            {strong.length === 0 && closeCount > 0 && (
+            {perfect.length > 0 && <Section t={t} title={t.matches.perfect} items={perfect} offset={0} />}
+            {twins.length > 0 && <Section t={t} title={t.matches.twins} items={twins} offset={perfect.length} />}
+            {perfect.length + twins.length === 0 && closeCount > 0 && (
               // No twin yet: point at the close matches instead of letting the list read as "nothing".
               <section className="rounded-xl border border-[#ff6ad5]/30 bg-gradient-to-br from-[#2a2140] to-[#3b1d6e] p-5 sm:p-6">
                 <h2 className="text-lg font-bold">{t.matches.cousinsTitle}</h2>
@@ -140,7 +150,23 @@ async function Matches() {
                 </p>
               </section>
             )}
-            {possible.length > 0 && <Section t={t} title={t.matches.possible} items={possible} offset={strong.length} />}
+            {close.length > 0 && <Section t={t} title={t.matches.possible} items={close} offset={perfect.length + twins.length} />}
+            {weak.length > 0 && (
+              <details className="group">
+                <summary className="cursor-pointer list-none rounded font-bold text-muted marker:hidden hover:text-white">
+                  <span className="mr-2 inline-block transition-transform group-open:rotate-90">›</span>
+                  {weak.length === 1 ? t.matches.weakToggleOne : fmt(t.matches.weakToggle, { n: weak.length })}
+                </summary>
+                <div className="mt-4">
+                  <Section
+                    t={t}
+                    title={t.matches.possible}
+                    items={weak}
+                    offset={perfect.length + twins.length + close.length}
+                  />
+                </div>
+              </details>
+            )}
             {privateLink}
             {partner}
             <SupportCard />
@@ -195,7 +221,7 @@ function Section({ t, title, items, offset }: { t: Dict; title: string; items: C
                     <span className="block truncate text-sm text-muted">
                       {c.me.city?.name}
                       {km != null && ` · ${fmt(t.matches.km, { km: Math.round(km) })}`}
-                      {r.way === "both" && ` · ⇄ ${t.matches.twoWay}`}
+                      {r.perfect && ` · ${t.matches.perfectTag}`}
                     </span>
                   </span>
                 </span>
@@ -225,7 +251,9 @@ const pct = (c: Candidate) => Math.round(c.result.ratio * 100);
 
 function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
   const r = c.result;
-  const [title, body] = r.strong
+  const [title, body] = r.perfect
+    ? [t.matches.spotlightPerfect, t.matches.spotlightPerfectBody]
+    : r.strong
     ? [t.matches.spotlightTwin, t.matches.spotlightTwinBody]
     : r.ratio >= COUSIN_MIN_RATIO
       ? [t.matches.spotlightClose, t.matches.spotlightCloseBody]
@@ -239,24 +267,27 @@ function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
       }`}
     >
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/85">{title}</p>
-      <Link
-        href={`/matches/${c.id}`}
-        className="mt-3 flex items-center gap-4 rounded-lg p-2 -m-2 hover:bg-white/10"
-      >
-        <Avatar name={c.alias} size={64} />
-        <span className="min-w-0 flex-1">
-          <span className={`block truncate text-xl font-black ${r.strong ? "text-accent" : ""}`}>{c.alias}</span>
-          <span className="block truncate text-sm text-muted">
-            {c.me.city?.name}
-            {c.me.city?.name && " · "}
-            {fmt(t.detail.agree, { a: r.matched, b: r.compared })}
+      {/* a match under 50% isn't put forward: the list keeps it behind the "weaker matches" toggle */}
+      {(r.strong || r.ratio >= COUSIN_MIN_RATIO) && (
+        <Link
+          href={`/matches/${c.id}`}
+          className="mt-3 flex items-center gap-4 rounded-lg p-2 -m-2 hover:bg-white/10"
+        >
+          <Avatar name={c.alias} size={64} />
+          <span className="min-w-0 flex-1">
+            <span className={`block truncate text-xl font-black ${r.strong ? "text-accent" : ""}`}>{c.alias}</span>
+            <span className="block truncate text-sm text-muted">
+              {c.me.city?.name}
+              {c.me.city?.name && " · "}
+              {fmt(t.detail.agree, { a: r.matched, b: r.compared })}
+            </span>
           </span>
-        </span>
-        <span className="text-right">
-          <span className="block text-3xl font-black sm:text-4xl">{pct(c)}%</span>
-          <span className="block text-xs font-bold text-white/85">{t.matches.spotlightCta}</span>
-        </span>
-      </Link>
+          <span className="text-right">
+            <span className="block text-3xl font-black sm:text-4xl">{pct(c)}%</span>
+            <span className="block text-xs font-bold text-white/85">{t.matches.spotlightCta}</span>
+          </span>
+        </Link>
+      )}
       <p className="mt-4 max-w-2xl text-white/90">{body}</p>
     </section>
   );

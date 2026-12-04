@@ -61,7 +61,7 @@ describe("perfect pair check on confirm", () => {
   });
 
   it("counts a one-way pair: B's card describes A, A's card describes someone else", async () => {
-    const a = await makeUser(991003, 991001, { artist_a: "Nils Frahm", artist_b: "Ólafur Arnalds", age: 60, star_sign: "Leo" }, aSelf);
+    const a = await makeUser(991003, 991001, { artist_a: "Nils Frahm", artist_b: "Ólafur Arnalds", genre: "Indie Folk", age: 60, star_sign: "Leo" }, aSelf);
     const b = await makeUser(991001, 991002, { ...connection, ...aSelf }, bSelf);
     expect(await isPerfectMatch(a, b.id)).toBe(true);
     expect(await isPerfectMatch(b, a.id)).toBe(true);

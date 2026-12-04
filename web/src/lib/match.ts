@@ -9,6 +9,14 @@ export const RADIUS_KM = 100;
  */
 export const MIN_FIT_FIELDS = 2;
 
+/**
+ * Connection fields that show shared taste. A twin match needs at least one of them to agree: age,
+ * star sign and a city alone fit thousands of people in a big city. In cities over 3 million, a card
+ * had 3 such lookalikes on average (up to 23); with one of these required, 0.2 (at most 2). Genre
+ * alone can't be the rule: 58% of cards don't show one.
+ */
+export const MUSIC_FIELDS = ["genre", "song", "artists", "shared_artists"];
+
 /** "Audio cousins" is offered from this score up: below it there isn't much shared taste to bond over. */
 export const COUSIN_MIN_RATIO = 0.5;
 
@@ -54,8 +62,18 @@ export type MatchResult = {
   /** fields that went into the score: a bonus field that disagrees and an unused direction aren't counted */
   compared: number;
   matched: number;
-  /** a card describes the other person and nothing that counts on the connection screen disagrees */
+  /**
+   * A twin match (shown to people as "Twin"): a card describes the other person, nothing that counts
+   * on the connection screen disagrees, and at least one music field (MUSIC_FIELDS) agrees.
+   */
   strong: boolean;
+  /** at least one music field (MUSIC_FIELDS) agrees */
+  music: boolean;
+  /**
+   * A perfect twin: a twin match where each card describes the other, both ways. Spotify's twins are
+   * usually one-way, so this is rare (fewer than 1 in 100 confirmed twins) and pointed out.
+   */
+  perfect: boolean;
 };
 
 export const norm = (s: string | null | undefined) => {
@@ -181,13 +199,15 @@ function tally(fields: FieldResult[]) {
 }
 
 /**
- * Whether a match is "perfect", the bar for the home page counter and its backfill: the same as
- * `strong`. A card describes the other person (in range, at least MIN_FIT_FIELDS fields that can count
- * against them compared, all agreeing), and nothing that counts on the connection screen disagrees.
- * It needn't be both cards: Spotify's twins are one-way, so most real twins are on only one of the two.
- * It is judged only on what both people filled in: a blank field is skipped and never counts against
- * the pair. Numbers need no extra rule: shared-artist counts are compared exactly. Age keeps its
- * one-year slack, since Wrapped data predates people's birthdays.
+ * Whether a pair counts as twins for the home page counter ("twin pairs found") and its backfill: the
+ * same as `strong`. A card describes the other person (in range, at least MIN_FIT_FIELDS fields that
+ * can count against them compared, all agreeing), something musical agrees (MUSIC_FIELDS), and nothing
+ * that counts on the connection screen disagrees. It needn't be both cards: Spotify's twins are
+ * one-way, so most real twins are on only one of the two. It is judged only on what both people filled
+ * in: a blank field is skipped and never counts against the pair. Age keeps its one-year slack, since
+ * Wrapped data predates people's birthdays.
+ * (The name and the perfect_pair_* analytics events predate one-way twins. What people see as a
+ * "perfect twin" is `MatchResult.perfect`: a twin match both ways.)
  */
 export function isPerfect(r: MatchResult): boolean {
   return r.strong;
@@ -196,11 +216,12 @@ export function isPerfect(r: MatchResult): boolean {
 /**
  * Whether a wrong birthday on someone's Spotify account could be all that stands between them and a
  * strong match: a card that counts is in range, its only misses are age and/or star sign (Spotify
- * takes both from the account's birthday), something else on it agrees, and nothing that counts on
- * the connection screen disagrees. Anything looser would show the hint on nearly every weak match.
+ * takes both from the account's birthday), something else on it agrees, something musical agrees, and
+ * nothing that counts on the connection screen disagrees. Anything looser would show the hint on nearly
+ * every weak match.
  */
 export function birthdayOff(r: MatchResult): boolean {
-  if (r.strong || !r.connection.every((f) => f.ok || f.bonus)) return false;
+  if (r.strong || !r.music || !r.connection.every((f) => f.ok || f.bonus)) return false;
   return r.used.some((u) => {
     const d = u === "mine" ? r.mineToThem : r.theirsToMe;
     const strict = d.fields.filter((f) => !f.bonus);
@@ -247,6 +268,8 @@ export function scoreMatch(
     ...(used.includes("theirs") ? theirsToMe.fields : []),
   ];
   const counted = all.filter(counts);
+  const music = connection.some((f) => f.ok && MUSIC_FIELDS.includes(f.key));
+  const strong = way !== null && music && connection.every((f) => f.ok || f.bonus);
 
   return {
     connection,
@@ -257,6 +280,8 @@ export function scoreMatch(
     ratio: tally(all).ratio,
     compared: counted.length,
     matched: counted.filter((f) => f.ok).length,
-    strong: way !== null && connection.every((f) => f.ok || f.bonus),
+    strong,
+    music,
+    perfect: strong && way === "both",
   };
 }

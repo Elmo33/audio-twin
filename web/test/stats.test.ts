@@ -64,8 +64,8 @@ describe("perfect pairs across the site", () => {
     const g = await makeUser({ ...conn4, age: 33, star_sign: "Leo" }, { age: 33, star_sign: "Leo" });
     const h = await makeUser({ ...conn4, age: 40, star_sign: "Leo" }, { age: 33, star_sign: "Leo" }, 994003);
     // A one-way pair with different artists: only found once one of them has answered the other.
-    const i = await makeUser({ artist_a: "Caribou", artist_b: "Bonobo", age: 27, star_sign: "Virgo" }, { age: 19, star_sign: "Libra" });
-    const j = await makeUser({ artist_a: "Nobody", artist_b: "Else", age: 60, star_sign: "Aries" }, { age: 27, star_sign: "Virgo" });
+    const i = await makeUser({ artist_a: "Caribou", artist_b: "Bonobo", genre: "House", age: 27, star_sign: "Virgo" }, { age: 19, star_sign: "Libra" });
+    const j = await makeUser({ artist_a: "Nobody", artist_b: "Else", genre: "House", age: 60, star_sign: "Aries" }, { age: 27, star_sign: "Virgo" });
     expect(new Set((await findPerfectPairs()).map((p) => pairKey(p.a, p.b))).has(pairKey(i, j))).toBe(false);
     await confirmPair(j, i, "direct");
 
@@ -75,6 +75,9 @@ describe("perfect pairs across the site", () => {
     expect(found.has(pairKey(e, f))).toBe(false);
     expect(found.has(pairKey(g, h))).toBe(false);
     expect(found.get(pairKey(i, j))).toBe(false);
+    // a, b and c, d are each on the other's card: perfect twins. i, j are twins one way only.
+    const twoWay = new Map((await findPerfectPairs()).map((p) => [pairKey(p.a, p.b), p.twoWay]));
+    expect([twoWay.get(pairKey(a, b)), twoWay.get(pairKey(c, d)), twoWay.get(pairKey(i, j))]).toEqual([true, true, false]);
   });
 
   it("agrees with the match page's scoring for every pair it reports", async () => {
@@ -93,6 +96,6 @@ describe("perfect pairs across the site", () => {
   });
 
   it("counts pairs found as those who met plus those still waiting", () => {
-    expect(perfectFound({ searchers: 1000, met: 3, waiting: 19, perfectNow: 22, cousins: 0, newLastHour: 0 })).toBe(22);
+    expect(perfectFound({ searchers: 1000, met: 3, waiting: 19, perfectNow: 22, perfectTwins: 2, cousins: 0, newLastHour: 0 })).toBe(22);
   });
 });
