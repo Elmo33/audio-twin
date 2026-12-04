@@ -511,55 +511,60 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
         <div className="space-y-5">{current.body}</div>
       </section>
 
-      <div role="alert">
-        {musicPrompt && current.id === "connection" && (
-          <div className="mt-4 rounded-md border border-[#facc15]/50 bg-[#facc15]/10 px-4 py-3 text-sm">
-            <p>{t.find.musicCheck}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn-primary px-4 py-1.5 text-sm"
-                onClick={() => {
-                  setMusicPrompt(false);
-                  document.getElementById("music-fields")?.scrollIntoView({ behavior: "smooth", block: "center" });
-                }}
-              >
-                {t.find.musicAdd}
-              </button>
-              <button
-                type="button"
-                className="btn-ghost px-4 py-1.5 text-sm"
-                onClick={() => {
-                  setMusicAck(true);
-                  setMusicPrompt(false);
-                  setStep(step + 1);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-              >
-                {t.find.musicSkip}
-              </button>
+      {/* On phones the messages and Back/Next stay pinned to the bottom of the screen while the step
+          is in view, so nobody has to scroll to the end of a long step to move on or to see what's
+          missing. pb adds the iPhone home-bar inset. */}
+      <div className="sticky bottom-0 z-10 -mx-4 mt-6 bg-base/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-0 sm:backdrop-blur-none">
+        <div role="alert">
+          {musicPrompt && current.id === "connection" && (
+            <div className="mb-3 rounded-md border border-[#facc15]/50 sm:mb-0 sm:mt-4 bg-[#facc15]/10 px-4 py-3 text-sm">
+              <p>{t.find.musicCheck}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn-primary px-4 py-1.5 text-sm"
+                  onClick={() => {
+                    setMusicPrompt(false);
+                    document.getElementById("music-fields")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  }}
+                >
+                  {t.find.musicAdd}
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost px-4 py-1.5 text-sm"
+                  onClick={() => {
+                    setMusicAck(true);
+                    setMusicPrompt(false);
+                    setStep(step + 1);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                >
+                  {t.find.musicSkip}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
-        {showErrors && missing.length > 0 && (
-          <p className="mt-4 rounded-md bg-danger/15 px-4 py-3 text-sm text-danger">
-            {fmt(t.find.missing, { list: missing.join(", ") })}
-          </p>
-        )}
-        {error && (
-          <p className="mt-4 rounded-md bg-danger/15 px-4 py-3 text-sm text-danger">
-            {error === "generic" || error === "unavailable" ? t.find.errors[error] : errorText(t, error)}
-          </p>
-        )}
-      </div>
+          )}
+          {showErrors && missing.length > 0 && (
+            <p className="mb-3 rounded-md bg-danger/15 px-4 py-3 text-sm text-danger sm:mb-0 sm:mt-4">
+              {fmt(t.find.missing, { list: missing.join(", ") })}
+            </p>
+          )}
+          {error && (
+            <p className="mb-3 rounded-md bg-danger/15 px-4 py-3 text-sm text-danger sm:mb-0 sm:mt-4">
+              {error === "generic" || error === "unavailable" ? t.find.errors[error] : errorText(t, error)}
+            </p>
+          )}
+        </div>
 
-      <div className="mt-6 flex items-center justify-between">
-        <button type="button" onClick={back} className={`btn-ghost ${initial && step === 0 ? "invisible" : ""}`}>
-          {t.find.back}
-        </button>
-        <button type="button" onClick={next} disabled={pending || (last && cooldown > 0)} className="btn-primary">
-          {!last ? t.find.next : pending ? t.find.submitting : cooldown > 0 ? fmt(t.find.retryIn, { s: cooldown }) : t.find.submit}
-        </button>
+        <div className="flex items-center justify-between gap-3 sm:mt-6">
+          <button type="button" onClick={back} className={`btn-ghost ${initial && step === 0 ? "invisible" : ""}`}>
+            {t.find.back}
+          </button>
+          <button type="button" onClick={next} disabled={pending || (last && cooldown > 0)} className="btn-primary flex-1 sm:flex-none">
+            {!last ? t.find.next : pending ? t.find.submitting : cooldown > 0 ? fmt(t.find.retryIn, { s: cooldown }) : t.find.submit}
+          </button>
+        </div>
       </div>
     </div>
   );
