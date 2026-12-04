@@ -89,8 +89,13 @@ const INDEXES = {
     INCLUDE (user_id, artist_a) WHERE kind = 'twin'`,
   profiles_artist_b_idx: `CREATE INDEX CONCURRENTLY IF NOT EXISTS profiles_artist_b_idx ON profiles (artist_key(artist_b))
     INCLUDE (user_id, artist_b) WHERE kind = 'twin'`,
-  // submit's cleanup of old rate-limit windows runs on every new card; without this it read the whole table.
+  // The hourly purge (src/lib/retention.ts) deletes old rate-limit windows; without this it read the whole table.
   rate_limits_window_idx: "CREATE INDEX CONCURRENTLY IF NOT EXISTS rate_limits_window_idx ON rate_limits (window_start)",
+  // Deleting a user cascades to these tables by both of their user columns, and only the first of
+  // each is covered by the primary key. Without these, every deleted card reads both tables in full,
+  // and the purge deletes cards a thousand at a time.
+  confirmations_to_user_idx: "CREATE INDEX CONCURRENTLY IF NOT EXISTS confirmations_to_user_idx ON confirmations (to_user)",
+  confirmed_pairs_user_b_idx: "CREATE INDEX CONCURRENTLY IF NOT EXISTS confirmed_pairs_user_b_idx ON confirmed_pairs (user_b)",
 };
 for (const [name, create] of Object.entries(INDEXES)) {
   const [invalid] = await sql`SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(${name}) AND NOT indisvalid`;

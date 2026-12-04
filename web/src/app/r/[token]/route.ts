@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { t } from "@/lib/copy";
 import { SESSION_COOKIE, SESSION_FLAG_COOKIE, hashToken } from "@/lib/data";
+import { NOT_EXPIRED } from "@/lib/retention";
 import { RETRY_AFTER_SECONDS, isOutage } from "@/lib/retry";
 
 const NOINDEX_HEADERS = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -10,7 +11,7 @@ export async function GET(req: Request, ctx: RouteContext<"/r/[token]">) {
   const { token } = await ctx.params;
   let user;
   try {
-    [user] = await sql`SELECT id FROM users WHERE token_hash = ${hashToken(token)}`;
+    [user] = await sql`SELECT id FROM users WHERE token_hash = ${hashToken(token)} AND ${NOT_EXPIRED}`;
   } catch (err) {
     // Not a redirect to /, which is what an invalid link gets: this link may well be valid, but it
     // can't be checked, so the page doesn't say either way.
