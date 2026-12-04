@@ -107,6 +107,12 @@ export function Text({
       value={value ?? ""}
       placeholder={placeholder}
       aria-required={required || undefined}
+      // Artist, song and genre names: phone autocorrect "fixes" them (SZA, Bon Iver) into words that
+      // then fail to match, so it's off. Capitals don't matter for matching but look right.
+      autoCorrect="off"
+      spellCheck={false}
+      autoCapitalize="words"
+      enterKeyHint="next"
       onChange={(e) => onChange(e.target.value || null)}
     />
   );
