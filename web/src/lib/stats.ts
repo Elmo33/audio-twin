@@ -1,8 +1,9 @@
 import "server-only";
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { countCousinPairs, countNewCards, countPerfectPairs, countSearchers } from "./data";
-import { sql } from "./db";
+import postgres from "postgres";
+import { DB_OPTIONS, sql } from "./db";
 import { RADIUS_KM, isPerfect, scoreMatch } from "./match";
 import type { Profile } from "./types";
 
@@ -40,10 +41,17 @@ const ARTIST = (col: string) => `
  * A perfect one-way pair that nobody has answered yet and whose artists differ isn't counted until
  * one of them does. Bounded by a statement timeout, so a slow run fails quietly instead of tying up
  * the database.
+ *
+ * It scans every card (about 8 s at 425k cards, Dec 2026), so it never runs in a page render: the
+ * stats cron stores its result (saveMatchStats) and the notify cron calls it with a longer budget.
+ * Pass a client whose query_timeout is at least `timeoutSec` (see longClient).
  */
-export async function findPerfectPairs(): Promise<{ a: string; b: string; met: boolean; twoWay: boolean }[]> {
-  const rows = await sql.begin(async (tx) => {
-    await tx`SET LOCAL statement_timeout = '20s'`;
+export async function findPerfectPairs(
+  db: postgres.Sql = sql,
+  timeoutSec = 20,
+): Promise<{ a: string; b: string; met: boolean; twoWay: boolean }[]> {
+  const rows = await db.begin(async (tx) => {
+    await tx`SELECT set_config('statement_timeout', ${`${timeoutSec}s`}, true)`;
     return tx<
       {
         a: string;
@@ -103,13 +111,13 @@ export async function findPerfectPairs(): Promise<{ a: string; b: string; met: b
     .map(({ r, result }) => ({ a: r.a, b: r.b, met: r.met, twoWay: result.perfect }));
 }
 
-export async function computeMatchStats(): Promise<MatchStats> {
+export async function computeMatchStats(db: postgres.Sql = sql, timeoutSec = 20): Promise<MatchStats> {
   const [searchers, met, cousins, newLastHour, pairs] = await Promise.all([
     countSearchers(),
     countPerfectPairs(),
     countCousinPairs(),
     countNewCards(),
-    findPerfectPairs(),
+    findPerfectPairs(db, timeoutSec),
   ]);
   return {
     searchers,
@@ -123,9 +131,41 @@ export async function computeMatchStats(): Promise<MatchStats> {
 }
 
 /**
- * The stats, shared by every page and instance and recomputed at most every 10 minutes, the same
- * rhythm as the match lists. Null if they couldn't be computed: the pages then fall back to text
- * without numbers.
+ * A one-connection client for the crons, whose queries may run longer than the app's 20 s
+ * query_timeout. End it when done.
+ */
+export function longClient(timeoutSec: number): postgres.Sql {
+  return postgres(process.env.DATABASE_URL ?? "postgres://twin:twin@localhost:5433/twin", {
+    ...DB_OPTIONS,
+    max: 1,
+    query_timeout: timeoutSec + 5,
+  });
+}
+
+/** How long the stats cron lets the pairs search run. Its function may run for 300 s. */
+export const STATS_TIMEOUT_SEC = 180;
+
+/**
+ * Recomputes the stats and stores them (site_stats), then has the pages pick them up. Run by the
+ * stats cron every 10 minutes, so a page view never waits on findPerfectPairs.
+ */
+export async function saveMatchStats(): Promise<MatchStats> {
+  const db = longClient(STATS_TIMEOUT_SEC);
+  try {
+    const stats = await computeMatchStats(db, STATS_TIMEOUT_SEC);
+    await sql`
+      INSERT INTO site_stats (id, stats, computed_at) VALUES (1, ${sql.json(stats)}, now())
+      ON CONFLICT (id) DO UPDATE SET stats = EXCLUDED.stats, computed_at = EXCLUDED.computed_at`;
+    revalidateTag("match-stats", { expire: 0 });
+    return stats;
+  } finally {
+    await db.end({ timeout: 5 });
+  }
+}
+
+/**
+ * The stats the cron last stored, shared by every page and instance through the cache. Null if
+ * there are none yet or they can't be read: the pages then fall back to text without numbers.
  */
 export async function getMatchStats(): Promise<MatchStats | null> {
   try {
@@ -138,11 +178,13 @@ export async function getMatchStats(): Promise<MatchStats | null> {
   }
 }
 
-async function cachedStats(): Promise<MatchStats> {
+// One indexed row, so a cache miss (or a build's prerender) costs milliseconds, not a full scan.
+async function cachedStats(): Promise<MatchStats | null> {
   "use cache: remote";
   cacheTag("match-stats");
   cacheLife({ stale: 60, revalidate: 600, expire: 3600 });
-  return computeMatchStats();
+  const [row] = await sql<{ stats: MatchStats }[]>`SELECT stats FROM site_stats WHERE id = 1`;
+  return row?.stats ?? null;
 }
 
 /** Perfect pairs found so far: those who met (including any who since deleted their cards) plus those still waiting. */

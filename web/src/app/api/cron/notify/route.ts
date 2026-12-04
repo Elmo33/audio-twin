@@ -1,10 +1,11 @@
 import { connection } from "next/server";
 import { RUN_LIMIT, runNotify, runPerfect, sentToday } from "@/lib/notify";
-import { findPerfectPairs } from "@/lib/stats";
+import { findPerfectPairs, longClient } from "@/lib/stats";
 import { dailyLimit, emailConfigured, sendWithResend } from "@/lib/email";
 
-// RUN_LIMIT emails at Resend's rate, with room to spare.
-export const maxDuration = 60;
+// The perfect-pairs search (PAIRS_TIMEOUT_SEC), then RUN_LIMIT emails at Resend's rate, with room to spare.
+export const maxDuration = 120;
+const PAIRS_TIMEOUT_SEC = 35;
 
 /**
  * Sends the match emails that are due. Called hourly by Vercel Cron (vercel.json), which sends
@@ -21,8 +22,14 @@ export async function GET(req: Request) {
 
   const left = Math.min(RUN_LIMIT, dailyLimit() - (await sentToday()));
   // Perfect twins first: nobody's yes will ever announce them. If finding them fails (it has a
-  // statement timeout), this run just sends the yes emails.
-  const pairs = left > 0 ? await findPerfectPairs().catch((err) => (console.error("perfect pairs failed", err), [])) : [];
+  // statement timeout), this run just sends the yes emails. The search scans every card, so it gets
+  // its own client with more than the app's 20 s, leaving the rest of maxDuration for sending.
+  let pairs: Awaited<ReturnType<typeof findPerfectPairs>> = [];
+  if (left > 0) {
+    const db = longClient(PAIRS_TIMEOUT_SEC);
+    pairs = await findPerfectPairs(db, PAIRS_TIMEOUT_SEC).catch((err) => (console.error("perfect pairs failed", err), []));
+    await db.end({ timeout: 5 }).catch(() => {});
+  }
   const perfect = await runPerfect(sendWithResend, left, pairs);
   const yes = await runNotify(sendWithResend, left - perfect.sent);
   return Response.json({ perfect, yes });
