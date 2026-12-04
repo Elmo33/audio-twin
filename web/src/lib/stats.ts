@@ -49,13 +49,15 @@ const ARTIST = (col: string) => `
 export async function findPerfectPairs(
   db: postgres.Sql = sql,
   timeoutSec = 20,
-): Promise<{ a: string; b: string; met: boolean; twoWay: boolean }[]> {
+): Promise<{ a: string; b: string; aKey: string; bKey: string; met: boolean; twoWay: boolean }[]> {
   const rows = await db.begin(async (tx) => {
     await tx`SELECT set_config('statement_timeout', ${`${timeoutSec}s`}, true)`;
     return tx<
       {
         a: string;
         b: string;
+        a_key: string;
+        b_key: string;
         a_twin: Profile;
         a_me: Profile;
         b_twin: Profile;
@@ -77,6 +79,8 @@ export async function findPerfectPairs(
         SELECT least(from_user, to_user), greatest(from_user, to_user) FROM confirmations
       )
       SELECT pr.a, pr.b,
+        coalesce(lower(nullif(trim(ua.contact), '')), pr.a::text) AS a_key,
+        coalesce(lower(nullif(trim(ub.contact), '')), pr.b::text) AS b_key,
         jsonb_strip_nulls(to_jsonb(at) - 'user_id' - 'kind' - 'city_id') AS a_twin,
         jsonb_strip_nulls(to_jsonb(bt) - 'user_id' - 'kind' - 'city_id') AS b_twin,
         jsonb_strip_nulls(to_jsonb(am) - 'user_id' - 'kind' - 'city_id') AS a_me,
@@ -84,6 +88,8 @@ export async function findPerfectPairs(
         d.mine AS d_mine, d.theirs AS d_theirs,
         EXISTS (SELECT 1 FROM confirmed_pairs cp WHERE cp.user_a = pr.a AND cp.user_b = pr.b) AS met
       FROM pairs pr
+      JOIN users ua ON ua.id = pr.a
+      JOIN users ub ON ub.id = pr.b
       JOIN profiles at ON at.user_id = pr.a AND at.kind = 'twin'
       JOIN profiles bt ON bt.user_id = pr.b AND bt.kind = 'twin'
       JOIN profiles am ON am.user_id = pr.a AND am.kind = 'me'
@@ -108,17 +114,35 @@ export async function findPerfectPairs(
   return rows
     .map((r) => ({ r, result: scoreMatch(r.a_twin, r.a_me, r.b_twin, r.b_me, r.d_mine, r.d_theirs) }))
     .filter(({ result }) => isPerfect(result))
-    .map(({ r, result }) => ({ a: r.a, b: r.b, met: r.met, twoWay: result.perfect }));
+    .map(({ r, result }) => ({ a: r.a, b: r.b, aKey: r.a_key, bKey: r.b_key, met: r.met, twoWay: result.perfect }));
+}
+
+/**
+ * The pairs as pairs of people for the public counts: accounts with the same contact are one person
+ * (people re-submit their card, and some fill in both sides of a pair), so a pair of one person's own
+ * accounts is dropped and repeats of the same two people count once (met / two-way if any of them is).
+ * The notify cron keeps using the raw pairs: each account still gets its own email.
+ */
+export function pairsOfPeople<T extends { aKey: string; bKey: string; met: boolean; twoWay: boolean }>(pairs: T[]) {
+  const byPeople = new Map<string, { met: boolean; twoWay: boolean }>();
+  for (const p of pairs) {
+    if (p.aKey === p.bKey) continue;
+    const key = p.aKey < p.bKey ? `${p.aKey}\n${p.bKey}` : `${p.bKey}\n${p.aKey}`;
+    const seen = byPeople.get(key);
+    byPeople.set(key, { met: !!seen?.met || p.met, twoWay: !!seen?.twoWay || p.twoWay });
+  }
+  return [...byPeople.values()];
 }
 
 export async function computeMatchStats(db: postgres.Sql = sql, timeoutSec = 20): Promise<MatchStats> {
-  const [searchers, met, cousins, newLastHour, pairs] = await Promise.all([
+  const [searchers, met, cousins, newLastHour, rawPairs] = await Promise.all([
     countSearchers(),
     countPerfectPairs(),
     countCousinPairs(),
     countNewCards(),
     findPerfectPairs(db, timeoutSec),
   ]);
+  const pairs = pairsOfPeople(rawPairs);
   return {
     searchers,
     met,

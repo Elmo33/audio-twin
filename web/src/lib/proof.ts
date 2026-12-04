@@ -28,7 +28,7 @@ import { longClient } from "./stats";
  * 6 of 6, in ~1.2 million tries each), so it would prove nothing.
  */
 export type ProofStats = {
-  /** distinct pairs of people whose best score is 9, 8 and 7 out of 9 */
+  /** distinct pairs of people (accounts sharing a contact are one person) whose best score is 9, 8 and 7 out of 9 */
   pairs9: number;
   pairs8: number;
   pairs7: number;
@@ -93,7 +93,7 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
     -- Both ways: each card describes the other person by the site's own rule (lib/match.ts): within
     -- RADIUS_KM, age within a year, same star sign, blanks skipped. Only run on the few pairs left.
     tagged AS (
-      SELECT b.n, (
+      SELECT b.x, b.y, b.n, (
         SELECT bool_and(coalesce(ST_DWithin(cc.geog, cs.geog, ${RADIUS_KM * 1000}::float8), false)
           AND coalesce(abs(c.age - s.age) <= 1, true) AND coalesce(c.star_sign = s.star_sign, true))
         FROM (VALUES (b.x, b.y), (b.y, b.x)) v(card_of, self_of)
@@ -102,19 +102,38 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
         LEFT JOIN cities cc ON cc.id = c.city_id
         LEFT JOIN cities cs ON cs.id = s.city_id) AS mutual
       FROM best b),
+    -- Count people, not accounts: accounts with the same contact are one person (people re-submit, and
+    -- some fill in both sides of a pair), and a pair of one person's own accounts is dropped. No contact
+    -- = the account alone. Accounts sharing a typed nickname aren't merged: many are just first names.
+    keyed AS (
+      SELECT tg.n, tg.mutual,
+        coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
+        coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky
+      FROM tagged tg JOIN users ux ON ux.id = tg.x JOIN users uy ON uy.id = tg.y),
+    people AS (
+      SELECT least(kx, ky), greatest(kx, ky), max(n) AS n, bool_or(mutual) AS mutual
+      FROM keyed WHERE kx <> ky GROUP BY 1, 2),
     decoys AS (
-      SELECT count(*) AS tries, count(DISTINCT (least(a, b), greatest(a, b))) FILTER (WHERE n >= 8) AS hi
-      FROM sc WHERE decoy)
+      SELECT count(*) AS tries FROM sc WHERE decoy),
+    -- The fake cards get the same people rule, so the two sides stay comparable.
+    decoy_hi AS (
+      SELECT count(DISTINCT (least(k.kx, k.ky), greatest(k.kx, k.ky))) AS hi
+      FROM sc
+      JOIN users ux ON ux.id = sc.a JOIN users uy ON uy.id = sc.b
+      CROSS JOIN LATERAL (SELECT
+        coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
+        coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky) k
+      WHERE sc.decoy AND sc.n >= 8 AND k.kx <> k.ky)
     SELECT
-      (SELECT count(*) FROM best WHERE n = 9) AS pairs9,
-      (SELECT count(*) FROM best WHERE n = 8) AS pairs8,
-      (SELECT count(*) FROM best WHERE n = 7) AS pairs7,
-      (SELECT count(*) FROM tagged WHERE n = 9 AND mutual) AS both9,
-      (SELECT count(*) FROM tagged WHERE n = 8 AND mutual) AS both8,
-      (SELECT count(*) FROM tagged WHERE n = 7 AND mutual) AS both7,
+      (SELECT count(*) FROM people WHERE n = 9) AS pairs9,
+      (SELECT count(*) FROM people WHERE n = 8) AS pairs8,
+      (SELECT count(*) FROM people WHERE n = 7) AS pairs7,
+      (SELECT count(*) FROM people WHERE n = 9 AND mutual) AS both9,
+      (SELECT count(*) FROM people WHERE n = 8 AND mutual) AS both8,
+      (SELECT count(*) FROM people WHERE n = 7 AND mutual) AS both7,
       decoys.tries AS decoy_tries,
-      decoys.hi AS decoy8plus
-    FROM decoys`;
+      decoy_hi.hi AS decoy8plus
+    FROM decoys, decoy_hi`;
   return {
     pairs9: Number(row.pairs9),
     pairs8: Number(row.pairs8),
