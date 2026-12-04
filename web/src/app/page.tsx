@@ -11,6 +11,7 @@ import { getMatchStats, perfectFound } from "@/lib/stats";
 import { PROOF_FIELDS, getProof } from "@/lib/proof";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { INSTAGRAM_URL, PUBLIC_ORIGIN, REPO_URL, X_URL } from "@/lib/site";
+import { StickyMobileCta } from "@/components/StickyMobileCta";
 
 export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
@@ -62,7 +63,7 @@ export default function Home() {
         <h1 className="mt-3 max-w-2xl text-5xl font-black leading-[0.95] tracking-tight sm:text-7xl">{t.landing.title}</h1>
         <p className="mt-6 max-w-lg text-lg text-white/95">{t.landing.subtitle}</p>
         <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-3">
-          <Link href="/find" className="btn-primary text-lg">
+          <Link href="/find" data-sticky-mobile-cta-hero className="btn-primary text-lg">
             {t.landing.cta}
           </Link>
           <span className="flex items-center gap-2 text-sm font-semibold text-white">
@@ -108,10 +109,11 @@ export default function Home() {
       <section className="rounded-xl bg-gradient-to-br from-[#2a2140] to-[#3b1d6e] p-6 sm:p-8">
         <h2 className="text-xl font-bold">{t.landing.cousinTitle}</h2>
         <p className="mt-2 max-w-2xl text-white/90">{t.landing.cousinBody}</p>
-        <Link href="/find" className="btn-ghost mt-5">
+        <Link href="/find" data-sticky-mobile-cta-stop className="btn-ghost mt-5">
           {t.landing.cousinCta}
         </Link>
       </section>
+      <StickyMobileCta />
     </div>
   );
 }
