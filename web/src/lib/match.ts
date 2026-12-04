@@ -234,6 +234,59 @@ export function isPerfect(r: MatchResult): boolean {
 }
 
 /**
+ * One dot on the results: the field agrees, disagrees (and counts against the pair), or there's nothing
+ * to compare (blank on a card, or a bonus field that doesn't agree and so doesn't count).
+ */
+export type Dot = "ok" | "bad" | "none";
+
+/** The things a card can match about the other person, then the music the two cards share: 6 dots each. */
+export const ABOUT_DOTS = ["loc", "age", "sign", "joined_year", "joined_month", "listens"] as const;
+export const MUSIC_DOTS = ["song", "genre", "shared_artists", "artists", "listening_age", "plays"] as const;
+
+export type MatchDots = {
+  /** each group fills from the left: agrees, then disagrees, then nothing to compare */
+  about: Dot[];
+  music: Dot[];
+  ok: number;
+  bad: number;
+  /** how many dots there are in all */
+  max: number;
+};
+
+const DOT_ORDER: Record<Dot, number> = { ok: 0, bad: 1, none: 2 };
+const dotOf = (f: FieldResult | undefined): Dot => (!f || !counts(f) ? "none" : f.ok ? "ok" : "bad");
+const fillFromLeft = (dots: Dot[]) => [...dots].sort((a, b) => DOT_ORDER[a] - DOT_ORDER[b]);
+
+/**
+ * The dots shown instead of a percentage: how many things agree, how many don't, and how many couldn't be
+ * compared, so a match on three fields shows three green dots and nine empty ones instead of a high score.
+ * Built from the cards that went into the score (`used`). When both do, a field misses if either card
+ * misses it. `score` still ranks the list and gates the weaker matches; it's just not shown.
+ */
+export function matchDots(r: MatchResult): MatchDots {
+  const dirs = r.used.map((u) => (u === "mine" ? r.mineToThem : r.theirsToMe));
+  const about = ABOUT_DOTS.map((key): Dot => {
+    const each = dirs.map((d) =>
+      key === "loc" ? (d.distanceKm == null ? "none" : d.inRadius ? "ok" : "bad") : dotOf(d.fields.find((f) => f.key === key)),
+    );
+    return each.includes("bad") ? "bad" : each.includes("ok") ? "ok" : "none";
+  });
+  const music = MUSIC_DOTS.map((key) => dotOf(r.connection.find((f) => f.key === key)));
+  const all = [...about, ...music];
+  return {
+    about: fillFromLeft(about),
+    music: fillFromLeft(music),
+    ok: all.filter((d) => d === "ok").length,
+    bad: all.filter((d) => d === "bad").length,
+    max: all.length,
+  };
+}
+
+/** Fields in the order their dots fill: agrees, then disagrees, then the ones that don't count. */
+export const byDot = (fields: FieldResult[]) =>
+  [...fields].sort((a, b) => DOT_ORDER[dotOf(a)] - DOT_ORDER[dotOf(b)]);
+
+/**
  * Whether a wrong birthday on someone's Spotify account could be all that stands between them and a
  * strong match: a card that counts is in range, its only misses are age and/or star sign (Spotify
  * takes both from the account's birthday), something else on it agrees, something musical agrees, and

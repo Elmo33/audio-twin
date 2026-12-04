@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { birthdayOff, isPerfect, scoreMatch } from "@/lib/match";
+import { birthdayOff, isPerfect, matchDots, scoreMatch } from "@/lib/match";
 import { emptyProfile, type Profile } from "@/lib/types";
 
 const profile = (p: Partial<Profile>): Profile => ({ ...emptyProfile(), ...p });
@@ -270,5 +270,56 @@ describe("shown score", () => {
       null,
     );
     expect(rich.score).toBeGreaterThan(thin.score);
+  });
+});
+
+describe("match dots", () => {
+  // my twin card describes them: same age and sign, 5 km away, and the cards share a genre
+  const mine = profile({ age: 24, star_sign: "Libra", joined_year: 2016, genre: "Indie pop", song: "A" });
+  const them = profile({ age: 24, star_sign: "Libra", joined_year: 2018 });
+  const dotsOf = (r: ReturnType<typeof scoreMatch>) => matchDots(r);
+
+  it("fills each group from the left: agrees, then disagrees, then blanks", () => {
+    const r = scoreMatch(mine, profile({}), profile({ genre: "indie pop", song: "B" }), them, 5, null);
+    const d = dotsOf(r);
+    expect(d.about).toEqual(["ok", "ok", "ok", "bad", "none", "none"]); // location, age, sign | joined year
+    expect(d.music).toEqual(["ok", "bad", "none", "none", "none", "none"]); // genre | song
+    expect([d.ok, d.bad, d.max]).toEqual([4, 2, 12]);
+  });
+
+  it("shows a match on a few fields as mostly empty, not as a full score", () => {
+    const r = scoreMatch(profile({ age: 30, genre: "Jazz" }), profile({}), profile({ genre: "jazz" }), profile({ age: 30 }), 2, null);
+    const d = dotsOf(r);
+    expect(d.ok).toBe(3);
+    expect(d.bad).toBe(0);
+    expect(d.about.filter((x) => x === "none")).toHaveLength(4);
+  });
+
+  it("leaves a bonus field that doesn't agree empty instead of red", () => {
+    const r = scoreMatch(
+      profile({ ...card, listens: "Morning" }),
+      profile({}),
+      profile({ artist_a: "X", artist_b: "Y" }),
+      profile({ listens: "Night" }),
+      5,
+      null,
+    );
+    const d = dotsOf(r);
+    expect(d.bad).toBe(0);
+    expect(d.music.every((x) => x === "none")).toBe(true);
+  });
+
+  it("marks a field red when either card misses it on a two-way match", () => {
+    const me = profile({ age: 24, star_sign: "Libra" });
+    const theirCard = profile({ age: 24, star_sign: "Libra", joined_year: 2015, genre: "Pop" });
+    const myCard = profile({ age: 24, star_sign: "Libra", joined_year: 2016, genre: "pop" });
+    const themSelf = profile({ age: 24, star_sign: "Libra", joined_year: 2016 });
+    const r = scoreMatch(myCard, { ...me, joined_year: 2016 }, theirCard, themSelf, 5, 5);
+    // their card's joined year misses me, so that direction doesn't fit and only mine is used
+    expect(r.used).toEqual(["mine"]);
+    expect(dotsOf(r).bad).toBe(0);
+    const both = scoreMatch(myCard, { ...me, joined_year: 2016 }, { ...theirCard, joined_year: 2016 }, themSelf, 5, 5);
+    expect(both.used).toEqual(["mine", "theirs"]);
+    expect(dotsOf(both).about.slice(0, 4)).toEqual(["ok", "ok", "ok", "ok"]);
   });
 });

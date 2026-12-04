@@ -3,10 +3,11 @@ import { Suspense } from "react";
 import { navigation } from "next/cache";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
-import { COUSIN_MIN_RATIO } from "@/lib/match";
+import { COUSIN_MIN_RATIO, matchDots } from "@/lib/match";
 import { getMatchStats } from "@/lib/stats";
 import { Avatar } from "@/components/Avatar";
 import { CopyButton } from "@/components/CopyButton";
+import { Dots } from "@/components/Dots";
 import { HasCardFlag } from "@/components/HasCardFlag";
 import { LegacyCardHop } from "@/components/LegacyCardHop";
 import { PartnerFlag } from "@/components/PartnerFlag";
@@ -93,7 +94,7 @@ async function Matches() {
   );
   // findCandidates sorts strong matches first, then by score, so the first one is the closest.
   const best = candidates[0];
-  const weakBest = !!best && !best.result.strong && best.result.score < COUSIN_MIN_RATIO;
+  const bestDots = best && matchDots(best.result);
 
   // 16+ only (ticked 18+, or own age 16 or more). Contact exchange stays 18+.
   const partnerOk = partnerAgeOk(user.is_adult, mine?.me.age);
@@ -174,17 +175,21 @@ async function Matches() {
             </div>
             <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 pt-6 sm:flex-row sm:items-end sm:px-10 sm:pt-6">
               {/* The best score leads, not the count: people come to find one twin, and a small list reads as an empty site. */}
-              <div className="flex h-36 w-36 shrink-0 flex-col items-center justify-center rounded-md bg-gradient-to-br from-[#7b2ff7] to-[#1ed760] shadow-2xl sm:h-44 sm:w-44">
-                {weakBest ? (
-                  // "<50%" in the same size as a real score: the words "under 50%" wrap and overflow the tile.
-                  <span className="text-5xl font-black sm:text-6xl">
-                    <span className="sr-only">{t.matches.bestWeak}</span>
-                    <span aria-hidden>&lt;50%</span>
+              {/* Dots, not a percentage: three agreeing fields read as three green dots out of twelve, not 100%. */}
+              <div
+                className={`flex w-fit shrink-0 flex-col gap-3 rounded-xl bg-elevated p-4 shadow-2xl ring-2 ${
+                  best.result.strong ? "ring-accent" : "ring-white/15"
+                }`}
+              >
+                <Dots dots={bestDots} size="lg" labelled stacked />
+                <span className="flex items-baseline gap-1.5 border-t border-white/10 pt-2.5">
+                  <span className="text-4xl font-black leading-none">{bestDots.ok}</span>
+                  <span className="font-bold">{t.dots.match}</span>
+                  <span className="text-sm text-muted">
+                    · {bestDots.bad ? fmt(t.dots.off, { n: bestDots.bad }) : t.dots.nothingOff}
                   </span>
-                ) : (
-                  <span className="text-5xl font-black sm:text-6xl">{pct(best)}%</span>
-                )}
-                <span className="mt-1 text-xs font-bold uppercase tracking-wider text-white/85">{t.matches.bestLabel}</span>
+                </span>
+                <span className="text-xs font-bold uppercase tracking-wider text-white/85">{t.matches.bestLabel}</span>
               </div>
               <div className="min-w-0">
                 <h1 className="my-2 text-5xl font-black tracking-tight sm:text-7xl">{t.matches.title}</h1>
@@ -207,6 +212,7 @@ async function Matches() {
             <div className="pt-2">
               <ShareSearch twinCard={twinCard} variant="ghost" />
             </div>
+            <DotsLegend t={t} />
             {perfect.length > 0 && <Section t={t} title={t.matches.perfect} items={perfect} offset={0} />}
             {twins.length > 0 && <Section t={t} title={t.matches.twins} items={twins} offset={perfect.length} />}
             {closeMine.length > 0 && (
@@ -311,6 +317,7 @@ function Section({
           // card is the one that fits, the distance is from their card's city to me: say so.
           const viaTheirs = r.used[0] === "theirs";
           const km = (viaTheirs ? r.theirsToMe : r.mineToThem).distanceKm;
+          const dots = matchDots(r);
           return (
             <li key={c.id}>
               <Link
@@ -321,13 +328,14 @@ function Section({
                 <span aria-hidden className="hidden text-accent group-hover:inline">▶</span>
                 <span className="flex min-w-0 items-center gap-3">
                   <Avatar name={c.alias} size={44} />
-                  <span className="min-w-0">
+                  <span className="flex min-w-0 flex-col gap-1">
                     <span className={`block truncate font-semibold ${r.strong ? "text-accent" : ""}`}>{c.alias}</span>
                     <span className="block truncate text-sm text-muted">
                       {c.me.city?.name}
                       {km != null && ` · ${fmt(viaTheirs ? t.matches.kmTheirCard : t.matches.km, { km: Math.round(km) })}`}
                       {r.perfect && ` · ${t.matches.perfectTag}`}
                     </span>
+                    <Dots dots={dots} />
                   </span>
                 </span>
                 <span className="hidden flex-wrap gap-1 sm:flex">
@@ -338,10 +346,11 @@ function Section({
                   ))}
                 </span>
                 <span className="text-right">
-                  <span className="block font-bold">{Math.round(c.result.score * 100)}%</span>
-                  <span className="block text-xs text-muted">
-                    {fmt(t.matches.fieldsCount, { a: c.result.matched, b: c.result.compared })}
-                  </span>
+                  <span className="block text-xl font-black leading-none">{dots.ok}</span>
+                  <span className="block text-xs text-muted">{t.dots.match}</span>
+                  {dots.bad > 0 && (
+                    <span className="block text-xs font-bold text-danger">{fmt(t.dots.off, { n: dots.bad })}</span>
+                  )}
                 </span>
               </Link>
             </li>
@@ -352,10 +361,32 @@ function Section({
   );
 }
 
-const pct = (c: Candidate) => Math.round(c.result.score * 100);
+/** What the dots mean, once above the lists. */
+function DotsLegend({ t }: { t: Dict }) {
+  const item = (dot: React.ReactNode, label: string) => (
+    <span className="flex items-center gap-1.5">
+      {dot}
+      {label}
+    </span>
+  );
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
+      {item(<span aria-hidden className="h-2.5 w-2.5 rounded-full bg-accent" />, t.dots.legendOk)}
+      {item(
+        <span aria-hidden className="flex h-2.5 w-2.5 items-center justify-center rounded-full bg-danger text-[7px] font-black leading-none text-[#2a0b0f]">
+          ✕
+        </span>,
+        t.dots.legendBad,
+      )}
+      {item(<span aria-hidden className="h-2.5 w-2.5 rounded-full border-[1.5px] border-white/30" />, t.dots.legendNone)}
+      {item(<span aria-hidden className="h-3 w-px bg-white/30" />, t.dots.legendGroups)}
+    </p>
+  );
+}
 
 function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
   const r = c.result;
+  const dots = matchDots(r);
   const [title, body] = r.perfect
     ? [t.matches.spotlightPerfect, t.matches.spotlightPerfectBody]
     : r.strong
@@ -379,16 +410,14 @@ function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
           className="mt-3 flex items-center gap-4 rounded-lg p-2 -m-2 hover:bg-white/10"
         >
           <Avatar name={c.alias} size={64} />
-          <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className={`block truncate text-xl font-black ${r.strong ? "text-accent" : ""}`}>{c.alias}</span>
-            <span className="block truncate text-sm text-muted">
-              {c.me.city?.name}
-              {c.me.city?.name && " · "}
-              {fmt(t.detail.agree, { a: r.matched, b: r.compared })}
-            </span>
+            {c.me.city?.name && <span className="block truncate text-sm text-muted">{c.me.city.name}</span>}
+            <Dots dots={dots} />
           </span>
           <span className="text-right">
-            <span className="block text-3xl font-black sm:text-4xl">{pct(c)}%</span>
+            <span className="block text-3xl font-black sm:text-4xl">{dots.ok}</span>
+            <span className="block text-xs text-white/85">{t.dots.match}</span>
             <span className="block text-xs font-bold text-white/85">{t.matches.spotlightCta}</span>
           </span>
         </Link>
@@ -402,7 +431,7 @@ function HeaderSkeleton() {
   return (
     <div className="bg-gradient-to-b from-[#3b1d6e] to-base pb-8 pt-12">
       <div className="mx-auto flex max-w-5xl items-end gap-6 px-4 sm:px-10">
-        <div className="h-36 w-36 animate-pulse rounded-md bg-white/10 sm:h-44 sm:w-44" />
+        <div className="h-48 w-44 animate-pulse rounded-xl bg-white/10" />
         <div className="h-16 w-56 animate-pulse rounded bg-white/10" />
       </div>
     </div>
