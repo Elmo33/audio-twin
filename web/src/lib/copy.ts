@@ -165,7 +165,7 @@ const copy = {
       },
       {
         q: "My card doesn't show shared artists, hours, or a song. Do I need them?",
-        a: "No. Cards differ, so those fields are optional. Fill in only what your card actually shows.",
+        a: "They're not required, because cards differ. But if your card shows them, fill them in: the genre, song and shared-artist count are how we tell your twin from people who just share your age, star sign and city. To count as twins, at least one of them has to match.",
       },
       {
         q: "Some required fields I'm not sure about. Should I guess?",
@@ -196,6 +196,14 @@ const copy = {
     stepOf: "Step {x} of {y}",
     required: "Required",
     optional: "Optional",
+    keyField: "★ Finds your twin",
+    musicTitle: "These find your twin",
+    musicIntro:
+      "Twins need at least one of these to match: age, star sign and city alone fit too many people. Not required, but fill in every one your card shows. The screenshot button above can do it for you.",
+    musicCheck:
+      "No shared genre, song or top-artist count? Without one, you can only match through the artist hop, and most real twins don't share it.",
+    musicAdd: "Add them",
+    musicSkip: "My card doesn't show them",
     closeEnough: "Not sure about something? Your best guess is fine. Most answers right is enough to match.",
     intro: {
       title: "Before you start",

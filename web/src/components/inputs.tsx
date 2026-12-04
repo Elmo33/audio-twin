@@ -3,14 +3,22 @@
 import { useId, type ReactNode } from "react";
 import { t } from "@/lib/copy";
 
-export type Req = "required" | "optional" | "counts";
+/** "key": optional, but one of the music fields a twin match needs (see MUSIC_FIELDS in match.ts). */
+export type Req = "required" | "optional" | "counts" | "key";
 
 function Badge({ req }: { req: Req }) {
-  const text = req === "required" ? t.find.required : req === "optional" ? t.find.optional : t.find.labels.countsToward;
+  const text =
+    req === "required"
+      ? t.find.required
+      : req === "optional"
+        ? t.find.optional
+        : req === "key"
+          ? t.find.keyField
+          : t.find.labels.countsToward;
   return (
     <span
       className={`ml-2 shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
-        req === "required" ? "bg-white text-black" : "bg-black/30 text-white/80"
+        req === "required" ? "bg-white text-black" : req === "key" ? "bg-[#facc15] text-black" : "bg-black/30 text-white/80"
       }`}
     >
       {text}
