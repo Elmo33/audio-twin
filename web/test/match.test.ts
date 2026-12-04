@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPerfect, scoreMatch } from "@/lib/match";
+import { birthdayOff, isPerfect, scoreMatch } from "@/lib/match";
 import { emptyProfile, type Profile } from "@/lib/types";
 
 const profile = (p: Partial<Profile>): Profile => ({ ...emptyProfile(), ...p });
@@ -112,16 +112,42 @@ describe("perfect match", () => {
   });
 
   it("needs two fields that can count on the card that fits, not just a city and a sign", () => {
-    const one = scoreMatch(
-      profile({ star_sign: "Leo" }),
+    const score = (card: Partial<Profile>, self: Partial<Profile>) =>
+      scoreMatch(profile(card), profile({}), profile({}), profile(self), 0, null);
+    const one = score({ star_sign: "Leo" }, { star_sign: "Leo" });
+    expect(one.mineToThem.fits).toBe(false);
+    expect(one.strong).toBe(false);
+    expect(isPerfect(one)).toBe(false);
+    // listening time only adds, so it doesn't make up the second field
+    expect(score({ star_sign: "Leo", listens: "Morning" }, { star_sign: "Leo", listens: "Morning" }).strong).toBe(false);
+    expect(isPerfect(score({ star_sign: "Leo", age: 30 }, { star_sign: "Leo", age: 31 }))).toBe(true);
+  });
+});
+
+describe("birthday hint", () => {
+  const card = { age: 30, star_sign: "Leo", joined_year: 2016 };
+  const score = (self: Partial<Profile>, dist = 0, theirTwin: Partial<Profile> = {}) =>
+    scoreMatch(profile(card), profile({}), profile(theirTwin), profile(self), dist, null);
+
+  it("shows when only the age or star sign stands between a card and a strong match", () => {
+    expect(birthdayOff(score({ age: 30, star_sign: "Virgo", joined_year: 2016 }))).toBe(true);
+    expect(birthdayOff(score({ age: 41, star_sign: "Virgo", joined_year: 2016 }))).toBe(true);
+  });
+
+  it("doesn't show on a strong match, a weak one, out of range, or with a connection miss", () => {
+    expect(birthdayOff(score(card))).toBe(false);
+    expect(birthdayOff(score({ age: 41, star_sign: "Virgo", joined_year: 2010 }))).toBe(false);
+    expect(birthdayOff(score({ age: 41, star_sign: "Virgo" }))).toBe(false); // nothing else agrees
+    expect(birthdayOff(score({ age: 30, star_sign: "Virgo", joined_year: 2016 }, 500))).toBe(false);
+    const songMiss = scoreMatch(
+      profile({ ...card, song: "A" }),
       profile({}),
-      profile({}),
-      profile({ star_sign: "Leo" }),
+      profile({ song: "B" }),
+      profile({ age: 30, star_sign: "Virgo", joined_year: 2016 }),
       0,
       null,
     );
-    expect(one.strong).toBe(true);
-    expect(isPerfect(one)).toBe(false);
+    expect(birthdayOff(songMiss)).toBe(false);
   });
 });
 

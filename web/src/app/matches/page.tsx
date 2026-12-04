@@ -121,6 +121,12 @@ async function Matches() {
           </header>
           <div className="mx-auto w-full max-w-5xl space-y-8 px-4 sm:px-10">
             <Spotlight t={t} c={best} />
+            <p className="rounded-lg border border-white/10 px-4 py-3 text-sm text-muted">
+              {t.matches.rulesBanner}{" "}
+              <Link href="/how-it-works#why" prefetch={false} className="whitespace-nowrap rounded font-bold text-white underline">
+                {t.matches.rulesBannerLink}
+              </Link>
+            </p>
             <div className="pt-2">
               <ShareSearch twinCard={twinCard} variant="ghost" />
             </div>

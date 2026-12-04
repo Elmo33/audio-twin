@@ -7,7 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
 import { fieldDetail } from "@/lib/format";
 import { fmt, t, type Dict } from "@/lib/copy";
-import { COUSIN_MIN_RATIO, type Direction, type FieldResult, type MatchResult } from "@/lib/match";
+import { COUSIN_MIN_RATIO, birthdayOff, type Direction, type FieldResult } from "@/lib/match";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
 
@@ -164,13 +164,6 @@ function Reveal({
       <p className="mt-3 break-words text-3xl font-black">{contact ?? t.detail.noContact}</p>
       <p className="mt-2 text-sm text-muted">{t.detail.sayHi}</p>
     </div>
-  );
-}
-
-/** Age or sign disagrees on a card that counts: often a wrong birthday on someone's Spotify account. */
-function birthdayOff(r: MatchResult) {
-  return [...(r.used.includes("mine") ? r.mineToThem.fields : []), ...(r.used.includes("theirs") ? r.theirsToMe.fields : [])].some(
-    (f) => (f.key === "age" || f.key === "sign") && !f.ok,
   );
 }
 

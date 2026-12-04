@@ -24,6 +24,43 @@ export default function HowItWorks() {
         ))}
       </ol>
 
+      <section id="why" className="mt-14 scroll-mt-20">
+        <h2 className="text-2xl font-black tracking-tight">{t.how.evidence.title}</h2>
+        <p className="mt-2 text-white/90">{t.how.evidence.lede}</p>
+
+        <div className="mt-6 rounded-xl bg-elevated p-5 sm:p-6">
+          <h3 className="text-lg font-bold">{t.how.evidence.spotifyTitle}</h3>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-muted">
+            {t.how.evidence.spotify.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+          <ul className="mt-4 space-y-1 text-sm">
+            {t.how.evidence.sources.map((src) => (
+              <li key={src.url}>
+                <a href={src.url} target="_blank" rel="noopener noreferrer" className="rounded underline hover:text-white">
+                  {src.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="mt-4 rounded-xl bg-elevated p-5 sm:p-6">
+          <h3 className="text-lg font-bold">{t.how.evidence.dataTitle}</h3>
+          <p className="mt-1 text-sm text-muted">{t.how.evidence.dataNote}</p>
+          <dl className="mt-4 space-y-3">
+            {t.how.evidence.data.map((x, i) => (
+              <div key={i} className="flex flex-col gap-1 sm:flex-row sm:gap-4">
+                <dt className="shrink-0 font-black text-accent sm:w-28">{x.stat}</dt>
+                <dd className="text-muted">{x.d}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-4 text-sm text-white/90">{t.how.evidence.dataFoot}</p>
+        </div>
+      </section>
+
       <h2 id="faq" className="mt-14 text-2xl font-black tracking-tight">
         {t.how.faqTitle}
       </h2>

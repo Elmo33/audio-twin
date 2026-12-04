@@ -2,6 +2,13 @@ import type { Profile } from "./types";
 
 export const RADIUS_KM = 100;
 
+/**
+ * How many fields that can count against a pair (age, star sign, joined year or month) a card must
+ * compare, all agreeing, to describe someone. With one, a matching star sign and a city would do: about
+ * 3% of people fill in only one, and 77% of cards had such a stranger nearby.
+ */
+export const MIN_FIT_FIELDS = 2;
+
 /** "Audio cousins" is offered from this score up: below it there isn't much shared taste to bond over. */
 export const COUSIN_MIN_RATIO = 0.5;
 
@@ -24,8 +31,8 @@ export type Direction = {
   distanceKm: number | null;
   fields: FieldResult[];
   /**
-   * This card describes the other person: they live in range, at least one field that can count
-   * against them was compared, and every such field agrees.
+   * This card describes the other person: they live in range, at least MIN_FIT_FIELDS fields that can
+   * count against them were compared, and every such field agrees.
    */
   fits: boolean;
 };
@@ -156,7 +163,7 @@ function compareProfile(card: Profile, self: Profile, distanceKm: number | null)
     inRadius,
     distanceKm,
     fields,
-    fits: inRadius && strict.length > 0 && strict.every((f) => f.ok),
+    fits: inRadius && strict.length >= MIN_FIT_FIELDS && strict.every((f) => f.ok),
   };
 }
 
@@ -174,23 +181,37 @@ function tally(fields: FieldResult[]) {
 }
 
 /**
- * Whether a match is "perfect", the bar for the home page counter and its backfill. It is judged only
- * on what both people filled in: a blank field is skipped and never counts against the pair.
- * - `strong`: a card describes the other person (in range, every field that can count agrees), and
- *   nothing that counts on the connection screen disagrees. It needn't be both cards: Spotify's
- *   twins are one-way, so most real twins are only on one of the two cards.
- * - at least two fields that can count against the pair were compared on the card(s) that fit: a
- *   city and a star sign alone aren't enough.
- * Numbers need no extra rule: play counts and shared-artist counts are compared exactly. Age keeps
- * its one-year slack, since Wrapped data predates people's birthdays.
+ * Whether a match is "perfect", the bar for the home page counter and its backfill: the same as
+ * `strong`. A card describes the other person (in range, at least MIN_FIT_FIELDS fields that can count
+ * against them compared, all agreeing), and nothing that counts on the connection screen disagrees.
+ * It needn't be both cards: Spotify's twins are one-way, so most real twins are on only one of the two.
+ * It is judged only on what both people filled in: a blank field is skipped and never counts against
+ * the pair. Numbers need no extra rule: shared-artist counts are compared exactly. Age keeps its
+ * one-year slack, since Wrapped data predates people's birthdays.
  */
 export function isPerfect(r: MatchResult): boolean {
-  if (!r.strong) return false;
-  const fitting = [
-    ...(r.way === "mine" || r.way === "both" ? r.mineToThem.fields : []),
-    ...(r.way === "theirs" || r.way === "both" ? r.theirsToMe.fields : []),
-  ];
-  return fitting.filter((f) => !f.bonus).length >= 2;
+  return r.strong;
+}
+
+/**
+ * Whether a wrong birthday on someone's Spotify account could be all that stands between them and a
+ * strong match: a card that counts is in range, its only misses are age and/or star sign (Spotify
+ * takes both from the account's birthday), something else on it agrees, and nothing that counts on
+ * the connection screen disagrees. Anything looser would show the hint on nearly every weak match.
+ */
+export function birthdayOff(r: MatchResult): boolean {
+  if (r.strong || !r.connection.every((f) => f.ok || f.bonus)) return false;
+  return r.used.some((u) => {
+    const d = u === "mine" ? r.mineToThem : r.theirsToMe;
+    const strict = d.fields.filter((f) => !f.bonus);
+    const misses = strict.filter((f) => !f.ok);
+    return (
+      d.inRadius &&
+      misses.length > 0 &&
+      misses.every((f) => f.key === "age" || f.key === "sign") &&
+      strict.some((f) => f.ok)
+    );
+  });
 }
 
 export function scoreMatch(
