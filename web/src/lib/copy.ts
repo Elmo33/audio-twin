@@ -353,7 +353,6 @@ const copy = {
   matches: {
     noSearchTitle: "No search yet",
     noSearchBody: "Copy your Audio Twin card first. Already did it on another device? Use your private link.",
-    playlist: "Playlist",
     title: "Twin Matches",
     summary: "twins: {twins} · possible: {possible} · twin's card: {city}",
     bestLabel: "best match",
