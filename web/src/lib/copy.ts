@@ -387,6 +387,11 @@ const copy = {
     rulesBanner: "Spotify's twins are mostly one-way, so we match on whether a twin card describes the other person.",
     rulesBannerLink: "Why, with Spotify's word and our data →",
     possible: "Possible twins",
+    possibleMine: "They match your twin's card",
+    possibleMineSub: "Your twin card partly describes them: they could be the person Spotify matched you with.",
+    possibleTheirs: "You match their twin's card",
+    possibleTheirsSub:
+      "Their twin card partly describes you: you could be their twin, even if they're not yours. Twins are mostly one-way.",
     colListener: "Listener",
     colMatching: "Matching",
     colScore: "Score",
@@ -410,6 +415,7 @@ const copy = {
     deleteConfirm: "Yes, delete everything",
     deletePending: "Deleting…",
     km: "{km} km",
+    kmTheirCard: "their card: {km} km from you",
   },
   detail: {
     twinMatch: "Twin",

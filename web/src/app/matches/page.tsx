@@ -65,6 +65,11 @@ async function Matches() {
   const close = possible.filter((c) => c.result.ratio >= COUSIN_MIN_RATIO);
   const weak = possible.filter((c) => c.result.ratio < COUSIN_MIN_RATIO);
   const closeCount = close.length;
+  // Possible twins come in two kinds: my card fits them better, or theirs fits me better (the card
+  // scoring leans on, see MatchResult.used). They mean different things, so they're listed apart.
+  const theirsFits = (c: Candidate) => (c.result.way ? c.result.way === "theirs" : c.result.used[0] === "theirs");
+  const [closeMine, closeTheirs] = [close.filter((c) => !theirsFits(c)), close.filter(theirsFits)];
+  const [weakMine, weakTheirs] = [weak.filter((c) => !theirsFits(c)), weak.filter(theirsFits)];
   const twinCardCity = mine?.twin.city?.name ?? null;
   const twinCard = pickTwinCard(mine?.twin);
   // findCandidates sorts strong matches first, then by score, so the first one is the closest.
@@ -182,20 +187,49 @@ async function Matches() {
                 </p>
               </section>
             )}
-            {close.length > 0 && <Section t={t} title={t.matches.possible} items={close} offset={perfect.length + twins.length} />}
+            {closeMine.length > 0 && (
+              <Section
+                t={t}
+                title={t.matches.possibleMine}
+                subtitle={t.matches.possibleMineSub}
+                items={closeMine}
+                offset={perfect.length + twins.length}
+              />
+            )}
+            {closeTheirs.length > 0 && (
+              <Section
+                t={t}
+                title={t.matches.possibleTheirs}
+                subtitle={t.matches.possibleTheirsSub}
+                items={closeTheirs}
+                offset={perfect.length + twins.length + closeMine.length}
+              />
+            )}
             {weak.length > 0 && (
               <details className="group">
                 <summary className="cursor-pointer list-none rounded font-bold text-muted marker:hidden hover:text-white">
                   <span className="mr-2 inline-block transition-transform group-open:rotate-90">›</span>
                   {weak.length === 1 ? t.matches.weakToggleOne : fmt(t.matches.weakToggle, { n: weak.length })}
                 </summary>
-                <div className="mt-4">
-                  <Section
-                    t={t}
-                    title={t.matches.possible}
-                    items={weak}
-                    offset={perfect.length + twins.length + close.length}
-                  />
+                <div className="mt-4 space-y-8">
+                  {weakMine.length > 0 && (
+                    <Section
+                      t={t}
+                      title={t.matches.possibleMine}
+                      subtitle={t.matches.possibleMineSub}
+                      items={weakMine}
+                      offset={perfect.length + twins.length + close.length}
+                    />
+                  )}
+                  {weakTheirs.length > 0 && (
+                    <Section
+                      t={t}
+                      title={t.matches.possibleTheirs}
+                      subtitle={t.matches.possibleTheirsSub}
+                      items={weakTheirs}
+                      offset={perfect.length + twins.length + close.length + weakMine.length}
+                    />
+                  )}
                 </div>
               </details>
             )}
@@ -217,10 +251,23 @@ async function Matches() {
   );
 }
 
-function Section({ t, title, items, offset }: { t: Dict; title: string; items: Candidate[]; offset: number }) {
+function Section({
+  t,
+  title,
+  subtitle,
+  items,
+  offset,
+}: {
+  t: Dict;
+  title: string;
+  subtitle?: string;
+  items: Candidate[];
+  offset: number;
+}) {
   return (
     <section>
-      <h2 className="mb-2 text-2xl font-bold">{title}</h2>
+      <h2 className={`text-2xl font-bold ${subtitle ? "" : "mb-2"}`}>{title}</h2>
+      {subtitle && <p className="mb-3 mt-1 max-w-2xl text-sm text-muted">{subtitle}</p>}
       <div className="grid grid-cols-[2rem_1fr_auto] gap-x-4 border-b border-white/10 px-3 pb-2 text-xs uppercase tracking-wider text-muted sm:grid-cols-[2rem_1fr_1fr_auto]">
         <span>#</span>
         <span>{t.matches.colListener}</span>
@@ -238,7 +285,10 @@ function Section({ t, title, items, offset }: { t: Dict; title: string; items: C
             .filter((f) => f.ok)
             .map((f) => t.detail.fields[f.key] ?? f.key);
           const tags = [...new Set(hits)].slice(0, 4);
-          const km = (r.used[0] === "theirs" ? r.theirsToMe : r.mineToThem).distanceKm;
+          // Next to their city, a plain "km" means how far they live from my card's city. When their
+          // card is the one that fits, the distance is from their card's city to me: say so.
+          const viaTheirs = r.used[0] === "theirs";
+          const km = (viaTheirs ? r.theirsToMe : r.mineToThem).distanceKm;
           return (
             <li key={c.id}>
               <Link
@@ -253,7 +303,7 @@ function Section({ t, title, items, offset }: { t: Dict; title: string; items: C
                     <span className={`block truncate font-semibold ${r.strong ? "text-accent" : ""}`}>{c.alias}</span>
                     <span className="block truncate text-sm text-muted">
                       {c.me.city?.name}
-                      {km != null && ` · ${fmt(t.matches.km, { km: Math.round(km) })}`}
+                      {km != null && ` · ${fmt(viaTheirs ? t.matches.kmTheirCard : t.matches.km, { km: Math.round(km) })}`}
                       {r.perfect && ` · ${t.matches.perfectTag}`}
                     </span>
                   </span>
