@@ -7,8 +7,12 @@ import { PUBLIC_ORIGIN } from "./site";
 import { matchEmail } from "./email-template";
 
 /**
- * Match emails: "someone said you're their twin, come and answer". Only people who asked for them get
- * them (or, once, people db/notify-existing.mjs added from an email they left as their contact).
+ * Match emails, of two kinds:
+ * - "someone said you're their twin, come and answer" (runNotify);
+ * - "we found your perfect twin": a two-way twin (each card describes the other) that neither has
+ *   answered yet, so no yes will ever trigger the first kind (runPerfect).
+ * Only people who asked for them get them (or, once, people added from an email they left as their
+ * contact). Both kinds share the limits below.
  *
  * - Sent only when someone new has said yes since the last email, and at most one a day per person
  *   (MIN_GAP_HOURS), so three yeses in a day are one email.
@@ -108,6 +112,7 @@ export async function runNotify(send: Sender, limit: number) {
           twins: info.twins,
           cousins: info.cousins,
           once: c.source === "contact_once",
+          perfect: false,
           signInUrl: `${PUBLIC_ORIGIN}/r/${token}`,
           stopUrl: unsubscribeUrl,
         }),
@@ -118,6 +123,83 @@ export async function runNotify(send: Sender, limit: number) {
       console.error("match email failed", err);
       result.failed++;
       // Given back, so the next run tries again.
+      await sql`DELETE FROM sessions WHERE token_hash = ${hashToken(token)}`.catch(() => {});
+      await sql`
+        UPDATE notify_emails SET sent_count = sent_count - 1, last_sent_at = ${c.prev_sent_at}
+        WHERE user_id = ${c.user_id}`.catch(() => {});
+      await increment(sql, "notify_email_failed", "direct").catch(() => {});
+    }
+  }
+  return result;
+}
+
+export type PerfectPair = { a: string; b: string; met: boolean; twoWay: boolean };
+
+/**
+ * "We found your perfect twin": for each two-way perfect pair (from findPerfectPairs) that hasn't met,
+ * emails each side that hasn't said yes yet and hasn't been told about this twin before. Runs before
+ * runNotify, so it goes first within the daily cap. Returns what it sent, like runNotify.
+ */
+export async function runPerfect(send: Sender, limit: number, pairs: PerfectPair[]) {
+  const result = { sent: 0, failed: 0 };
+  if (limit <= 0) return result;
+  const sides = pairs
+    .filter((p) => p.twoWay && !p.met)
+    .flatMap((p) => [
+      { u: p.a, o: p.b },
+      { u: p.b, o: p.a },
+    ]);
+  if (sides.length === 0) return result;
+
+  // Who of them can be emailed now: has match emails, hasn't said yes to this twin (the yes email
+  // covers that), and hasn't been told about them yet. One twin per person per email.
+  const due = await sql<{ user_id: string; other_id: string }[]>`
+    SELECT DISTINCT ON (s.u) s.u AS user_id, s.o AS other_id
+    FROM jsonb_to_recordset(${sql.json(sides)}) AS s(u uuid, o uuid)
+    JOIN notify_emails n ON n.user_id = s.u
+    WHERE n.sent_count < n.max_sends
+      AND (n.last_sent_at IS NULL OR n.last_sent_at < now() - make_interval(hours => ${MIN_GAP_HOURS}))
+      AND NOT EXISTS (SELECT 1 FROM confirmations c WHERE c.from_user = s.u AND c.to_user = s.o)
+      AND NOT EXISTS (SELECT 1 FROM perfect_notified pn WHERE pn.user_id = s.u AND pn.other_id = s.o)
+    ORDER BY s.u
+    LIMIT ${limit}`;
+
+  for (const d of due) {
+    // Claimed one at a time: a run at the same moment sees last_sent_at moved and skips them.
+    const [c] = await sql<Claimed[]>`
+      WITH prev AS (SELECT user_id, last_sent_at FROM notify_emails WHERE user_id = ${d.user_id} FOR UPDATE)
+      UPDATE notify_emails n SET sent_count = n.sent_count + 1, last_sent_at = now()
+      FROM prev
+      WHERE n.user_id = prev.user_id AND n.sent_count < n.max_sends
+        AND (n.last_sent_at IS NULL OR n.last_sent_at < now() - make_interval(hours => ${MIN_GAP_HOURS}))
+      RETURNING n.user_id, n.email, n.source, prev.last_sent_at AS prev_sent_at`;
+    if (!c) continue;
+    const token = randomBytes(24).toString("base64url");
+    try {
+      const [info] = await sql<{ alias: string; campaign: string }[]>`
+        SELECT alias, campaign FROM users WHERE id = ${c.user_id}`;
+      if (!info) continue;
+      await sql`INSERT INTO sessions (token_hash, user_id) VALUES (${hashToken(token)}, ${c.user_id})`;
+      const unsubscribeUrl = `${PUBLIC_ORIGIN}/u/${token}`;
+      await send({
+        to: c.email,
+        unsubscribeUrl,
+        ...matchEmail({
+          alias: info.alias,
+          twins: 1,
+          cousins: 0,
+          once: c.source === "contact_once",
+          perfect: true,
+          signInUrl: `${PUBLIC_ORIGIN}/r/${token}`,
+          stopUrl: unsubscribeUrl,
+        }),
+      });
+      await sql`INSERT INTO perfect_notified (user_id, other_id) VALUES (${c.user_id}, ${d.other_id}) ON CONFLICT DO NOTHING`;
+      result.sent++;
+      await increment(sql, "notify_email_sent", info.campaign).catch(() => {});
+    } catch (err) {
+      console.error("perfect twin email failed", err);
+      result.failed++;
       await sql`DELETE FROM sessions WHERE token_hash = ${hashToken(token)}`.catch(() => {});
       await sql`
         UPDATE notify_emails SET sent_count = sent_count - 1, last_sent_at = ${c.prev_sent_at}

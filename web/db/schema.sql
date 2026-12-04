@@ -183,3 +183,12 @@ CREATE TABLE IF NOT EXISTS notify_emails (
   last_sent_at  timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now()
 );
+
+-- "We found your perfect twin" emails (src/lib/notify.ts): which perfect two-way twins each person has
+-- already been emailed about, so the same twin is never announced twice. Deleted with either card.
+CREATE TABLE IF NOT EXISTS perfect_notified (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  other_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, other_id)
+);

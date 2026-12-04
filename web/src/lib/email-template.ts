@@ -10,21 +10,30 @@ export function matchEmail(o: {
   cousins: number;
   /** the one-off email to an address left as a contact (db/notify-existing.mjs) */
   once: boolean;
+  /** "we found your perfect twin" instead of "someone said yes" */
+  perfect: boolean;
   signInUrl: string;
   stopUrl: string;
 }) {
   const e = t.email;
-  const subject =
-    o.twins > 1 ? fmt(e.subjectTwinMany, { n: o.twins }) : o.twins === 1 ? e.subjectTwinOne : e.subjectCousin;
+  const subject = o.perfect
+    ? e.subjectPerfect
+    : o.twins > 1
+      ? fmt(e.subjectTwinMany, { n: o.twins })
+      : o.twins === 1
+        ? e.subjectTwinOne
+        : e.subjectCousin;
 
   const lines: string[] = [];
-  if (o.twins > 0) {
+  if (o.perfect) {
+    lines.push(e.perfect, e.perfectNobody);
+  } else if (o.twins > 0) {
     lines.push(o.twins === 1 ? e.twinOne : fmt(e.twinMany, { n: o.twins }));
     if (o.cousins > 0) lines.push(fmt(e.cousins, { n: o.cousins }));
   } else {
     lines.push(o.cousins > 1 ? fmt(e.cousinsOnly, { n: o.cousins }) : e.cousinsOnlyOne);
   }
-  lines.push(e.unlock);
+  lines.push(o.perfect ? e.perfectUnlock : e.unlock);
   const hi = fmt(e.hi, { name: o.alias });
   const why = o.once ? e.whyOnce : e.whyOptIn;
 

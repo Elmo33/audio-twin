@@ -32,10 +32,12 @@ export default function Privacy() {
           </li>
           <li>
             <b>Match emails (optional):</b> if you ask for them, an email address we use only to tell you when someone
-            says you&apos;re their twin or audio cousin, plus when we last emailed you. It&apos;s kept apart from your
+            says you&apos;re their twin or audio cousin, or when we find a twin whose card and yours match both
+            ways, plus when we last emailed you and which twins we&apos;ve told you about. It&apos;s kept apart from your
             contact details and never shown to anyone. We send at most one email a day and 3 in all, and every email
             has a link to stop them. If you left an email address as your contact before match emails existed and
-            someone was waiting on your answer, we may have used it once for the same message; we won&apos;t use it
+            someone was waiting on your answer, or we found a twin who matches you both ways, we may have used it
+            once for the same kind of message; we won&apos;t use it
             again unless you turn match emails on.
           </li>
           <li>
@@ -65,7 +67,7 @@ export default function Privacy() {
         <ul>
           <li>Your answers and contact details: to find your audio twin, or an &quot;audio cousin&quot; if you both choose that, based on your consent (GDPR Art. 6(1)(a)).</li>
           <li>
-            Match emails: to tell you when someone is waiting on your answer, based on your consent (Art. 6(1)(a)). You
+            Match emails: to tell you when someone is waiting on your answer or we find your twin, based on your consent (Art. 6(1)(a)). You
             can withdraw it any time with the link in each email or on your matches page.
           </li>
           <li>
