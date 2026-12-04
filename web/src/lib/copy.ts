@@ -79,7 +79,7 @@ const copy = {
       },
       {
         t: "Most right is enough",
-        d: "Every field you both filled in is compared, and blanks are skipped. Age, star sign, when you joined, the shared song, genre and shared-artist count add points when they agree and cost some when they don't. The artist hop and play count on the two cards, and when you usually listen, only add: real twins often differ there. To count as twins, at least two of age, star sign and joined date have to agree, plus at least one music field: in a big city, plenty of people share your age, sign and city. Results are ranked by score, so a few wrong answers just move you down the list.",
+        d: "Every field you both filled in is compared, and blanks are skipped. Age, star sign, when you joined, the shared song, genre and shared-artist count add points when they agree and cost some when they don't. The artist hop and play count on the two cards, and when you usually listen, only add: real twins often differ there. To count as twins, at least two of age, star sign and joined date have to agree, plus at least one music field: in a big city, plenty of people share your age, sign and city. Results are ranked by score, so a few wrong answers just move you down the list. The score only reaches 100% once there's enough to compare: three fields that agree are a good sign, not proof, so a match on just a few fields shows a lower number until more is filled in.",
       },
       {
         t: "Some slack is built in",
@@ -473,6 +473,7 @@ const copy = {
     possibleTwin: "Possible twin",
     matchPct: "{p}% match",
     agree: "{a}/{b} fields agree",
+    thin: "Everything you both filled in agrees, but that's only a few fields, so the score holds back. The more you both fill in, the surer it gets.",
     connected: "How you're connected",
     connectedSub:
       "Spotify's twins are mostly one-way, so your twin's twin is often someone else and the cards can differ. Artists and play counts only add when they match.",

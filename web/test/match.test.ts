@@ -241,3 +241,34 @@ describe("one-way matches", () => {
     expect(r.ratio).toBe(1);
   });
 });
+
+describe("shown score", () => {
+  const me = profile({ age: 24, star_sign: "Leo", joined_year: 2016 });
+
+  it("holds back a pair that agrees on only a few fields", () => {
+    // age, sign and genre: all agree, but weight 14 of FULL_EVIDENCE's 24
+    const r = scoreMatch(profile({ age: 24, star_sign: "Leo", genre: "Pop" }), profile({}), profile({ genre: "Pop" }), me, 0, null);
+    expect(r.strong).toBe(true);
+    expect(r.ratio).toBe(1);
+    expect(r.score).toBeCloseTo(14 / 24);
+  });
+
+  it("reaches 100% once enough agrees", () => {
+    const card = { age: 24, star_sign: "Leo", joined_year: 2016, song: "Ribs", shared_artists: 19 };
+    const r = scoreMatch(profile(card), profile({}), profile({ song: "Ribs", shared_artists: 19 }), me, 0, null);
+    expect(r.score).toBe(1);
+  });
+
+  it("ranks a well-filled match above a thin one", () => {
+    const thin = scoreMatch(profile({ age: 24, star_sign: "Leo", genre: "Pop" }), profile({}), profile({ genre: "Pop" }), me, 0, null);
+    const rich = scoreMatch(
+      profile({ age: 24, star_sign: "Leo", joined_year: 2016, genre: "Pop", song: "Ribs" }),
+      profile({}),
+      profile({ genre: "Pop", song: "Ribs" }),
+      me,
+      0,
+      null,
+    );
+    expect(rich.score).toBeGreaterThan(thin.score);
+  });
+});

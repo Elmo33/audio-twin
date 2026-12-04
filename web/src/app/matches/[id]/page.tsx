@@ -64,10 +64,14 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
             <p className="text-sm font-bold">{r.perfect ? t.detail.perfectMatch : r.strong ? t.detail.twinMatch : t.detail.possibleTwin}</p>
             <h1 className="my-2 break-words text-5xl font-black tracking-tight sm:text-6xl">{candidate.alias}</h1>
             <p className="text-sm text-muted">
-              <span className="font-bold text-white">{fmt(t.detail.matchPct, { p: Math.round(r.ratio * 100) })}</span> ·{" "}
+              <span className="font-bold text-white">{fmt(t.detail.matchPct, { p: Math.round(r.score * 100) })}</span> ·{" "}
               {fmt(t.detail.agree, { a: r.matched, b: r.compared })}
             </p>
             {r.way && <p className="mt-1 text-sm font-semibold text-accent">{t.detail.way[r.way]}</p>}
+            {/* all agree, but too little was compared for the score to say so (see FULL_EVIDENCE) */}
+            {r.matched === r.compared && r.score < r.ratio && (
+              <p className="mt-1 max-w-xl text-sm text-muted">{t.detail.thin}</p>
+            )}
           </div>
         </div>
       </header>

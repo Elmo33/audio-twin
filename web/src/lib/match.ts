@@ -23,6 +23,17 @@ export const MUSIC_FIELDS = ["genre", "song", "artists", "shared_artists"];
  */
 export const COUSIN_MIN_RATIO = 0.5;
 
+/**
+ * How much compared weight a pair needs before its score can reach 100%. Below it, the score is scaled
+ * down: three fields agreeing out of three (age, star sign, genre: weight 14) is a promising start, not
+ * proof, and showed as 100% on many matches. 24 is about age, star sign and joined year plus the song,
+ * or plus genre and the shared-artist count. A fully filled pair (up to ~37 before bonuses) clears it
+ * easily, so a well-evidenced twin still reads 100%.
+ * Blanks still never count against a pair: they don't lower `ratio` or decide twin status; only the
+ * shown score holds back until there's enough to compare.
+ */
+export const FULL_EVIDENCE = 24;
+
 export type FieldResult = {
   /** translated in the UI via dict.detail.fields[key] */
   key: string;
@@ -61,7 +72,13 @@ export type MatchResult = {
   way: Way | null;
   /** the directions that went into the score: both when both fit, else the better one */
   used: ("mine" | "theirs")[];
+  /** share of the compared weight that agrees (minus what disagrees): how right the cards are */
   ratio: number;
+  /**
+   * The score people see, ranked and gated on: `ratio`, held back when little was compared (see
+   * FULL_EVIDENCE), so two or three agreeing fields don't read as a 100% match.
+   */
+  score: number;
   /** fields that went into the score: a bonus field that disagrees and an unused direction aren't counted */
   compared: number;
   matched: number;
@@ -198,7 +215,7 @@ function tally(fields: FieldResult[]) {
     max += f.weight;
     got += f.ok ? f.weight : -f.weight;
   }
-  return { max, got, ratio: max ? got / max : 0 };
+  return { max, got, ratio: max ? got / max : 0, score: max ? got / Math.max(max, FULL_EVIDENCE) : 0 };
 }
 
 /**
@@ -271,6 +288,7 @@ export function scoreMatch(
     ...(used.includes("theirs") ? theirsToMe.fields : []),
   ];
   const counted = all.filter(counts);
+  const total = tally(all);
   const music = connection.some((f) => f.ok && MUSIC_FIELDS.includes(f.key));
   const strong = way !== null && music && connection.every((f) => f.ok || f.bonus);
 
@@ -280,7 +298,8 @@ export function scoreMatch(
     theirsToMe,
     way,
     used,
-    ratio: tally(all).ratio,
+    ratio: total.ratio,
+    score: total.score,
     compared: counted.length,
     matched: counted.filter((f) => f.ok).length,
     strong,

@@ -282,12 +282,12 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
       me: r.me,
       result: scoreMatch(mine.twin, mine.me, r.twin, r.me, r.d_mine, r.d_theirs),
     }))
-    .filter((c) => c.result.ratio > 0)
+    .filter((c) => c.result.score > 0)
     .sort(
       (a, b) =>
         Number(b.result.perfect) - Number(a.result.perfect) ||
         Number(b.result.strong) - Number(a.result.strong) ||
-        b.result.ratio - a.result.ratio ||
+        b.result.score - a.result.score ||
         b.result.compared - a.result.compared ||
         // the query returns rows in no set order: without this, ties would reshuffle between visits
         (a.id < b.id ? -1 : 1),
