@@ -34,6 +34,8 @@ export const EVENTS = [
   "notify_stopped",
   "notify_email_sent",
   "notify_email_failed",
+  // a card's match emails not turned on because its network reached the daily limit (NOTIFY_OPTIN_LIMIT)
+  "notify_rate_limited",
   // "we're up for sharing our story" on a confirmed match (src/components/ShareStory.tsx)
   "story_optin",
 ] as const;

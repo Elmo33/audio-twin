@@ -205,6 +205,34 @@ CREATE TABLE IF NOT EXISTS notify_emails (
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
+-- An address as notify_addresses keys it: sha256 hex of the lowercased, trimmed address, the same hash
+-- hashToken (src/lib/data.ts) gives for that string. In SQL so the match-email claims can use it.
+CREATE OR REPLACE FUNCTION address_hash(email text) RETURNS text
+  LANGUAGE sql STABLE PARALLEL SAFE
+  RETURN encode(sha256(convert_to(lower(btrim(email)), 'UTF8')), 'hex');
+
+-- Whether a match-email address is its owner's (src/lib/notify.ts). Nobody confirms an address when
+-- they type it in, so one nobody has confirmed gets at most one email (first_sent_at), from any card.
+-- Opening that email's sign-in button confirms it (confirmed_at), and then the per-card limits apply.
+-- Keyed by address, not card, and not deleted with the card: deleting a card mustn't free the address
+-- for another first email. Deleted 60 days after it's made, like everything else (retention.ts).
+CREATE TABLE IF NOT EXISTS notify_addresses (
+  address_hash   text PRIMARY KEY,
+  confirmed_at   timestamptz,
+  first_sent_at  timestamptz,
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notify_addresses_created_idx ON notify_addresses (created_at);
+
+-- A match email's sign-in token (sessions.expires_at set) carries the address_hash of the address it
+-- was sent to, so opening it confirms that address and no other, even if the card's address changed
+-- since. NULL for every other session.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'sessions' AND column_name = 'address_hash') THEN
+    ALTER TABLE sessions ADD COLUMN address_hash text;
+  END IF;
+END $$;
+
 -- "We found your perfect twin" emails (src/lib/notify.ts): which perfect two-way twins each person has
 -- already been emailed about, so the same twin is never announced twice. Deleted with either card.
 CREATE TABLE IF NOT EXISTS perfect_notified (

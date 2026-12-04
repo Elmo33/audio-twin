@@ -44,5 +44,7 @@ export async function POST(req: Request) {
       { status: 503, headers: { ...NO_STORE, "Retry-After": String(RETRY_AFTER_SECONDS) } },
     );
   }
-  return Response.json(err ?? { ok: true }, { status: err ? 422 : 200, headers: NO_STORE });
+  // A notice means the card was saved anyway.
+  if (err && "error" in err) return Response.json(err, { status: 422, headers: NO_STORE });
+  return Response.json({ ok: true, ...err }, { headers: NO_STORE });
 }

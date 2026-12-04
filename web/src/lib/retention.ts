@@ -16,6 +16,9 @@ export async function purgeExpired(db: postgres.Sql = sql) {
   const steps = {
     // Cards, and with them (ON DELETE CASCADE) answers, sessions, match emails and story sign-ups.
     cards: db`DELETE FROM users WHERE created_at < now() - make_interval(days => ${RETENTION_DAYS})`,
+    // Hashed match-email addresses and whether they're confirmed. Not deleted with a card (see schema.sql),
+    // so they're kept the same 60 days from when they were made.
+    emailAddresses: db`DELETE FROM notify_addresses WHERE created_at < now() - make_interval(days => ${RETENTION_DAYS})`,
     reports: db`DELETE FROM reports WHERE created_at < now() - make_interval(days => ${FEEDBACK_RETENTION_DAYS})`,
     ipHashes: db`DELETE FROM rate_limits WHERE window_start < now() - make_interval(hours => ${RATE_LIMIT_RETENTION_HOURS})`,
     emailSignIns: db`DELETE FROM sessions WHERE expires_at < now()`,

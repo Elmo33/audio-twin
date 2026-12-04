@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 import Link from "next/link";
 import { CityPicker } from "@/components/CityPicker";
 import { ChipField, Field, Label, Num, Text } from "@/components/inputs";
+import { markNotifyLimited } from "@/components/NotifyBox";
 import { ScreenshotFill, useScreenshotFill } from "@/components/ScreenshotFill";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { DRAFT_VERSION, parseDraft, type Draft } from "@/lib/draft";
@@ -454,6 +455,8 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
         const data = await res.json().catch(() => null);
         if (res.ok && data?.ok) {
           clearDraft();
+          // Saved, but match emails weren't turned on: the box on /matches says why.
+          if (data.notice === "notify_limited") markNotifyLimited();
           // Full load so a tab opened before a deploy picks up the new build.
           // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.assign("/matches");

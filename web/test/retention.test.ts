@@ -20,6 +20,7 @@ describe("purgeExpired", () => {
     await sql`DELETE FROM users WHERE alias = ${ALIAS}`;
     await sql`DELETE FROM reports WHERE message LIKE 'retention-test%'`;
     await sql`DELETE FROM rate_limits WHERE key LIKE 'retention-test:%'`;
+    await sql`DELETE FROM notify_addresses WHERE address_hash LIKE 'retention-test:%'`;
     await sql.end();
   });
 
@@ -32,6 +33,10 @@ describe("purgeExpired", () => {
     await sql`INSERT INTO rate_limits (key, window_start, count) VALUES ('retention-test:new', now(), 1)`;
     const expired = randomBytes(12).toString("base64url");
     await sql`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (${hashToken(expired)}, ${fresh}, now() - interval '1 minute')`;
+    // hashed match-email addresses outlive a deleted card, but not 60 days
+    await sql`
+      INSERT INTO notify_addresses (address_hash, confirmed_at, created_at)
+      VALUES ('retention-test:old', now(), now() - interval '61 days'), ('retention-test:new', now(), now() - interval '59 days')`;
 
     await purgeExpired();
 
@@ -44,5 +49,8 @@ describe("purgeExpired", () => {
       "retention-test:new",
     ]);
     expect(await sql`SELECT 1 FROM sessions WHERE token_hash = ${hashToken(expired)}`).toHaveLength(0);
+    expect(
+      (await sql`SELECT address_hash FROM notify_addresses WHERE address_hash LIKE 'retention-test:%'`).map((r) => r.address_hash),
+    ).toEqual(["retention-test:new"]);
   });
 });
