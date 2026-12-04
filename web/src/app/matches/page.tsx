@@ -176,7 +176,11 @@ async function Matches() {
               {/* The best score leads, not the count: people come to find one twin, and a small list reads as an empty site. */}
               <div className="flex h-36 w-36 shrink-0 flex-col items-center justify-center rounded-md bg-gradient-to-br from-[#7b2ff7] to-[#1ed760] shadow-2xl sm:h-44 sm:w-44">
                 {weakBest ? (
-                  <span className="text-3xl font-black sm:text-4xl">{t.matches.bestWeak}</span>
+                  // "<50%" in the same size as a real score: the words "under 50%" wrap and overflow the tile.
+                  <span className="text-5xl font-black sm:text-6xl">
+                    <span className="sr-only">{t.matches.bestWeak}</span>
+                    <span aria-hidden>&lt;50%</span>
+                  </span>
                 ) : (
                   <span className="text-5xl font-black sm:text-6xl">{pct(best)}%</span>
                 )}
