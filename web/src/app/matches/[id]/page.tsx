@@ -6,6 +6,7 @@ import { confirmCousin, confirmTwin, notMyTwin } from "../../actions";
 import { Avatar } from "@/components/Avatar";
 import { ShareStory } from "@/components/ShareStory";
 import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
+import { sql } from "@/lib/db";
 import { fieldDetail } from "@/lib/format";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { birthdayOff, type Direction, type FieldResult } from "@/lib/match";
@@ -34,9 +35,10 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   const candidate = (await findCandidates(user)).find((c) => c.id === id);
   if (!candidate) notFound();
 
-  const [{ iConfirmed, theyConfirmed, mine, theirs }, other] = await Promise.all([
+  const [{ iConfirmed, theyConfirmed, mine, theirs }, other, [storyOptin]] = await Promise.all([
     getConfirmations(user.id, id),
     getUserById(id),
+    sql<{ email: string }[]>`SELECT email FROM story_optins WHERE user_id = ${user.id} AND other_id = ${id}`,
   ]);
   const r = candidate.result;
   const both = iConfirmed && theyConfirmed;
@@ -151,7 +153,14 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
           )}
         </section>
 
-        {both && <ShareStory />}
+        {both && (
+          <ShareStory
+            otherId={id}
+            perfect={r.perfect && !cousins}
+            adult={user.is_adult}
+            saved={storyOptin?.email ?? null}
+          />
+        )}
 
         <Link href="/matches" className="inline-block rounded text-sm font-bold text-muted hover:text-white">
           {t.detail.back}

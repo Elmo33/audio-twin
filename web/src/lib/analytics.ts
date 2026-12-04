@@ -33,6 +33,8 @@ export const EVENTS = [
   "notify_stopped",
   "notify_email_sent",
   "notify_email_failed",
+  // "we're up for sharing our story" on a confirmed match (src/components/ShareStory.tsx)
+  "story_optin",
 ] as const;
 export type AnalyticsEvent = (typeof EVENTS)[number];
 

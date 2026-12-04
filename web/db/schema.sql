@@ -193,6 +193,18 @@ CREATE TABLE IF NOT EXISTS perfect_notified (
   PRIMARY KEY (user_id, other_id)
 );
 
+-- "We're up for sharing our story": a confirmed twin (18+) leaves an email so the site's owner can
+-- ask about featuring them. Given for that purpose only, never shown to anyone else, and deleted with
+-- either card. perfect = the pair matched both ways when they opted in. List with db/story-optins.mjs.
+CREATE TABLE IF NOT EXISTS story_optins (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  other_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email       text NOT NULL,
+  perfect     boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, other_id)
+);
+
 -- "Report a problem" (/report): private messages to the maintainer, read with db/reports.mjs. Unlike a
 -- GitHub issue they're never public. user_id is set only if the person ticked "include my card", so a
 -- matching problem can be checked; it's cleared when the card is deleted. reply_to is an optional
