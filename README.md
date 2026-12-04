@@ -125,6 +125,7 @@ People can ask to be emailed when someone says they're their twin or audio cousi
 - `/api/cron/notify` runs hourly (Vercel Cron, `vercel.json`). It emails people with a new yes since their last email, at most one email per person per 20 hours and 3 in all, and at most `EMAIL_DAILY_LIMIT` (default 100) a day across everyone.
 - The email says how many people are waiting and nothing about who. Its button is `/r/<token>` with a fresh token in the `sessions` table, so it signs in on any device without replacing the card's own token. `/u/<token>` (the same token) stops the emails; mail apps' one-click unsubscribe posts there too.
 - It does nothing until these are set in Vercel: `CRON_SECRET` (any long random string), `RESEND_API_KEY`, and `EMAIL_FROM` (e.g. `Audio Twin <hello@your-domain>`, on a domain verified in [Resend](https://resend.com)). Set `NEXT_PUBLIC_SITE_URL` to that domain too, so the links in emails match it.
+- `node db/send-test-email.mjs you@example.com` sends one sample email (needs `RESEND_API_KEY` and `EMAIL_FROM` in the environment) to check delivery and looks, without touching the database. Its links are placeholders.
 - `node db/notify-existing.mjs` is a one-off for people who left an email as their contact before match emails existed and have someone waiting on their answer. It's a dry run; `--apply` queues one email each (`source = 'contact_once'`), sent by the same job. Only run it if you've decided to: the privacy policy mentions it.
 
 ## Deploying
