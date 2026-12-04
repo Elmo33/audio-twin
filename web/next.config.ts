@@ -33,6 +33,12 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // The screenshot reader's engine (scripts/ocr-assets.mjs): ~7 MB, changes only with a
+        // dependency update, so browsers keep it a day like the city shards.
+        source: "/ocr/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
+      {
         // City search shards (db/cities-export.mjs). Rebuilt on deploy, but the data barely changes,
         // so browsers keep them a day instead of revalidating every lookup.
         source: "/cities/:file*",

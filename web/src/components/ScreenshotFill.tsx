@@ -32,7 +32,15 @@ async function startWorker() {
   let fail!: (err: unknown) => void;
   const failed = new Promise<never>((_, reject) => (fail = reject));
   const timer = setTimeout(() => fail(new Error("OCR engine load timed out")), OCR_LOAD_TIMEOUT_MS);
-  const created = createWorker("eng", undefined, { errorHandler: (err) => fail(err) });
+  // Everything from this site (scripts/ocr-assets.mjs), never Tesseract.js's default CDN. Absolute
+  // URLs, because the worker starts from a blob: URL that has no base to resolve a path against.
+  const base = `${location.origin}/ocr`;
+  const created = createWorker("eng", undefined, {
+    workerPath: `${base}/worker.min.js`,
+    corePath: base,
+    langPath: base,
+    errorHandler: (err) => fail(err),
+  });
   try {
     return await Promise.race([created, failed]);
   } catch (err) {

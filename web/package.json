@@ -7,6 +7,7 @@
     "build": "next build",
     "vercel-build": "node db/setup.mjs --ci && node db/cities-export.mjs --ci && next build",
     "start": "next start",
+    "postinstall": "node scripts/ocr-assets.mjs",
     "lint": "eslint",
     "test": "vitest run",
     "db:up": "docker-compose -f ../docker-compose.yml up -d",
@@ -19,13 +20,15 @@
     "db:reports": "node db/reports.mjs"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
     "@vercel/analytics": "^2.0.1",
     "next": "16.4.6",
     "postgres": "^4.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
-    "tesseract.js": "6.0.1"
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.1.2"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
