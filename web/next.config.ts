@@ -4,6 +4,18 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    return [
+      {
+        // The old vercel.app address forwards to the custom domain, keeping the path and query
+        // (so ?ref= share links still count). Preview deployments use other hosts and are untouched.
+        source: "/:path*",
+        has: [{ type: "host", value: "audio-twin.vercel.app" }],
+        destination: "https://www.audiotwinapp.com/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
