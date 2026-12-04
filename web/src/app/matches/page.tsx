@@ -64,7 +64,6 @@ async function Matches() {
   // Matches under 50% share too little to lead with: they wait behind a toggle (same bar as audio cousins).
   const close = possible.filter((c) => c.result.ratio >= COUSIN_MIN_RATIO);
   const weak = possible.filter((c) => c.result.ratio < COUSIN_MIN_RATIO);
-  const closeCount = close.length;
   // Possible twins come in two kinds: my card fits them better, or theirs fits me better (the card
   // scoring leans on, see MatchResult.used). They mean different things, so they're listed apart.
   const theirsFits = (c: Candidate) => (c.result.way ? c.result.way === "theirs" : c.result.used[0] === "theirs");
@@ -178,15 +177,6 @@ async function Matches() {
             </div>
             {perfect.length > 0 && <Section t={t} title={t.matches.perfect} items={perfect} offset={0} />}
             {twins.length > 0 && <Section t={t} title={t.matches.twins} items={twins} offset={perfect.length} />}
-            {perfect.length + twins.length === 0 && closeCount > 0 && (
-              // No twin yet: point at the close matches instead of letting the list read as "nothing".
-              <section className="rounded-xl border border-[#ff6ad5]/30 bg-gradient-to-br from-[#2a2140] to-[#3b1d6e] p-5 sm:p-6">
-                <h2 className="text-lg font-bold">{t.matches.cousinsTitle}</h2>
-                <p className="mt-1 max-w-2xl text-white/90">
-                  {closeCount === 1 ? t.matches.cousinsBodyOne : fmt(t.matches.cousinsBody, { n: closeCount })}
-                </p>
-              </section>
-            )}
             {closeMine.length > 0 && (
               <Section
                 t={t}

@@ -17,7 +17,10 @@ export const MIN_FIT_FIELDS = 2;
  */
 export const MUSIC_FIELDS = ["genre", "song", "artists", "shared_artists"];
 
-/** "Audio cousins" is offered from this score up: below it there isn't much shared taste to bond over. */
+/**
+ * Possible twins from this score up are listed openly; below it they sit behind the "weaker matches"
+ * toggle. (Audio cousins are offered on shared music instead: see `music` and the match page.)
+ */
 export const COUSIN_MIN_RATIO = 0.5;
 
 export type FieldResult = {
