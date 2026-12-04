@@ -8,7 +8,7 @@ export function matchEmail(o: {
   alias: string;
   twins: number;
   cousins: number;
-  /** the one-off email to an address left as a contact (db/notify-existing.mjs) */
+  /** the retired one-off email to an address left as a contact (no such rows remain; see schema.sql) */
   once: boolean;
   /** "we found your perfect twin" instead of "someone said yes" */
   perfect: boolean;

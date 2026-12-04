@@ -192,8 +192,9 @@ CREATE INDEX IF NOT EXISTS stop_tokens_user_idx ON stop_tokens (user_id);
 
 -- Match emails: "someone said you're their twin". Kept apart from users.contact, which is only ever
 -- shown to a confirmed twin; this address is never shown to anyone. Deleted with the card.
--- source 'opt_in' = the person ticked the box (up to max_sends emails); 'contact_once' = added by
--- db/notify-existing.mjs from an email left as contact before match emails existed (one email only).
+-- source 'opt_in' = the person ticked the box (up to max_sends emails). 'contact_once' was a one-off
+-- that reused an email left as a contact; it's retired and its rows were deleted on 2026-12-04. Never
+-- add rows from users.contact: that address was given only for a confirmed twin to see.
 CREATE TABLE IF NOT EXISTS notify_emails (
   user_id       uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   email         text NOT NULL,
