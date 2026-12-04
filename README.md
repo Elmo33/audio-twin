@@ -157,6 +157,15 @@ web/
 docker-compose.yml   local PostGIS
 ```
 
+## Contributors
+
+Built and run by [Saba Momtselidze](https://github.com/Elmo33), with help from:
+
+- **Brandon Ferrell** ([@bferrell16](https://github.com/bferrell16)): kept the site up under the launch traffic (outage handling, rate limits, caching), plus SEO and match-email fixes
+- **Miguel López Cobo** ([@NerokArtworks](https://github.com/NerokArtworks)): mobile UX polish on the find form, and a confirmation step before deleting your data
+- **shtorin** ([@shtorin](https://github.com/shtorin)): filling in the twin card from Wrapped screenshots, read on your device, plus `llms.txt` so AI assistants can describe the site
+- **Jacob Paris** ([@jacobparis](https://github.com/jacobparis)): fast, cheap city search served from static files
+
 ## Supporting the project
 
 The site is free and has no ads. If you'd like to chip in: [GitHub Sponsors](https://github.com/sponsors/Elmo33), [Ko-fi](https://ko-fi.com/sabamom) or [PayPal](https://paypal.me/sabamom).
