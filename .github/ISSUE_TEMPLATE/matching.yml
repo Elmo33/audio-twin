@@ -1,0 +1,20 @@
+name: Matching looks wrong
+description: The matching rules seem off in general (not about one specific person).
+labels: [matching]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Describe the rule that seems wrong, not your own card or your twin's.
+        To have a specific match checked, use the [private report form](https://www.audiotwinapp.com/report) and tick "Include my card".
+  - type: textarea
+    id: what
+    attributes:
+      label: What seems wrong?
+      description: e.g. "A twin with a different star sign was shown as a perfect twin" or "matches under 50% are shown first".
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?

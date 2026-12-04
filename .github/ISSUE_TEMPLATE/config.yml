@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Private report (no GitHub needed)
+    url: https://www.audiotwinapp.com/report
+    about: For anything involving your card, matches, contact details or data. Only the maintainer reads it.
+  - name: Delete my data
+    url: https://www.audiotwinapp.com/matches
+    about: Choose "Delete my data" on My matches to remove everything right away.
