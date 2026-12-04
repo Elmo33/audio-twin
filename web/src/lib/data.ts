@@ -230,7 +230,7 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
     ), cand AS (
       (SELECT user_id FROM ranked ORDER BY fields + artists DESC, user_id LIMIT ${KEEP_PER_RANKING})
       UNION
-      -- A twin whose card names other artists (most real twins: Spotify's matches are one-way) ranks
+      -- A twin whose card names other artists (most real twins: Spotify's matches are mostly one-way) ranks
       -- below everyone who shares one by chance, so the other fields get a ranking of their own.
       (SELECT user_id FROM ranked ORDER BY fields DESC, user_id LIMIT ${KEEP_PER_RANKING})
     )

@@ -75,7 +75,7 @@ const copy = {
     sections: [
       {
         t: "Your twin's twin is usually someone else",
-        d: "Spotify's twins are one-way: the person on your card often got someone else on theirs. So each card is asked one question: does it describe the other person? If yours describes them, or theirs describes you, and your cards share something musical (a genre, the song, an artist or the shared-artist count), you're twins. If both cards describe each other, you're perfect twins 💯. A card that describes someone else never counts against you.",
+        d: "Spotify's twins are mostly one-way: the person on your card often got someone else on theirs, though sometimes it's you. So each card is asked one question: does it describe the other person? If yours describes them, or theirs describes you, and your cards share something musical (a genre, the song, an artist or the shared-artist count), you're twins. If both cards describe each other, you're perfect twins 💯. A card that describes someone else never counts against you.",
       },
       {
         t: "Most right is enough",
@@ -103,7 +103,7 @@ const copy = {
       lede: "We didn't make these rules up. They come from what Spotify has said about Audio Twins, checked against the cards on this site.",
       spotifyTitle: "What Spotify has said",
       spotify: [
-        "Twins are one-way: someone showing up as your Audio Twin doesn't mean you show up as theirs.",
+        "Twins aren't always mutual: someone showing up as your Audio Twin doesn't mean you show up as theirs.",
         "A match is built from two artists in your history: one from your usual taste and one outside it.",
         "Your twin lives in another country, and the age on the card is their real age.",
         "Twins are real Spotify users, matched without AI, and Spotify keeps them anonymous.",
@@ -385,7 +385,7 @@ const copy = {
     spotlightPerfect: "Perfect twin 💯",
     spotlightPerfectBody:
       "Each of your cards describes the other and you share music: you matched both ways. Fewer than 1 in 100 confirmed twins do. Open it and confirm.",
-    rulesBanner: "Spotify's twins are one-way, so we match on whether a twin card describes the other person.",
+    rulesBanner: "Spotify's twins are mostly one-way, so we match on whether a twin card describes the other person.",
     rulesBannerLink: "Why, with Spotify's word and our data →",
     possible: "Possible twins",
     colListener: "Listener",
@@ -428,7 +428,7 @@ const copy = {
     agree: "{a}/{b} fields agree",
     connected: "How you're connected",
     connectedSub:
-      "Spotify's twins are one-way, so your twin's twin is often someone else and the cards can differ. Artists and play counts only add when they match.",
+      "Spotify's twins are mostly one-way, so your twin's twin is often someone else and the cards can differ. Artists and play counts only add when they match.",
     mineVsThem: "Your twin's card vs them",
     theirsVsMe: "Their twin's card vs you",
     realTest: "The real test",
