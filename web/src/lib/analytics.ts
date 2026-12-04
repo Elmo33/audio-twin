@@ -21,6 +21,8 @@ export const EVENTS = [
   "perfect_pair_backfilled",
   // both confirmed and at least one said "audio cousins" instead of "twin"; never counted as pair_confirmed
   "cousin_pair_confirmed",
+  // "No, that's not my twin": someone hid a match (undoing it doesn't subtract)
+  "match_dismissed",
   // a click on the Equals partner box (src/lib/partners.ts); nothing about the visitor goes to Equals
   "partner_equals_click",
 ] as const;

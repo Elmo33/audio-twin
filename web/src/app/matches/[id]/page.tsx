@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { navigation } from "next/cache";
 import { notFound } from "next/navigation";
-import { confirmCousin, confirmTwin } from "../../actions";
+import { confirmCousin, confirmTwin, notMyTwin } from "../../actions";
 import { Avatar } from "@/components/Avatar";
 import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
 import { fieldDetail } from "@/lib/format";
@@ -134,6 +134,16 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
             </div>
           )}
         </section>
+
+        {!both && (
+          // Quieter than the yes: a misclick is undoable from the "Hidden" list, but shouldn't be easy.
+          <form action={notMyTwin.bind(null, id)} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button className="rounded text-sm font-bold text-muted underline underline-offset-2 hover:text-white">
+              {t.detail.notTwinBtn}
+            </button>
+            <span className="text-xs text-muted">{t.detail.notTwinNote}</span>
+          </form>
+        )}
 
         <Link href="/matches" className="inline-block rounded text-sm font-bold text-muted hover:text-white">
           {t.detail.back}

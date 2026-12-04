@@ -54,3 +54,35 @@ export async function confirmPair(
   });
   return result;
 }
+
+/**
+ * "No, that's not my twin": `fromId` stops seeing `toId` in their matches. Removes `fromId`'s own yes
+ * (or cousin) to them, if any. `toId` isn't told and still sees `fromId`. Does nothing once both have
+ * confirmed: contacts are already swapped by then. Returns whether a new "no" was stored.
+ */
+export async function dismissPair(fromId: string, toId: string): Promise<boolean> {
+  const [a, b] = fromId < toId ? [fromId, toId] : [toId, fromId];
+  return sql.begin(async (tx) => {
+    // same lock as confirmPair, so a "no" can't cross a "yes" that completes the pair
+    await tx`SELECT pg_advisory_xact_lock(hashtextextended(${a + ":" + b}, 0))`;
+    const [done] = await tx`SELECT 1 FROM confirmed_pairs WHERE user_a = ${a} AND user_b = ${b}`;
+    if (done) return false;
+    await tx`DELETE FROM confirmations WHERE from_user = ${fromId} AND to_user = ${toId}`;
+    const inserted = await tx`
+      INSERT INTO dismissals (from_user, to_user) VALUES (${fromId}, ${toId})
+      ON CONFLICT DO NOTHING RETURNING 1`;
+    return inserted.length > 0;
+  });
+}
+
+/** Undoes dismissPair: `toId` shows up in `fromId`'s matches again (if they still match). */
+export async function undismissPair(fromId: string, toId: string) {
+  await sql`DELETE FROM dismissals WHERE from_user = ${fromId} AND to_user = ${toId}`;
+}
+
+/** The people `userId` said aren't their twin, newest first, for the "Hidden" list and its undo. */
+export async function getHidden(userId: string): Promise<{ id: string; alias: string }[]> {
+  return sql<{ id: string; alias: string }[]>`
+    SELECT u.id, u.alias FROM dismissals d JOIN users u ON u.id = d.to_user
+    WHERE d.from_user = ${userId} ORDER BY d.created_at DESC`;
+}

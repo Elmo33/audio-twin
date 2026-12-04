@@ -16,6 +16,8 @@ import { SupportCard } from "@/components/SupportCard";
 import { pickTwinCard } from "@/lib/share";
 import { currentUser, findCandidates, getProfiles, type Candidate } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
+import { getHidden } from "@/lib/pairs";
+import { showAgain } from "../actions";
 
 export const metadata: Metadata = { title: "My twin matches", robots: NOINDEX };
 
@@ -50,7 +52,12 @@ async function Matches() {
     );
   }
 
-  const [candidates, mine, stats] = await Promise.all([findCandidates(user), getProfiles(user.id), getMatchStats()]);
+  const [candidates, mine, stats, hiddenPeople] = await Promise.all([
+    findCandidates(user),
+    getProfiles(user.id),
+    getMatchStats(),
+    getHidden(user.id),
+  ]);
   const perfect = candidates.filter((c) => c.result.perfect);
   const twins = candidates.filter((c) => c.result.strong && !c.result.perfect);
   const possible = candidates.filter((c) => !c.result.strong);
@@ -67,6 +74,30 @@ async function Matches() {
   // 16+ only (ticked 18+, or own age 16 or more). Contact exchange stays 18+.
   const partnerOk = partnerAgeOk(user.is_adult, mine?.me.age);
   const partner = partnerOk && equalsOn() && <PartnerEquals />;
+
+  // People this user said aren't their twin, with an undo. Folded away: it's a safety net, not a list.
+  const hidden = hiddenPeople.length > 0 && (
+    <details className="group">
+      <summary className="cursor-pointer list-none rounded text-sm font-bold text-muted marker:hidden hover:text-white">
+        <span className="mr-2 inline-block transition-transform group-open:rotate-90">›</span>
+        {fmt(t.matches.hiddenToggle, { n: hiddenPeople.length })}
+      </summary>
+      <p className="mt-2 text-sm text-muted">{t.matches.hiddenNote}</p>
+      <ul className="mt-3 divide-y divide-white/5 rounded-xl bg-elevated">
+        {hiddenPeople.map((h) => (
+          <li key={h.id} className="flex items-center justify-between gap-4 px-4 py-2">
+            <span className="flex min-w-0 items-center gap-3">
+              <Avatar name={h.alias} size={32} />
+              <span className="truncate text-sm font-semibold">{h.alias}</span>
+            </span>
+            <form action={showAgain.bind(null, h.id)}>
+              <button className="btn-ghost px-3 py-1 text-sm">{t.matches.showAgain}</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 
   const privateLink = (
     // Most people submit once and never return, so this doubles as the reason to come back.
@@ -101,6 +132,7 @@ async function Matches() {
               <ShareSearch twinCard={twinCard} />
             </div>
           </section>
+          {hidden}
           {privateLink}
           {partner}
           <SupportCard />
@@ -167,6 +199,7 @@ async function Matches() {
                 </div>
               </details>
             )}
+            {hidden}
             {privateLink}
             {partner}
             <SupportCard />
