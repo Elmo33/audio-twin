@@ -64,8 +64,8 @@ describe("perfect pairs across the site", () => {
     const g = await makeUser({ ...conn4, age: 33, star_sign: "Leo" }, { age: 33, star_sign: "Leo" });
     const h = await makeUser({ ...conn4, age: 40, star_sign: "Leo" }, { age: 33, star_sign: "Leo" }, 994003);
     // A one-way pair with different artists: only found once one of them has answered the other.
-    const i = await makeUser({ artist_a: "Caribou", artist_b: "Bonobo", age: 27, star_sign: "Virgo" }, { age: 19, star_sign: "Libra" });
-    const j = await makeUser({ artist_a: "Nobody", artist_b: "Else", age: 60, star_sign: "Aries" }, { age: 27, star_sign: "Virgo" });
+    const i = await makeUser({ artist_a: "Caribou", artist_b: "Bonobo", genre: "House", age: 27, star_sign: "Virgo" }, { age: 19, star_sign: "Libra" });
+    const j = await makeUser({ artist_a: "Nobody", artist_b: "Else", genre: "House", age: 60, star_sign: "Aries" }, { age: 27, star_sign: "Virgo" });
     expect(new Set((await findPerfectPairs()).map((p) => pairKey(p.a, p.b))).has(pairKey(i, j))).toBe(false);
     await confirmPair(j, i, "direct");
 
