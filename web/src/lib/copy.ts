@@ -445,6 +445,8 @@ const copy = {
     privateBody:
       "It's the only way back to your card from another device or browser. Keep it to yourself — anyone with it can see your matches.",
     copyPrivate: "Copy my private link",
+    saveLinkTitle: "Save your link.",
+    saveLinkBody: "There's no account: this link is the only way back to your matches on another phone or browser.",
     copied: "Copied!",
     edit: "Edit my answers",
     delete: "Delete my data",
