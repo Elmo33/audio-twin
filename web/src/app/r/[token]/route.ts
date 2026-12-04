@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { t } from "@/lib/copy";
-import { userForToken } from "@/lib/data";
+import { sessionTokenForLink } from "@/lib/data";
 import { errorPage } from "@/lib/error-page";
 import { RETRY_AFTER_SECONDS, isOutage } from "@/lib/retry";
 import { setSessionCookies } from "@/lib/session-cookie";
@@ -9,9 +9,9 @@ const NOINDEX_HEADERS = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": 
 
 export async function GET(req: Request, ctx: RouteContext<"/r/[token]">) {
   const { token } = await ctx.params;
-  let user;
+  let session;
   try {
-    user = await userForToken(token);
+    session = await sessionTokenForLink(token);
   } catch (err) {
     // Not a redirect to /, which is what an invalid link gets: this link may well be valid, but it
     // can't be checked, so the page doesn't say either way.
@@ -20,9 +20,9 @@ export async function GET(req: Request, ctx: RouteContext<"/r/[token]">) {
     if (!isOutage(err)) return errorPage(500, t.outage.title, t.outage.body, NOINDEX_HEADERS);
     return errorPage(503, t.outage.linkTitle, t.outage.linkBody, { ...NOINDEX_HEADERS, "Retry-After": String(RETRY_AFTER_SECONDS) });
   }
-  if (!user) return NextResponse.redirect(new URL("/", req.url), { status: 307, headers: NOINDEX_HEADERS });
+  if (!session) return NextResponse.redirect(new URL("/", req.url), { status: 307, headers: NOINDEX_HEADERS });
 
   const res = NextResponse.redirect(new URL("/matches", req.url), { status: 307, headers: NOINDEX_HEADERS });
-  setSessionCookies(res, token);
+  setSessionCookies(res, session);
   return res;
 }

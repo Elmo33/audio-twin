@@ -170,6 +170,26 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
 
+-- A match email's sign-in link stops working after a week (EMAIL_SIGNIN_TTL_DAYS in notify.ts): an
+-- email can be forwarded or sit in an inbox for years. Opening it signs the browser in with a fresh
+-- session that doesn't expire, like any other. NULL = no expiry (browser sessions, and email links
+-- sent before this column existed).
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'sessions' AND column_name = 'expires_at') THEN
+    ALTER TABLE sessions ADD COLUMN expires_at timestamptz;
+  END IF;
+END $$;
+
+-- The "stop these emails" link in each match email (/u/<token>). Separate from the email's sign-in
+-- token, because this one also goes into the List-Unsubscribe header, which mail providers read and
+-- may call on their own: it can only turn match emails off, never sign anyone in. Deleted with the card.
+CREATE TABLE IF NOT EXISTS stop_tokens (
+  token_hash  text PRIMARY KEY,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS stop_tokens_user_idx ON stop_tokens (user_id);
+
 -- Match emails: "someone said you're their twin". Kept apart from users.contact, which is only ever
 -- shown to a confirmed twin; this address is never shown to anyone. Deleted with the card.
 -- source 'opt_in' = the person ticked the box (up to max_sends emails); 'contact_once' = added by

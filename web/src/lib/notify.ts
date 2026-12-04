@@ -19,10 +19,14 @@ import { matchEmail } from "./email-template";
  * - At most max_sends per person in total (3 for opt-ins, 1 for the one-off).
  * - Nothing about the other person is in the email: just how many are waiting and a button.
  * - The button carries a fresh sign-in token (the sessions table), so it opens the matches on any
- *   device. The same token is the stop link.
+ *   device. It works for EMAIL_SIGNIN_TTL_DAYS: an email can be forwarded or sit in an inbox for years.
+ * - The stop link has a token of its own (stop_tokens), which can only turn emails off. It also goes in
+ *   the List-Unsubscribe header, which mail providers read, so it must never sign anyone in.
  */
 
 export const MIN_GAP_HOURS = 20;
+/** How long a match email's sign-in button works. Opening it gives the browser a session that doesn't expire. */
+export const EMAIL_SIGNIN_TTL_DAYS = 7;
 export const OPT_IN_MAX_SENDS = 3;
 // Sends per run, so one run stays well inside the function time limit at the sender's rate limit.
 export const RUN_LIMIT = 50;
@@ -94,7 +98,7 @@ export async function runNotify(send: Sender, limit: number) {
     RETURNING n.user_id, n.email, n.source, due.prev_sent_at`;
 
   for (const c of claimed) {
-    const token = randomBytes(24).toString("base64url");
+    const links = newEmailLinks();
     try {
       const [info] = await sql<{ alias: string; campaign: string; twins: number; cousins: number }[]>`
         SELECT u.alias, u.campaign,
@@ -102,8 +106,8 @@ export async function runNotify(send: Sender, limit: number) {
           (SELECT count(*)::int FROM (${waitingOn(sql`u.id`, sql`AND c.kind = 'cousin'`)}) w) AS cousins
         FROM users u WHERE u.id = ${c.user_id}`;
       if (!info) continue; // the card was deleted since the claim, and its row with it
-      await sql`INSERT INTO sessions (token_hash, user_id) VALUES (${hashToken(token)}, ${c.user_id})`;
-      const unsubscribeUrl = `${PUBLIC_ORIGIN}/u/${token}`;
+      await saveEmailLinks(c.user_id, links);
+      const unsubscribeUrl = `${PUBLIC_ORIGIN}/u/${links.stop}`;
       await send({
         to: c.email,
         unsubscribeUrl,
@@ -113,7 +117,7 @@ export async function runNotify(send: Sender, limit: number) {
           cousins: info.cousins,
           once: c.source === "contact_once",
           perfect: false,
-          signInUrl: `${PUBLIC_ORIGIN}/r/${token}`,
+          signInUrl: `${PUBLIC_ORIGIN}/r/${links.signIn}`,
           stopUrl: unsubscribeUrl,
         }),
       });
@@ -123,7 +127,7 @@ export async function runNotify(send: Sender, limit: number) {
       console.error("match email failed", err);
       result.failed++;
       // Given back, so the next run tries again.
-      await sql`DELETE FROM sessions WHERE token_hash = ${hashToken(token)}`.catch(() => {});
+      await dropEmailLinks(links);
       await sql`
         UPDATE notify_emails SET sent_count = sent_count - 1, last_sent_at = ${c.prev_sent_at}
         WHERE user_id = ${c.user_id}`.catch(() => {});
@@ -174,13 +178,13 @@ export async function runPerfect(send: Sender, limit: number, pairs: PerfectPair
         AND (n.last_sent_at IS NULL OR n.last_sent_at < now() - make_interval(hours => ${MIN_GAP_HOURS}))
       RETURNING n.user_id, n.email, n.source, prev.last_sent_at AS prev_sent_at`;
     if (!c) continue;
-    const token = randomBytes(24).toString("base64url");
+    const links = newEmailLinks();
     try {
       const [info] = await sql<{ alias: string; campaign: string }[]>`
         SELECT alias, campaign FROM users WHERE id = ${c.user_id}`;
       if (!info) continue;
-      await sql`INSERT INTO sessions (token_hash, user_id) VALUES (${hashToken(token)}, ${c.user_id})`;
-      const unsubscribeUrl = `${PUBLIC_ORIGIN}/u/${token}`;
+      await saveEmailLinks(c.user_id, links);
+      const unsubscribeUrl = `${PUBLIC_ORIGIN}/u/${links.stop}`;
       await send({
         to: c.email,
         unsubscribeUrl,
@@ -190,7 +194,7 @@ export async function runPerfect(send: Sender, limit: number, pairs: PerfectPair
           cousins: 0,
           once: c.source === "contact_once",
           perfect: true,
-          signInUrl: `${PUBLIC_ORIGIN}/r/${token}`,
+          signInUrl: `${PUBLIC_ORIGIN}/r/${links.signIn}`,
           stopUrl: unsubscribeUrl,
         }),
       });
@@ -200,7 +204,7 @@ export async function runPerfect(send: Sender, limit: number, pairs: PerfectPair
     } catch (err) {
       console.error("perfect twin email failed", err);
       result.failed++;
-      await sql`DELETE FROM sessions WHERE token_hash = ${hashToken(token)}`.catch(() => {});
+      await dropEmailLinks(links);
       await sql`
         UPDATE notify_emails SET sent_count = sent_count - 1, last_sent_at = ${c.prev_sent_at}
         WHERE user_id = ${c.user_id}`.catch(() => {});
@@ -227,12 +231,48 @@ export async function sentToday() {
   return n;
 }
 
-/** "Stop emailing me", from the link in an email: the token is that email's sign-in token. */
+type EmailLinks = { signIn: string; stop: string };
+
+const newEmailLinks = (): EmailLinks => ({
+  signIn: randomBytes(24).toString("base64url"),
+  stop: randomBytes(24).toString("base64url"),
+});
+
+/** Stores one email's two tokens: a sign-in that expires, and a stop link that can't sign in. */
+async function saveEmailLinks(userId: string, links: EmailLinks) {
+  await sql.begin(async (tx) => {
+    // Expired email sign-ins are of no use to anyone, so each email clears them out.
+    await tx`DELETE FROM sessions WHERE expires_at < now()`;
+    await tx`
+      INSERT INTO sessions (token_hash, user_id, expires_at)
+      VALUES (${hashToken(links.signIn)}, ${userId}, now() + make_interval(days => ${EMAIL_SIGNIN_TTL_DAYS}))`;
+    await tx`INSERT INTO stop_tokens (token_hash, user_id) VALUES (${hashToken(links.stop)}, ${userId})`;
+  });
+}
+
+/** Undoes saveEmailLinks for an email that wasn't sent. */
+async function dropEmailLinks(links: EmailLinks) {
+  await sql`DELETE FROM sessions WHERE token_hash = ${hashToken(links.signIn)}`.catch(() => {});
+  await sql`DELETE FROM stop_tokens WHERE token_hash = ${hashToken(links.stop)}`.catch(() => {});
+}
+
+/**
+ * The card a stop link belongs to: its stop_tokens row, or, for emails sent before stop links had
+ * their own token, the email's sign-in token (a sessions row with no expiry).
+ */
+const stopLinkOwner = (token: string) => sql`
+  SELECT user_id FROM stop_tokens WHERE token_hash = ${hashToken(token)}
+  UNION ALL
+  SELECT user_id FROM sessions WHERE token_hash = ${hashToken(token)} AND expires_at IS NULL
+  LIMIT 1`;
+
+/** "Stop emailing me", from the link in an email or the mail app's unsubscribe button. */
 export async function stopByToken(token: string) {
   const [row] = await sql<{ campaign: string }[]>`
-    WITH gone AS (
-      DELETE FROM notify_emails n USING sessions s
-      WHERE s.token_hash = ${hashToken(token)} AND n.user_id = s.user_id
+    WITH owner AS (${stopLinkOwner(token)}),
+    gone AS (
+      DELETE FROM notify_emails n USING owner o
+      WHERE n.user_id = o.user_id
       RETURNING n.user_id
     )
     SELECT u.campaign FROM gone JOIN users u ON u.id = gone.user_id`;
@@ -240,8 +280,8 @@ export async function stopByToken(token: string) {
   return !!row;
 }
 
-/** Whether a stop link is real: its token is a sign-in token from a match email. */
+/** Whether a stop link is real. */
 export async function isEmailToken(token: string) {
-  const [row] = await sql`SELECT 1 FROM sessions WHERE token_hash = ${hashToken(token)}`;
+  const [row] = await stopLinkOwner(token);
   return !!row;
 }

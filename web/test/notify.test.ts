@@ -13,8 +13,9 @@ vi.mock("next/headers", () => ({
 }));
 
 const { sql } = await import("@/lib/db");
-const { SESSION_COOKIE, currentUser, hashToken, userForToken } = await import("@/lib/data");
-const { runNotify, runPerfect, saveNotifyEmail, stopByToken, getNotify, MIN_GAP_HOURS } = await import("@/lib/notify");
+const { SESSION_COOKIE, currentUser, hashToken, sessionTokenForLink, userForToken } = await import("@/lib/data");
+const { runNotify, runPerfect, saveNotifyEmail, stopByToken, isEmailToken, getNotify, MIN_GAP_HOURS, EMAIL_SIGNIN_TTL_DAYS } =
+  await import("@/lib/notify");
 const { submitProfiles } = await import("@/lib/submit");
 const { confirmPair, dismissPair } = await import("@/lib/pairs");
 const { matchEmail } = await import("@/lib/email-template");
@@ -166,6 +167,58 @@ describe("match emails", () => {
     expect(await stopByToken(tokenFrom(mine[0].unsubscribeUrl))).toBe(true);
     expect(await getNotify(me.id)).toBeNull();
     expect(await stopByToken("not-a-token")).toBe(false);
+  });
+
+  it("keeps the stop link apart from the sign-in, and lets the sign-in expire", async () => {
+    const [me, them] = [await makeUser(), await makeUser()];
+    await saveNotifyEmail(sql, me.id, "links@example.com", "direct");
+    await confirmPair(them.id, me.id, "direct");
+    const { sent, send } = collect();
+    await runNotify(send, 10);
+    const mail = sent.find((e) => e.to === "links@example.com")!;
+    const signIn = mail.text.match(/\/r\/([\w-]+)/)![1];
+    const stop = tokenFrom(mail.unsubscribeUrl);
+
+    // the stop link (also in List-Unsubscribe) can't sign in, and the sign-in can't stop emails
+    expect(stop).not.toBe(signIn);
+    expect(await userForToken(stop)).toBeNull();
+    expect(await sessionTokenForLink(stop)).toBeNull();
+    expect(await isEmailToken(signIn)).toBe(false);
+    expect(await isEmailToken(stop)).toBe(true);
+
+    // opening the email gives the browser a session of its own, which outlives the email's token
+    const cookie = await sessionTokenForLink(signIn);
+    expect(cookie).not.toBeNull();
+    expect(cookie).not.toBe(signIn);
+    const [s] = await sql`SELECT expires_at FROM sessions WHERE token_hash = ${hashToken(signIn)}`;
+    const days = (new Date(s.expires_at).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(EMAIL_SIGNIN_TTL_DAYS - 0.1);
+    expect(days).toBeLessThanOrEqual(EMAIL_SIGNIN_TTL_DAYS);
+
+    await sql`UPDATE sessions SET expires_at = now() - interval '1 second' WHERE token_hash = ${hashToken(signIn)}`;
+    expect(await userForToken(signIn)).toBeNull();
+    expect(await sessionTokenForLink(signIn)).toBeNull();
+    expect((await userForToken(cookie!))?.id).toBe(me.id);
+
+    // the stop link still works after the sign-in has expired
+    expect(await stopByToken(stop)).toBe(true);
+    expect(await getNotify(me.id)).toBeNull();
+  });
+
+  it("still stops emails from a link sent before stop links had their own token", async () => {
+    const me = await makeUser();
+    await saveNotifyEmail(sql, me.id, "old@example.com", "direct");
+    const old = randomBytes(12).toString("base64url");
+    await sql`INSERT INTO sessions (token_hash, user_id) VALUES (${hashToken(old)}, ${me.id})`;
+    expect(await isEmailToken(old)).toBe(true);
+    expect(await stopByToken(old)).toBe(true);
+    expect(await getNotify(me.id)).toBeNull();
+  });
+
+  it("a card's own private link stays the browser's session", async () => {
+    const me = await makeUser();
+    expect(await sessionTokenForLink(me.token)).toBe(me.token);
+    expect(await sessionTokenForLink("nope")).toBeNull();
   });
 
   it("editing the card while signed in from an email updates it instead of making a new one", async () => {
