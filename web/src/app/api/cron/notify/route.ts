@@ -1,5 +1,6 @@
 import { connection } from "next/server";
-import { RUN_LIMIT, runNotify, sentToday } from "@/lib/notify";
+import { RUN_LIMIT, runNotify, runPerfect, sentToday } from "@/lib/notify";
+import { findPerfectPairs } from "@/lib/stats";
 import { dailyLimit, emailConfigured, sendWithResend } from "@/lib/email";
 
 // RUN_LIMIT emails at Resend's rate, with room to spare.
@@ -18,7 +19,11 @@ export async function GET(req: Request) {
   }
   if (!emailConfigured()) return Response.json({ skipped: "email not configured" });
 
-  const left = dailyLimit() - (await sentToday());
-  const result = await runNotify(sendWithResend, Math.min(RUN_LIMIT, left));
-  return Response.json({ ...result, leftToday: Math.max(0, left - result.sent) });
+  const left = Math.min(RUN_LIMIT, dailyLimit() - (await sentToday()));
+  // Perfect twins first: nobody's yes will ever announce them. If finding them fails (it has a
+  // statement timeout), this run just sends the yes emails.
+  const pairs = left > 0 ? await findPerfectPairs().catch((err) => (console.error("perfect pairs failed", err), [])) : [];
+  const perfect = await runPerfect(sendWithResend, left, pairs);
+  const yes = await runNotify(sendWithResend, left - perfect.sent);
+  return Response.json({ perfect, yes });
 }

@@ -14,7 +14,7 @@ vi.mock("next/headers", () => ({
 
 const { sql } = await import("@/lib/db");
 const { SESSION_COOKIE, currentUser, hashToken, userForToken } = await import("@/lib/data");
-const { runNotify, saveNotifyEmail, stopByToken, getNotify, MIN_GAP_HOURS } = await import("@/lib/notify");
+const { runNotify, runPerfect, saveNotifyEmail, stopByToken, getNotify, MIN_GAP_HOURS } = await import("@/lib/notify");
 const { submitProfiles } = await import("@/lib/submit");
 const { confirmPair, dismissPair } = await import("@/lib/pairs");
 const { matchEmail } = await import("@/lib/email-template");
@@ -191,8 +191,44 @@ describe("match emails", () => {
     expect(await getNotify(me.id)).toBeNull();
   });
 
+  it("announces a perfect twin once, to each side that hasn't answered, before any yes", async () => {
+    const [a, b, c] = [await makeUser(), await makeUser(), await makeUser()];
+    await saveNotifyEmail(sql, a.id, "pa@example.com", "direct");
+    await saveNotifyEmail(sql, b.id, "pb@example.com", "direct");
+    await saveNotifyEmail(sql, c.id, "pc@example.com", "direct");
+    const pairs = [
+      { a: a.id, b: b.id, met: false, twoWay: true },
+      { a: a.id, b: c.id, met: false, twoWay: false }, // one-way: not announced
+    ];
+
+    const { sent, send } = collect();
+    expect(await runPerfect(send, 10, pairs)).toEqual({ sent: 2, failed: 0 });
+    const mine = sent.filter((e) => e.to.startsWith("p")).map((e) => e.to).sort();
+    expect(mine).toEqual(["pa@example.com", "pb@example.com"]);
+    expect(sent[0].subject).toBe("We found your perfect audio twin 💯");
+    expect(sent[0].text).toContain("Neither of you has said yes yet.");
+
+    // never the same twin twice, even after the daily gap
+    await sql`UPDATE notify_emails SET last_sent_at = now() - interval '2 days' WHERE user_id IN (${a.id}, ${b.id})`;
+    const again = collect();
+    expect((await runPerfect(again.send, 10, pairs)).sent).toBe(0);
+  });
+
+  it("skips a perfect twin someone already said yes to, and met pairs", async () => {
+    const [a, b, c, d] = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+    for (const [u, e] of [[a, "qa"], [b, "qb"], [c, "qc"], [d, "qd"]] as const)
+      await saveNotifyEmail(sql, u.id, `${e}@example.com`, "direct");
+    await confirmPair(a.id, b.id, "direct"); // a said yes: only b still needs telling
+    const { sent, send } = collect();
+    await runPerfect(send, 10, [
+      { a: a.id, b: b.id, met: false, twoWay: true },
+      { a: c.id, b: d.id, met: true, twoWay: true },
+    ]);
+    expect(sent.filter((e) => e.to.startsWith("q")).map((e) => e.to)).toEqual(["qb@example.com"]);
+  });
+
   it("escapes the nickname in the email", () => {
-    const e = matchEmail({ alias: "<b>x</b>", twins: 2, cousins: 1, once: false, signInUrl: "https://s/r/t", stopUrl: "https://s/u/t" });
+    const e = matchEmail({ alias: "<b>x</b>", twins: 2, cousins: 1, once: false, perfect: false, signInUrl: "https://s/r/t", stopUrl: "https://s/u/t" });
     expect(e.subject).toBe("2 people think you could be their audio twin 🎧");
     expect(e.html).toContain("&lt;b&gt;x&lt;/b&gt;");
     expect(e.html).not.toContain("<b>x</b>");
