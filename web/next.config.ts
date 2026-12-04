@@ -9,9 +9,11 @@ const nextConfig: NextConfig = {
       {
         // The old vercel.app address forwards to the custom domain, keeping the path and query
         // (so ?ref= share links still count). Preview deployments use other hosts and are untouched.
-        source: "/:path*",
+        // Except /migrate (exactly): the old host's session cookie only reaches the old host, so that
+        // route runs there to move a card saved before the move (src/app/migrate/route.ts).
+        source: "/:path((?!migrate$).*)",
         has: [{ type: "host", value: "audio-twin.vercel.app" }],
-        destination: "https://www.audiotwinapp.com/:path*",
+        destination: "https://www.audiotwinapp.com/:path",
         permanent: true,
       },
     ];

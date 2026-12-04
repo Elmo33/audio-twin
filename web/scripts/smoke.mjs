@@ -5,6 +5,8 @@
 //
 // Env:
 //   SMOKE_BASE_URL   site to check (default: https://www.audiotwinapp.com, or the first argument)
+//   SMOKE_LEGACY_URL old address that should forward to it (default: https://audio-twin.vercel.app
+//                    when checking production; set to an empty string to skip those checks)
 //   EXPECT_COMMIT    full git SHA the deployment should report; the run waits (up to
 //                    COMMIT_WAIT_SECONDS) for /api/health to report it before checking the rest
 //   COMMIT_WAIT_SECONDS  default 180
@@ -15,6 +17,8 @@ import { appendFileSync } from "node:fs";
 const BASE = (process.argv[2] ?? process.env.SMOKE_BASE_URL ?? "https://www.audiotwinapp.com").replace(/\/+$/, "");
 const EXPECT_COMMIT = process.env.EXPECT_COMMIT?.trim() || null;
 const COMMIT_WAIT_MS = Number(process.env.COMMIT_WAIT_SECONDS ?? 180) * 1000;
+const PRODUCTION = "https://www.audiotwinapp.com";
+const LEGACY = (process.env.SMOKE_LEGACY_URL ?? (BASE === PRODUCTION ? "https://audio-twin.vercel.app" : "")).replace(/\/+$/, "");
 const TIMEOUT_MS = 15_000;
 const SLOW_MS = 5_000;
 const UA = "AudioTwinSmoke/1.0 (+https://github.com/Elmo33/audio-twin)";
@@ -47,6 +51,48 @@ const json = (body) => {
 function expect(cond, message) {
   if (!cond) throw new Error(message);
 }
+
+// The old host, without following redirects: the hop itself is what's checked.
+async function legacy(path) {
+  const started = Date.now();
+  const res = await fetch(`${LEGACY}${path}`, {
+    redirect: "manual",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    headers: { "User-Agent": UA },
+  });
+  await res.arrayBuffer();
+  return { res, body: "", ms: Date.now() - started };
+}
+
+const legacyChecks = !LEGACY
+  ? []
+  : [
+      ...[
+        ["/", "/"],
+        ["/matches?ref=smoke", "/matches?ref=smoke"],
+        ["/r/smoke-not-a-token", "/r/smoke-not-a-token"],
+      ].map(([path, to]) => ({
+        name: `old host ${path} forwards (308, path and query kept)`,
+        fetch: () => legacy(path),
+        verify({ res }) {
+          expect(res.status === 308, `status ${res.status}`);
+          expect(res.headers.get("location") === `${BASE}${to}`, `location ${res.headers.get("location")}`);
+        },
+      })),
+      {
+        // Runs on the old host so its session cookie arrives (src/app/migrate/route.ts). Without one it
+        // must still land somewhere useful, and never be cached or leak a referrer.
+        name: "old host /migrate without a card goes to /matches, uncached",
+        fetch: () => legacy("/migrate"),
+        verify({ res }) {
+          expect(res.status === 307, `status ${res.status} (308 means the catch-all redirect swallowed /migrate)`);
+          expect(res.headers.get("location") === `${BASE}/matches`, `location ${res.headers.get("location")}`);
+          expect(res.headers.get("cache-control") === "private, no-store", `cache-control ${res.headers.get("cache-control")}`);
+          expect(res.headers.get("referrer-policy") === "no-referrer", `referrer-policy ${res.headers.get("referrer-policy")}`);
+          expect(/\bcookie\b/i.test(res.headers.get("vary") ?? ""), `vary ${res.headers.get("vary")}`);
+        },
+      },
+    ];
 
 const checks = [
   {
@@ -133,6 +179,7 @@ const checks = [
       expect(res.status === 403, `expected 403, got ${res.status}`);
     },
   },
+  ...legacyChecks,
 ];
 
 async function waitForCommit() {
@@ -157,7 +204,7 @@ async function run(check) {
   // One retry: a single cold start or network blip shouldn't page anyone or roll back a deploy.
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      const result = await request(check.path, check.init);
+      const result = check.fetch ? await check.fetch() : await request(check.path, check.init);
       await check.verify(result);
       return { ok: true, ms: result.ms, attempt };
     } catch (e) {

@@ -392,6 +392,9 @@ const copy = {
   matches: {
     noSearchTitle: "No search yet",
     noSearchBody: "Copy your Audio Twin card first. Already did it on another device? Use your private link.",
+    legacyTitle: "Made your card on audio-twin.vercel.app?",
+    legacyBody: "Our address changed, and your browser kept your card at the old one. Bring it over in one click.",
+    legacyCta: "Bring my card over",
     title: "Twin Matches",
     summary: "twins: {twins} · possible: {possible} · twin's card: {city}",
     bestLabel: "best match",

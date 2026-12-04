@@ -3,6 +3,14 @@ export const PUBLIC_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.a
 
 export const PUBLIC_HOST = new URL(PUBLIC_ORIGIN).host;
 
+/**
+ * Where the site lived before the custom domain. next.config.ts forwards it to PUBLIC_ORIGIN, except
+ * for /migrate, which moves a card saved there (its cookie stays on this host) over to the new one.
+ */
+export const LEGACY_HOST = "audio-twin.vercel.app";
+
+export const LEGACY_ORIGIN = `https://${LEGACY_HOST}`;
+
 /** The project's X account handle, without the @. The footer link only renders once this is set. */
 export const X_HANDLE: string | null = "AudioTwinApp";
 

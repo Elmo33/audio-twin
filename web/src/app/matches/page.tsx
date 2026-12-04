@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { navigation } from "next/cache";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
+import { LEGACY_ORIGIN } from "@/lib/site";
 import { COUSIN_MIN_RATIO } from "@/lib/match";
 import { getMatchStats } from "@/lib/stats";
 import { Avatar } from "@/components/Avatar";
@@ -50,6 +51,15 @@ async function Matches() {
         <Link href="/find" className="btn-primary">
           {t.landing.cta}
         </Link>
+        {/* Cards saved before the domain move: the cookie only reaches the old host (app/migrate/route.ts).
+            A plain link to a URL the catch-all 308 never covered, so a cached redirect can't swallow it. */}
+        <div className="mt-4 flex flex-col items-center gap-3 border-t border-white/10 pt-6">
+          <p className="font-bold">{t.matches.legacyTitle}</p>
+          <p className="text-sm text-muted">{t.matches.legacyBody}</p>
+          <a href={`${LEGACY_ORIGIN}/migrate`} rel="nofollow" className="btn-ghost">
+            {t.matches.legacyCta}
+          </a>
+        </div>
       </div>
     );
   }

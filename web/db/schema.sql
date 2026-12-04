@@ -221,3 +221,13 @@ CREATE TABLE IF NOT EXISTS reports (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS reports_created_idx ON reports (created_at);
+
+-- One-time hand-offs from the old audio-twin.vercel.app address to the custom domain (/migrate). The
+-- browser only sends the old host's twin_token cookie to the old host, so /migrate there swaps it for
+-- one of these and the custom domain redeems it for a fresh sessions row. Single-use and short-lived,
+-- so the card's real token never travels in a URL. Expired rows are cleared on the next mint.
+CREATE TABLE IF NOT EXISTS handoffs (
+  token_hash  text PRIMARY KEY,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at  timestamptz NOT NULL
+);
