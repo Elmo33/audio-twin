@@ -47,11 +47,11 @@ export function SaveLinkBanner({ path }: { path: string }) {
 
   const m = t.matches;
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-[#ff6ad5]/40 bg-[#ff6ad5]/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-xl border border-white/15 bg-black/25 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="min-w-0 flex-1 text-sm">
         <span className="font-bold">{m.saveLinkTitle}</span> {m.saveLinkBody}
       </p>
-      <button type="button" onClick={copy} className="btn-primary shrink-0 self-start px-4 py-2 text-sm sm:self-auto">
+      <button type="button" onClick={copy} className="btn-ghost shrink-0 self-start px-4 py-2 text-sm sm:self-auto">
         <span aria-live="polite">{done ? m.copied : m.copyPrivate}</span>
       </button>
     </div>
