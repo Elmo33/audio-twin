@@ -124,17 +124,21 @@ function roughly(n: number) {
 
 /**
  * "Is it real?": how many pairs of people match on 9, 8 and 7 of the 9 things a card can match, next to
- * what fake cards get by chance (lib/proof.ts). Only the top of the scale: below 7, real and fake cards
+ * what fake cards get by chance (lib/proof.ts), each split into pairs that are on each other's cards
+ * and one-way pairs (most of Spotify's twins). Only the top of the scale: below 7, real and fake cards
  * look the same, which is the point of showing the top. Hidden until the cron has stored numbers and
  * there are enough at 8 or 9 to be worth showing.
  */
 async function Proof({ t }: { t: Dict }) {
   const p = await getProof();
   if (!p || p.pairs9 + p.pairs8 < STATS_MIN_SHOWN) return null;
+  // Numbers stored before the both-ways split have no both*: show the rows without it until the cron
+  // refills them (within the hour).
+  const split = typeof p.both9 === "number";
   const rows = [
-    { score: 9, n: p.pairs9 },
-    { score: 8, n: p.pairs8 },
-    { score: 7, n: p.pairs7 },
+    { score: 9, n: p.pairs9, both: p.both9 },
+    { score: 8, n: p.pairs8, both: p.both8 },
+    { score: 7, n: p.pairs7, both: p.both7 },
   ];
   return (
     <section
@@ -151,7 +155,7 @@ async function Proof({ t }: { t: Dict }) {
       </h2>
       <p className="mt-2 max-w-2xl text-muted">{t.landing.proofBody}</p>
       <ul className="mt-5 space-y-2.5">
-        {rows.map(({ score, n }) => (
+        {rows.map(({ score, n, both }) => (
           <li
             key={score}
             className={`flex items-center gap-3 rounded-xl px-4 py-3 sm:gap-5 sm:px-5 ${
@@ -164,10 +168,17 @@ async function Proof({ t }: { t: Dict }) {
                 {score}/{PROOF_FIELDS}
               </span>
             </span>
-            <span aria-hidden className="flex flex-1 gap-1 sm:gap-1.5">
-              {Array.from({ length: PROOF_FIELDS }, (_, i) => (
-                <span key={i} className={`h-2.5 w-2.5 rounded-full sm:h-3.5 sm:w-3.5 ${i < score ? "bg-accent" : "bg-white/15"}`} />
-              ))}
+            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span aria-hidden className="flex gap-1 sm:gap-1.5">
+                {Array.from({ length: PROOF_FIELDS }, (_, i) => (
+                  <span key={i} className={`h-2.5 w-2.5 rounded-full sm:h-3.5 sm:w-3.5 ${i < score ? "bg-accent" : "bg-white/15"}`} />
+                ))}
+              </span>
+              {split && (
+                <span className="text-xs text-muted">
+                  {fmt(t.landing.proofSplit, { both: both.toLocaleString(), one: (n - both).toLocaleString() })}
+                </span>
+              )}
             </span>
             <span className="shrink-0 text-right">
               <span className="text-xl font-black sm:text-2xl">{n.toLocaleString()}</span>{" "}

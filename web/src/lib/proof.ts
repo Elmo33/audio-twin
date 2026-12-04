@@ -3,6 +3,7 @@ import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import type postgres from "postgres";
 import { sql } from "./db";
+import { RADIUS_KM } from "./match";
 import { longClient } from "./stats";
 
 /**
@@ -15,12 +16,26 @@ import { longClient } from "./stats";
  * The control: the same check with every card's star sign flipped to the opposite one. Those pairs
  * only line up by coincidence, so they show what chance alone gets you. Pairs at 8 or 9 out of 9
  * come from real cards and (as of Dec 2026) never from the flipped ones.
+ *
+ * Each pair is also split by way: "both ways" when each card describes the other person (city, age,
+ * star sign, by the site's rule), else one-way (B is on A's card, but B's card shows someone else).
+ * The music three compare the two cards, so a one-way pair only scores on them when the two people
+ * share taste anyway: one-way pairs are rarer at the top (Dec 2026: 1 of 13 at 9, 8 of 30 at 8) but
+ * still face the same fake-card control.
+ *
+ * Why there's no separate one-way scale on just the 6 things a card can check against the other
+ * person: on those alone, fake cards match nearly as often as real ones (Dec 2026: 281 against 375 at
+ * 6 of 6, in ~1.2 million tries each), so it would prove nothing.
  */
 export type ProofStats = {
-  /** distinct pairs of people whose best score is 9, 8 and 7 out of 9 */
+  /** distinct pairs of people (accounts sharing a contact are one person) whose best score is 9, 8 and 7 out of 9 */
   pairs9: number;
   pairs8: number;
   pairs7: number;
+  /** of those, pairs where each person is on the other's card; the rest are one-way */
+  both9: number;
+  both8: number;
+  both7: number;
   /** flipped-sign comparisons made, and how many of them reached 8 or 9 */
   decoyTries: number;
   decoy8plus: number;
@@ -37,7 +52,16 @@ const PROOF_MAX_AGE = "23 hours";
 async function computeProof(db: postgres.Sql): Promise<ProofStats> {
   // artist_key (schema.sql) lowercases and strips spaces and punctuation, so "Bon Iver" = "bon iver".
   const [row] = await db<
-    { pairs9: string; pairs8: string; pairs7: string; decoy_tries: string; decoy8plus: string }[]
+    {
+      pairs9: string;
+      pairs8: string;
+      pairs7: string;
+      both9: string;
+      both8: string;
+      both7: string;
+      decoy_tries: string;
+      decoy8plus: string;
+    }[]
   >`
     WITH signs(s, i) AS (VALUES ('Aries',0),('Taurus',1),('Gemini',2),('Cancer',3),('Leo',4),('Virgo',5),
       ('Libra',6),('Scorpio',7),('Sagittarius',8),('Capricorn',9),('Aquarius',10),('Pisces',11)),
@@ -66,20 +90,57 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
     -- A pair can be found from either person's card: count it once, at its better score.
     best AS (
       SELECT least(a, b) AS x, greatest(a, b) AS y, max(n) AS n FROM sc WHERE NOT decoy AND n >= 7 GROUP BY 1, 2),
+    -- Both ways: each card describes the other person by the site's own rule (lib/match.ts): within
+    -- RADIUS_KM, age within a year, same star sign, blanks skipped. Only run on the few pairs left.
+    tagged AS (
+      SELECT b.x, b.y, b.n, (
+        SELECT bool_and(coalesce(ST_DWithin(cc.geog, cs.geog, ${RADIUS_KM * 1000}::float8), false)
+          AND coalesce(abs(c.age - s.age) <= 1, true) AND coalesce(c.star_sign = s.star_sign, true))
+        FROM (VALUES (b.x, b.y), (b.y, b.x)) v(card_of, self_of)
+        JOIN profiles c ON c.user_id = v.card_of AND c.kind = 'twin'
+        JOIN profiles s ON s.user_id = v.self_of AND s.kind = 'me'
+        LEFT JOIN cities cc ON cc.id = c.city_id
+        LEFT JOIN cities cs ON cs.id = s.city_id) AS mutual
+      FROM best b),
+    -- Count people, not accounts: accounts with the same contact are one person (people re-submit, and
+    -- some fill in both sides of a pair), and a pair of one person's own accounts is dropped. No contact
+    -- = the account alone. Accounts sharing a typed nickname aren't merged: many are just first names.
+    keyed AS (
+      SELECT tg.n, tg.mutual,
+        coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
+        coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky
+      FROM tagged tg JOIN users ux ON ux.id = tg.x JOIN users uy ON uy.id = tg.y),
+    people AS (
+      SELECT least(kx, ky), greatest(kx, ky), max(n) AS n, bool_or(mutual) AS mutual
+      FROM keyed WHERE kx <> ky GROUP BY 1, 2),
     decoys AS (
-      SELECT count(*) AS tries, count(DISTINCT (least(a, b), greatest(a, b))) FILTER (WHERE n >= 8) AS hi
-      FROM sc WHERE decoy)
+      SELECT count(*) AS tries FROM sc WHERE decoy),
+    -- The fake cards get the same people rule, so the two sides stay comparable.
+    decoy_hi AS (
+      SELECT count(DISTINCT (least(k.kx, k.ky), greatest(k.kx, k.ky))) AS hi
+      FROM sc
+      JOIN users ux ON ux.id = sc.a JOIN users uy ON uy.id = sc.b
+      CROSS JOIN LATERAL (SELECT
+        coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
+        coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky) k
+      WHERE sc.decoy AND sc.n >= 8 AND k.kx <> k.ky)
     SELECT
-      (SELECT count(*) FROM best WHERE n = 9) AS pairs9,
-      (SELECT count(*) FROM best WHERE n = 8) AS pairs8,
-      (SELECT count(*) FROM best WHERE n = 7) AS pairs7,
+      (SELECT count(*) FROM people WHERE n = 9) AS pairs9,
+      (SELECT count(*) FROM people WHERE n = 8) AS pairs8,
+      (SELECT count(*) FROM people WHERE n = 7) AS pairs7,
+      (SELECT count(*) FROM people WHERE n = 9 AND mutual) AS both9,
+      (SELECT count(*) FROM people WHERE n = 8 AND mutual) AS both8,
+      (SELECT count(*) FROM people WHERE n = 7 AND mutual) AS both7,
       decoys.tries AS decoy_tries,
-      decoys.hi AS decoy8plus
-    FROM decoys`;
+      decoy_hi.hi AS decoy8plus
+    FROM decoys, decoy_hi`;
   return {
     pairs9: Number(row.pairs9),
     pairs8: Number(row.pairs8),
     pairs7: Number(row.pairs7),
+    both9: Number(row.both9),
+    both8: Number(row.both8),
+    both7: Number(row.both7),
     decoyTries: Number(row.decoy_tries),
     decoy8plus: Number(row.decoy8plus),
   };
@@ -91,7 +152,10 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
  * the hour after a deploy and then refresh about once a day.
  */
 export async function saveProofIfStale(): Promise<ProofStats | null> {
-  const [fresh] = await sql`SELECT 1 FROM proof_stats WHERE id = 1 AND computed_at > now() - ${PROOF_MAX_AGE}::interval`;
+  // Numbers stored before the both-ways split count as stale, so a deploy fills it in within the hour.
+  const [fresh] = await sql`
+    SELECT 1 FROM proof_stats
+    WHERE id = 1 AND computed_at > now() - ${PROOF_MAX_AGE}::interval AND stats ? 'both9'`;
   if (fresh) return null;
   const db = longClient(PROOF_TIMEOUT_SEC);
   try {
