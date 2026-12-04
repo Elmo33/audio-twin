@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 
 /**
@@ -30,4 +31,16 @@ export function ipBucket(raw: string): string {
   if (n.slice(0, 5).every((x) => x === 0) && n[5] === 0xffff)
     return [n[6] >> 8, n[6] & 255, n[7] >> 8, n[7] & 255].join(".");
   return n.slice(0, 4).map((x) => x.toString(16)).join(":") + "::/64";
+}
+
+/**
+ * The stored form of a network (ipBucket) for rate limiting: an HMAC keyed with IP_HASH_SECRET. A
+ * plain SHA-256 isn't one-way for IPs, since all of IPv4 can be hashed in minutes, so without the
+ * secret a copy of the database must not give the addresses back. Not hashToken: sign-in tokens are
+ * random and long, and their stored hashes must keep matching.
+ */
+export function hashIp(bucket: string): string {
+  const secret = process.env.IP_HASH_SECRET;
+  if (!secret && process.env.VERCEL_ENV === "production") throw new Error("IP_HASH_SECRET is not set");
+  return createHmac("sha256", secret ?? "dev-only").update(bucket).digest("hex");
 }

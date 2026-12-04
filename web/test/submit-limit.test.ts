@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { ipBucket } from "@/lib/ip";
+import { hashIp, ipBucket } from "@/lib/ip";
 import type { Submission } from "@/lib/types";
 
 // submitProfiles reads the client address and cookies from the request. Each test sets its own.
@@ -61,7 +61,7 @@ const buckets = new Set<string>();
 function newVisitor(ip: string) {
   req.ip = ip;
   req.cookies = new Map();
-  buckets.add(hashToken(ipBucket(ip)));
+  buckets.add(hashIp(ipBucket(ip)));
 }
 const users = async () => {
   const [{ n }] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE alias = ${ALIAS}`;
@@ -81,7 +81,7 @@ const cardsToday = async () => {
 };
 const counted = async (ip: string) => {
   const [row] = await sql<{ count: number }[]>`
-    SELECT count FROM rate_limits WHERE key = ${`submit:${hashToken(ipBucket(ip))}`}`;
+    SELECT count FROM rate_limits WHERE key = ${`submit:${hashIp(ipBucket(ip))}`}`;
   return row?.count ?? 0;
 };
 
@@ -297,5 +297,19 @@ describe("new-card rate limit", () => {
       expect(await submitProfiles(keyed("short"))).toBeNull();
       expect(await users()).toBe(before + 2);
     });
+  });
+});
+
+describe("hashIp", () => {
+  it("is keyed: the same network hashes differently under another secret, and never as plain SHA-256", async () => {
+    const { createHash } = await import("node:crypto");
+    const before = process.env.IP_HASH_SECRET;
+    process.env.IP_HASH_SECRET = "one";
+    const a = hashIp("203.0.113.7");
+    process.env.IP_HASH_SECRET = "two";
+    const b = hashIp("203.0.113.7");
+    process.env.IP_HASH_SECRET = before;
+    expect(a).not.toBe(b);
+    expect(a).not.toBe(createHash("sha256").update("203.0.113.7").digest("hex"));
   });
 });

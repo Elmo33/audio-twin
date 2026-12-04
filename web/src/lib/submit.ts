@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { sql } from "@/lib/db";
 import { SESSION_COOKIE, SESSION_FLAG_COOKIE, atLimit, currentUser, forgetCandidates, hashToken, rateLimited } from "@/lib/data";
-import { ipBucket } from "@/lib/ip";
+import { hashIp, ipBucket } from "@/lib/ip";
 import { increment } from "@/lib/analytics";
 import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
 import { MIN_AGE, SUBMIT_KEY, cleanEmail, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
@@ -74,7 +74,7 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
   let limitKey: string | null = null;
   if (!existing) {
     const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
-    const bucket = hashToken(ipBucket(ip));
+    const bucket = hashIp(ipBucket(ip));
     limitKey = `submit:${bucket}`;
     if (await rateLimited(sql, `submit:try:${bucket}`, ATTEMPT_LIMIT, SUBMIT_WINDOW_SEC)) return { error: "rate_limited" };
     // Turns a flood away before any work. The count itself is taken below, with the save.

@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "@/lib/db";
-import { hashToken, rateLimited } from "@/lib/data";
-import { ipBucket } from "@/lib/ip";
+import { rateLimited } from "@/lib/data";
+import { hashIp, ipBucket } from "@/lib/ip";
 import { cleanEmail, cleanString } from "@/lib/validate";
 
 // Reports per network per hour: plenty for a real problem, too few to fill the table.
@@ -35,7 +35,7 @@ export async function saveFeedback(input: unknown, ip: string, userId: string | 
   const ref = cleanString(r.ref, 64);
   const userAgent = cleanString(r.userAgent, 300);
 
-  if (await rateLimited(sql, `feedback:${hashToken(ipBucket(ip))}`, FEEDBACK_LIMIT, FEEDBACK_WINDOW_SEC))
+  if (await rateLimited(sql, `feedback:${hashIp(ipBucket(ip))}`, FEEDBACK_LIMIT, FEEDBACK_WINDOW_SEC))
     return "rate_limited";
 
   await sql`DELETE FROM reports WHERE created_at < now() - make_interval(days => ${FEEDBACK_RETENTION_DAYS})`;
