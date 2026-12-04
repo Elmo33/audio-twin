@@ -459,7 +459,7 @@ const copy = {
       "It's the only way back to your card from another device or browser. Keep it to yourself — anyone with it can see your matches.",
     copyPrivate: "Copy my private link",
     saveLinkTitle: "Save your link.",
-    saveLinkBody: "There's no account: this link is the only way back to your matches on another phone or browser.",
+    saveLinkBody: "There's no account: this link is the only way back to your matches on another phone or browser. (Lost it? Don't worry: enter your Wrapped again and you'll get the same matches, you'll just have to answer them again.)",
     copied: "Copied!",
     edit: "Edit my answers",
     delete: "Delete my data",
