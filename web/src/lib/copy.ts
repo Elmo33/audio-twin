@@ -357,7 +357,7 @@ const copy = {
     noSearchBody: "Copy your Audio Twin card first. Already did it on another device? Use your private link.",
     playlist: "Playlist",
     title: "Twin Matches",
-    summary: "{twins} twins · {possible} possible · twin's card: {city}",
+    summary: "twins: {twins} · possible: {possible} · twin's card: {city}",
     bestLabel: "best match",
     spotlightTwin: "Looks like your twin 🎉",
     spotlightTwinBody: "A twin card fits them on everything it shows, and your cards share music. Open it and confirm it's them.",
@@ -378,6 +378,9 @@ const copy = {
     twins: "Twins",
     perfect: "Perfect twins 💯",
     perfectTag: "💯 perfect twin",
+    weakToggle: "Show {n} weaker matches (under 50%)",
+    weakToggleOne: "Show 1 weaker match (under 50%)",
+    bestWeak: "under 50%",
     spotlightPerfect: "Perfect twin 💯",
     spotlightPerfectBody:
       "Each of your cards describes the other and you share music: you matched both ways. Fewer than 1 in 100 confirmed twins do. Open it and confirm.",
