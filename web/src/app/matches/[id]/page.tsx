@@ -4,6 +4,7 @@ import { navigation } from "next/cache";
 import { notFound } from "next/navigation";
 import { confirmCousin, confirmTwin, notMyTwin } from "../../actions";
 import { Avatar } from "@/components/Avatar";
+import { ShareStory } from "@/components/ShareStory";
 import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
 import { fieldDetail } from "@/lib/format";
 import { fmt, t, type Dict } from "@/lib/copy";
@@ -149,6 +150,8 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
             </form>
           )}
         </section>
+
+        {both && <ShareStory />}
 
         <Link href="/matches" className="inline-block rounded text-sm font-bold text-muted hover:text-white">
           {t.detail.back}
