@@ -50,6 +50,11 @@ export default function Privacy() {
             matching works.
           </li>
           <li>
+            <b>Story sign-ups (optional, 18+):</b> if you and your twin have both confirmed and you tell us you&apos;re
+            up for sharing your story, the email you leave for that and which match it&apos;s about. We use it only
+            to get in touch about featuring your story, and nothing is posted without your OK.
+          </li>
+          <li>
             <b>Missing city reports:</b> if you tell us a town is missing from the search, we keep the town, country and
             region you typed and how many people reported it, not who did.
           </li>
@@ -66,6 +71,7 @@ export default function Privacy() {
       <Section title="Why, and on what legal basis">
         <ul>
           <li>Your answers and contact details: to find your audio twin, or an &quot;audio cousin&quot; if you both choose that, based on your consent (GDPR Art. 6(1)(a)).</li>
+          <li>Story sign-ups: to get in touch about featuring your story, based on your consent (Art. 6(1)(a)).</li>
           <li>
             Match emails: to tell you when someone is waiting on your answer or we find your twin, based on your consent (Art. 6(1)(a)). You
             can withdraw it any time with the link in each email or on your matches page.

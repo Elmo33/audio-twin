@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
-import { SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, isPerfectMatch, refreshCandidates } from "@/lib/data";
+import { SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, findCandidates, isPerfectMatch, refreshCandidates } from "@/lib/data";
 import { OLD_ADULT_FLAG, PARTNER_FLAG } from "@/lib/session-flag";
 import { increment, isClientEvent } from "@/lib/analytics";
 import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
@@ -75,6 +75,36 @@ export async function setMatchEmails(_prev: NotifyState, form: FormData): Promis
   }
   refresh();
   return null;
+}
+
+export type StoryState = { error?: "invalid" | "failed"; saved?: string } | null;
+
+/**
+ * "We're up for sharing our story", from a confirmed match: keeps an email, given for that purpose
+ * only, so the owner can get in touch. 18+ and only once both have confirmed each other.
+ */
+export async function shareStory(otherId: string, _prev: StoryState, form: FormData): Promise<StoryState> {
+  const user = await currentUser();
+  if (!user || !user.is_adult || !UUID.test(otherId)) return { error: "failed" };
+  const email = cleanEmail(form.get("email"));
+  if (!email) return { error: "invalid" };
+  try {
+    const [a, b] = user.id < otherId ? [user.id, otherId] : [otherId, user.id];
+    const [pair] = await sql`SELECT 1 FROM confirmed_pairs WHERE user_a = ${a} AND user_b = ${b}`;
+    if (!pair) return { error: "failed" };
+    const perfect = (await findCandidates(user)).find((c) => c.id === otherId)?.result.perfect ?? false;
+    const [row] = await sql<{ campaign: string; inserted: boolean }[]>`
+      WITH up AS (
+        INSERT INTO story_optins (user_id, other_id, email, perfect) VALUES (${user.id}, ${otherId}, ${email}, ${perfect})
+        ON CONFLICT (user_id, other_id) DO UPDATE SET email = EXCLUDED.email
+        RETURNING (xmax = 0) AS inserted)
+      SELECT u.campaign, up.inserted FROM up, users u WHERE u.id = ${user.id}`;
+    if (row?.inserted) await increment(sql, "story_optin", row.campaign);
+  } catch (err) {
+    console.error("saving story opt-in failed", err);
+    return { error: "failed" };
+  }
+  return { saved: email };
 }
 
 export async function deleteMe() {
