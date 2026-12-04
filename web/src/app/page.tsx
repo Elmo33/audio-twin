@@ -138,7 +138,15 @@ async function Proof({ t }: { t: Dict }) {
     { score: 7, n: p.pairs7 },
   ];
   return (
-    <section className="rounded-2xl bg-elevated p-5 sm:p-8" aria-labelledby="proof-title">
+    <section
+      className="rounded-2xl bg-elevated p-5 sm:p-8"
+      // The same purple and green glows as the "is it real?" post, so the two read as one thing.
+      style={{
+        backgroundImage:
+          "radial-gradient(70% 60% at 100% 0%, rgb(123 47 247 / 0.55), transparent 70%), radial-gradient(60% 55% at 0% 100%, rgb(30 215 96 / 0.22), transparent 70%)",
+      }}
+      aria-labelledby="proof-title"
+    >
       <h2 id="proof-title" className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">
         {t.landing.proofTitle}
       </h2>
