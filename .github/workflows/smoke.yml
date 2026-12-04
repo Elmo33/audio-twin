@@ -1,0 +1,127 @@
+name: Production smoke test
+
+# Read-only checks against https://www.audiotwinapp.com (web/scripts/smoke.mjs):
+#   - after every production deploy: waits until the new commit is live, checks it, and rolls back
+#     to the previous deployment if it's broken
+#   - every 15 minutes: catches what breaks without a deploy (DB, keys, provider outages)
+#   - manually, from the Actions tab
+# A failure opens (or comments on) an issue labelled `smoke-failure`; the next passing run closes it.
+#
+# Setup: add a repository secret VERCEL_TOKEN (vercel.com/account/tokens, scoped to the twins24
+# team). Without it everything still runs, but a broken deploy is only reported, not rolled back.
+on:
+  # Vercel reports deploys as a commit status with context "Vercel".
+  status:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site to check
+        default: https://www.audiotwinapp.com
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  SITE: ${{ inputs.url || 'https://www.audiotwinapp.com' }}
+  # Not secret: they only say which project the token acts on.
+  VERCEL_ORG_ID: team_ev8Xgb6pApXFRxTIbrmaujxt
+  VERCEL_PROJECT_ID: prj_8UYAbIyKmOX9r8cy2kjIH1T2NolF
+
+jobs:
+  smoke:
+    # For status events: only Vercel's successful deploys of commits on main (production), not previews.
+    if: >-
+      github.event_name != 'status' || (
+        github.event.context == 'Vercel' &&
+        github.event.state == 'success' &&
+        contains(github.event.branches.*.name, 'main')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      # A newer deploy supersedes the check of an older one; scheduled runs never overlap.
+      group: smoke-${{ github.event_name == 'status' && 'deploy' || 'scheduled' }}
+      cancel-in-progress: ${{ github.event_name == 'status' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: web/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Smoke test
+        id: smoke
+        working-directory: web
+        run: node scripts/smoke.mjs "$SITE"
+        env:
+          # After a deploy, first wait until production actually serves the new commit.
+          EXPECT_COMMIT: ${{ github.event_name == 'status' && github.event.sha || '' }}
+
+      - name: Is the tested commit what production serves?
+        # Only roll back the deploy that was tested. If it never went live, or a newer deploy has
+        # replaced it, rolling back would hit the wrong deployment.
+        id: live
+        if: failure() && github.event_name == 'status'
+        run: |
+          served=$(curl -fsS --max-time 15 "$SITE/api/health" | jq -r '.commit // empty' || true)
+          echo "Production serves: ${served:-unknown}, tested: $SHA"
+          if [ "$served" = "$SHA" ]; then echo "same=true" >> "$GITHUB_OUTPUT"; else echo "same=false" >> "$GITHUB_OUTPUT"; fi
+        env:
+          SHA: ${{ github.event.sha }}
+
+      - name: Roll back to the previous production deployment
+        id: rollback
+        if: failure() && steps.live.outputs.same == 'true'
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::VERCEL_TOKEN secret not set, so no rollback. Roll back from the Vercel dashboard."
+            echo "done=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          npx --yes vercel@latest rollback --token "$VERCEL_TOKEN" --non-interactive --timeout 3m
+          echo "done=true" >> "$GITHUB_OUTPUT"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      - name: Check the rolled-back site
+        if: failure() && steps.rollback.outputs.done == 'true'
+        working-directory: web
+        run: node scripts/smoke.mjs "$SITE"
+
+      - name: Report failure in an issue
+        if: failure()
+        uses: actions/github-script@v7
+        env:
+          ROLLED_BACK: ${{ steps.rollback.outputs.done == 'true' }}
+          SHA: ${{ github.event.sha || github.sha }}
+        with:
+          script: |
+            const label = "smoke-failure";
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const sha = process.env.SHA.slice(0, 7);
+            const trigger = context.eventName === "status" ? `deploy of ${sha}` : context.eventName === "schedule" ? "scheduled check" : "manual run";
+            let body = `❌ Production smoke test failed (${trigger}).\n\nDetails: ${run}`;
+            if (process.env.ROLLED_BACK === "true")
+              body += `\n\n↩️ Rolled back to the previous production deployment. **Vercel now won't auto-promote new pushes to main.** ` +
+                `After fixing, push the fix and promote it from the Vercel dashboard (or \`vercel promote <url>\`), which turns auto-assignment back on.`;
+            try {
+              await github.rest.issues.createLabel({ ...context.repo, name: label, color: "d73a4a" });
+            } catch {}
+            const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, labels: label, state: "open" });
+            if (open.length) await github.rest.issues.createComment({ ...context.repo, issue_number: open[0].number, body });
+            else await github.rest.issues.create({ ...context.repo, title: "Production smoke test failing", labels: [label], body });
+
+      - name: Close the failure issue
+        if: success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, labels: "smoke-failure", state: "open" });
+            for (const issue of open) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: "✅ Passing again." });
+              await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: "closed" });
+            }
