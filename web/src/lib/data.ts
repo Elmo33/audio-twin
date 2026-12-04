@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import type postgres from "postgres";
 import { sql } from "./db";
 import { RADIUS_KM, isPerfect, scoreMatch, type MatchResult } from "./match";
+import { NOT_EXPIRED, RETENTION_DAYS } from "./retention";
 import type { Profile } from "./types";
 
 export const SESSION_COOKIE = "twin_token";
@@ -35,7 +36,7 @@ export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const [user] = await sql<Omit<User, "token">[]>`
-    SELECT id, alias, contact, is_adult FROM users WHERE token_hash = ${hashToken(token)}`;
+    SELECT id, alias, contact, is_adult FROM users WHERE token_hash = ${hashToken(token)} AND ${NOT_EXPIRED}`;
   return user ? { ...user, token } : null;
 }
 
@@ -93,7 +94,7 @@ export function forgetCandidates(userId: string) {
 }
 
 /**
- * The cached list, minus anyone who deleted their card since it was cached. Deletions used to drop
+ * The cached list, minus anyone whose card was deleted or expired since it was cached. Deletions used to drop
  * every cached list instead, but they come every few seconds at launch traffic, which kept the cache
  * empty and re-ran the search on nearly every page view. Checking up to 2 × KEEP_PER_RANKING ids
  * against the users primary key costs a few kilobytes.
@@ -104,7 +105,8 @@ export async function findCandidates(user: User): Promise<Candidate[]> {
 
 export async function withoutDeleted(list: Candidate[]): Promise<Candidate[]> {
   if (list.length === 0) return list;
-  const live = await sql<{ id: string }[]>`SELECT id FROM users WHERE id IN ${sql(list.map((c) => c.id))}`;
+  const live = await sql<{ id: string }[]>`
+    SELECT id FROM users WHERE id IN ${sql(list.map((c) => c.id))} AND ${NOT_EXPIRED}`;
   if (live.length === list.length) return list;
   const ids = new Set(live.map((r) => r.id));
   return list.filter((c) => ids.has(c.id));
@@ -243,6 +245,9 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
         ELSE ST_Distance(ct.geog, my.me_geog) / 1000 END AS theirs
     ) d
     WHERE u.id IN (SELECT user_id FROM cand)
+      -- Expired cards the purge hasn't reached yet (see retention.ts). Checked here rather than in
+      -- the rankings above, which never read users; the purge runs hourly, so few are ever in them.
+      AND u.created_at > now() - make_interval(days => ${RETENTION_DAYS})
       AND (d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM})`;
 
   return rows
@@ -336,7 +341,7 @@ export async function countWaiting(user: User): Promise<number> {
 
 export async function getUserById(id: string) {
   const [u] = await sql<{ id: string; alias: string; contact: string | null; is_adult: boolean }[]>`
-    SELECT id, alias, contact, is_adult FROM users WHERE id = ${id}`;
+    SELECT id, alias, contact, is_adult FROM users WHERE id = ${id} AND ${NOT_EXPIRED}`;
   return u ?? null;
 }
 

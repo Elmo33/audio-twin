@@ -9,7 +9,6 @@ import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
 import { MIN_AGE, SUBMIT_KEY, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
 import type { Submission } from "@/lib/types";
 
-const RETENTION_DAYS = 60;
 // New cards per network per minute. Loose enough for a group signing up on the same wifi or a
 // carrier that puts many phones behind one address; it only stops floods from one machine.
 export const SUBMIT_LIMIT = 20;
@@ -84,9 +83,6 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
   const token = existing?.token ?? randomBytes(24).toString("base64url");
   // People with a session already update their card through it, so only new cards use the key.
   const keyHash = !existing && submitKey ? hashToken(submitKey) : null;
-
-  await sql`DELETE FROM users WHERE created_at < now() - make_interval(days => ${RETENTION_DAYS})`;
-  await sql`DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'`;
 
   if (Date.now() > deadline) throw new SaveTimeout();
   let savedId: string | undefined;

@@ -61,6 +61,12 @@ Match lists are cached per user in Vercel's Runtime Cache (`"use cache: remote"`
 
 `/find` is static; a saved card is fetched from `/api/me` only for browsers that have the `twin_has_card` flag cookie. The matches routes keep their prefetches static (`ensureStatic`).
 
+### Deleting old data
+
+Cards are deleted 60 days after they were first saved, and rate-limit rows (hashed network addresses) after a day. Vercel Cron calls `/api/cron/purge` every hour (`web/vercel.json`), which deletes them in batches (`purgeExpired` in `web/src/lib/retention.ts`). **Set `CRON_SECRET` on the Vercel project**: Vercel sends it with each cron call, and without it the route refuses every call and logs `purge skipped: CRON_SECRET is not set`. Cron jobs run on production deployments only.
+
+A card past 60 days stops working at once, whether or not the purge has reached it: its session and private link no longer sign in, and nobody sees it as a match.
+
 ## Running locally
 
 Requires Node 20+ and Docker.
