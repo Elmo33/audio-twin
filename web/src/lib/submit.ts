@@ -10,7 +10,7 @@ import { MIN_AGE, SUBMIT_KEY, cleanEmail, cleanProfile, cleanString, validatePro
 import { saveNotifyEmail } from "@/lib/notify";
 import type { Submission } from "@/lib/types";
 
-const RETENTION_DAYS = 60;
+export const RETENTION_DAYS = 60;
 // New cards per network per minute. Loose enough for a group signing up on the same wifi or a
 // carrier that puts many phones behind one address; it only stops floods from one machine.
 export const SUBMIT_LIMIT = 20;
