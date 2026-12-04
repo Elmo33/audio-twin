@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CONTACT, CONTACT_URL, LegalPage, Section } from "@/components/Legal";
+import { CONTACT, CONTACT_URL, LegalPage, PRIVACY_CONTACT_URL, Section } from "@/components/Legal";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -52,6 +52,12 @@ export default function Privacy() {
           <li>
             <b>Missing city reports:</b> if you tell us a town is missing from the search, we keep the town, country and
             region you typed and how many people reported it, not who did.
+          </li>
+          <li>
+            <b>Problem reports:</b> if you use Report a problem, we keep what you wrote, the type of problem, the page
+            it came from, your browser name and version, and, only if you give them, an email for our reply and a link
+            to your card so we can check it. Only the person running Audio Twin reads them. They&apos;re deleted after
+            60 days, and the link to your card goes as soon as you delete your card.
           </li>
           <li>
             <b>Abuse protection:</b> a one-way hash of your IP address for rate limiting, kept for up to 1 day.
@@ -106,8 +112,9 @@ export default function Privacy() {
         <p>
           You can view and edit your answers any time, and delete everything from <Link href="/matches">My matches</Link>{" "}
           by choosing Delete my data and confirming on the next page. You can also ask us for access, correction or deletion, or withdraw consent, via{" "}
-          <a href={CONTACT_URL}>{CONTACT}</a>. GitHub issues are public, so don&apos;t post personal details there: the
-          delete button removes everything without needing to contact us. You have the right to complain to your local
+          <a href={PRIVACY_CONTACT_URL}>{CONTACT}</a> (choose &ldquo;My data or privacy&rdquo;). It&apos;s private; leave
+          an email there if you want an answer. The delete button removes everything without needing to contact us.
+          Don&apos;t post personal details in GitHub issues: they are public. You have the right to complain to your local
           data protection authority.
         </p>
       </Section>

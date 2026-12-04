@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 
-export const LEGAL_UPDATED = "2 December 2026";
-export const CONTACT = "GitHub (Elmo33/audio-twin)";
-export const CONTACT_URL = "https://github.com/Elmo33/audio-twin/issues";
+export const LEGAL_UPDATED = "4 December 2026";
+/** Private contact: the Report a problem form, which only the maintainer reads. */
+export const CONTACT = "the Report a problem form";
+export const CONTACT_URL = "/report";
+export const PRIVACY_CONTACT_URL = "/report?kind=privacy";
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
