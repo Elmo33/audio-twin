@@ -5,18 +5,6 @@ import { INSTAGRAM_URL, REPO_URL, X_URL } from "@/lib/site";
 import { FooterSupport } from "@/components/SupportCard";
 import { MatchesNavLink } from "@/components/MatchesNavLink";
 
-export function BetaBanner() {
-  return (
-    // data-nosnippet: it's the first text on every page, and it shouldn't become the search result snippet.
-    <div role="note" data-nosnippet="" className="bg-[#2a2140] px-4 py-2 text-center text-xs leading-relaxed text-white/90 sm:text-sm">
-      <span className="mr-2 rounded-full bg-[#ff6ad5] px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-black">
-        {t.common.betaTag}
-      </span>
-      {t.common.beta}
-    </div>
-  );
-}
-
 export function Header() {
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-base/80 px-4 py-3 backdrop-blur sm:px-5 sm:py-4">
