@@ -12,6 +12,7 @@ import { HasCardFlag } from "@/components/HasCardFlag";
 import { PartnerFlag } from "@/components/PartnerFlag";
 import { PartnerEquals } from "@/components/PartnerEquals";
 import { equalsOn, partnerAgeOk } from "@/lib/partners";
+import { SaveLinkBanner } from "@/components/SaveLinkBanner";
 import { ShareSearch } from "@/components/ShareSearch";
 import { SupportCard } from "@/components/SupportCard";
 import { pickTwinCard } from "@/lib/share";
@@ -153,6 +154,7 @@ async function Matches() {
       <PartnerFlag eligible={partnerOk} />
       {candidates.length === 0 ? (
         <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-6 pt-8 sm:px-5 sm:pt-12">
+          <SaveLinkBanner path={`/r/${user.token}`} />
           <section className="rounded-2xl bg-gradient-to-br from-[#3b1d6e] via-[#7b2ff7] to-[#c23cc9] p-6 sm:p-8">
             <p aria-hidden className="text-4xl">✓</p>
             <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">{t.matches.savedTitle}</h1>
@@ -171,8 +173,12 @@ async function Matches() {
       ) : (
         <>
           {/* side padding inside the max width, as in the content below, so both line up */}
-          <header className="bg-gradient-to-b from-[#3b1d6e] to-base pb-8 pt-10 sm:pt-12">
-            <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 sm:flex-row sm:items-end sm:px-10">
+          <header className="bg-gradient-to-b from-[#3b1d6e] to-base pb-8 pt-4 sm:pt-6">
+            {/* Inside the header, so the gradient runs from the top instead of starting under the strip. */}
+            <div className="mx-auto mb-6 w-full max-w-5xl px-4 empty:hidden sm:px-10">
+              <SaveLinkBanner path={`/r/${user.token}`} />
+            </div>
+            <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 pt-6 sm:flex-row sm:items-end sm:px-10 sm:pt-6">
               {/* The best score leads, not the count: people come to find one twin, and a small list reads as an empty site. */}
               <div className="flex h-36 w-36 shrink-0 flex-col items-center justify-center rounded-md bg-gradient-to-br from-[#7b2ff7] to-[#1ed760] shadow-2xl sm:h-44 sm:w-44">
                 {weakBest ? (
