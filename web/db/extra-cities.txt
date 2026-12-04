@@ -201,3 +201,20 @@ Burghill | US | Ohio | 41.3570, -80.5360
 Ardara | US | Pennsylvania | 40.3460, -79.7440
 Dalmatia | US | Pennsylvania | 40.6500, -76.9000
 Kresgeville | US | Pennsylvania | 40.9000, -75.5000
+Chhatrapati Sambhajinagar | IN | Maharashtra | 19.8800, 75.3400 | 1200000
+Grecia | CR | Alajuela | 10.0700, -84.3100 | 15000
+A'ali | BH | Northern Governorate | 26.1500, 50.5300
+Rayak | LB | Beqaa | 33.8500, 35.9900
+Peyad | IN | Kerala | 8.5300, 77.0200
+Santorini | GR | South Aegean | 36.4200, 25.4300
+Etting | FR | Grand Est | 49.0300, 7.1800
+Aregno | FR | Corsica | 42.5800, 8.8800
+Makkinga | NL | Friesland | 52.9700, 6.2500
+Ordingen | BE | Flanders | 50.8000, 5.1600
+Enzesfeld-Lindabrunn | AT | Lower Austria | 47.9800, 16.1800
+Clarecastle | IE | Munster | 52.8100, -8.9600
+Ifold | GB | England | 51.0600, -0.5600
+Marathon | CA | Ontario | 48.7200, -86.3800
+Put-in-Bay | US | Ohio | 41.6500, -82.8100
+Dunkerton | US | Iowa | 42.5700, -92.1600
+Ekron | US | Kentucky | 37.9300, -86.1800
