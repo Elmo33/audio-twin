@@ -178,3 +178,26 @@ Alcester | US | South Dakota | 43.0200, -96.6300
 Alsea | US | Oregon | 44.3800, -123.6000
 Eastsound | US | Washington | 48.7000, -122.9100
 Cardiff | US | California | 33.0200, -117.2800
+Rafha | SA | Northern Borders | 29.6300, 43.5000 | 80000
+Obour | EG | Qalyubia | 30.2300, 31.4800 | 70000
+Patricia Pilar | EC | Los Ríos | -0.5400, -79.3700
+Kijal | MY | Terengganu | 4.3300, 103.4800
+Hinojo | AR | Buenos Aires | -36.8800, -60.1500
+Risskov | DK | Central Jutland | 56.1900, 10.2300
+Bardufoss | NO | Troms | 69.0700, 18.5200
+Skene | SE | Västra Götaland | 57.4800, 12.6500
+Binbrook | GB | England | 53.4300, -0.1800
+Warkworth | CA | Ontario | 44.2000, -77.8900
+Sombra | CA | Ontario | 42.7100, -82.4800
+Burk's Falls | CA | Ontario | 45.6200, -79.4100
+Saltcoats | CA | Saskatchewan | 51.0500, -102.1800
+Onoway | CA | Alberta | 53.7000, -114.2000
+Port Costa | US | California | 38.0460, -122.1830
+Tekoa | US | Washington | 47.2260, -117.0730
+Nucla | US | Colorado | 38.2700, -108.5500
+Bauxite | US | Arkansas | 34.5560, -92.5100
+LaFox | US | Illinois | 41.8850, -88.4100
+Burghill | US | Ohio | 41.3570, -80.5360
+Ardara | US | Pennsylvania | 40.3460, -79.7440
+Dalmatia | US | Pennsylvania | 40.6500, -76.9000
+Kresgeville | US | Pennsylvania | 40.9000, -75.5000

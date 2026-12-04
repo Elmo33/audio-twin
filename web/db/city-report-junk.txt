@@ -326,3 +326,29 @@ Philippines | cotabato south
 Bagmati | nepal
 Balearic Islands | spain
 France | la reunion
+
+# Fourth pass
+EDOMEX | mexico
+Thuringia | germany
+moldova | moldova
+Lakshadweep | india
+Andaman and Nicobar | in
+North East | india
+Canary Islands | spain
+Açores | portugal
+Pakistan | karachi
+Kingdom of Saudi Arabia | saudi arabia
+الامارات | ابوظبي
+الشرقيه | السعوديه
+EUA | eua
+UT | united states
+Utah | united states
+Fiji | fiji
+Hungary | gyor
+Inglaterra | birmingham
+Ireland | ireland
+Makedonya | uskup
+Putumayo | colombia
+kerry ireland | ireland
+Weiblich | deutschland
+Vrouw | nigeria
