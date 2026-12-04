@@ -45,8 +45,8 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="flex flex-col">
-      <header className="bg-gradient-to-b from-[#14532d] to-base px-4 pb-8 pt-10 sm:px-10 sm:pt-12">
-        <div className="mx-auto flex max-w-3xl flex-col gap-6 sm:flex-row sm:items-end">
+      <header className="bg-gradient-to-b from-[#14532d] to-base pb-8 pt-10 sm:pt-12">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 sm:flex-row sm:items-end sm:px-10">
           <Avatar name={candidate.alias} size={144} />
           <div className="min-w-0">
             <p className="text-sm font-bold">{r.perfect ? t.detail.perfectMatch : r.strong ? t.detail.twinMatch : t.detail.possibleTwin}</p>

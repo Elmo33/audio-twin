@@ -139,8 +139,9 @@ async function Matches() {
         </div>
       ) : (
         <>
-          <header className="bg-gradient-to-b from-[#3b1d6e] to-base px-4 pb-8 pt-10 sm:px-10 sm:pt-12">
-            <div className="mx-auto flex max-w-5xl flex-col gap-6 sm:flex-row sm:items-end">
+          {/* side padding inside the max width, as in the content below, so both line up */}
+          <header className="bg-gradient-to-b from-[#3b1d6e] to-base pb-8 pt-10 sm:pt-12">
+            <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 sm:flex-row sm:items-end sm:px-10">
               {/* The best score leads, not the count: people come to find one twin, and a small list reads as an empty site. */}
               <div className="flex h-36 w-36 shrink-0 flex-col items-center justify-center rounded-md bg-gradient-to-br from-[#7b2ff7] to-[#1ed760] shadow-2xl sm:h-44 sm:w-44">
                 {weakBest ? (
@@ -151,7 +152,6 @@ async function Matches() {
                 <span className="mt-1 text-xs font-bold uppercase tracking-wider text-white/85">{t.matches.bestLabel}</span>
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold">{t.matches.playlist}</p>
                 <h1 className="my-2 text-5xl font-black tracking-tight sm:text-7xl">{t.matches.title}</h1>
                 <p className="text-sm text-muted">
                   <span className="font-bold text-white">{user.alias}</span> ·{" "}
@@ -328,8 +328,8 @@ function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
 
 function HeaderSkeleton() {
   return (
-    <div className="bg-gradient-to-b from-[#3b1d6e] to-base px-5 pb-8 pt-12 sm:px-10">
-      <div className="mx-auto flex max-w-5xl items-end gap-6">
+    <div className="bg-gradient-to-b from-[#3b1d6e] to-base pb-8 pt-12">
+      <div className="mx-auto flex max-w-5xl items-end gap-6 px-4 sm:px-10">
         <div className="h-36 w-36 animate-pulse rounded-md bg-white/10 sm:h-44 sm:w-44" />
         <div className="h-16 w-56 animate-pulse rounded bg-white/10" />
       </div>
