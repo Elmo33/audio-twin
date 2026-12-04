@@ -51,9 +51,15 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="flex flex-col">
-      <header className="bg-gradient-to-b from-[#14532d] to-base pb-8 pt-10 sm:pt-12">
-        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 sm:flex-row sm:items-end sm:px-10">
-          <Avatar name={candidate.alias} size={144} />
+      <header className="bg-gradient-to-b from-[#14532d] to-base pb-6 pt-6 sm:pb-8 sm:pt-12">
+        <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 sm:flex-row sm:items-end sm:gap-6 sm:px-10">
+          {/* Smaller on phones, so the yes/no below fits on the first screen. */}
+          <span className="sm:hidden">
+            <Avatar name={candidate.alias} size={64} />
+          </span>
+          <span className="hidden sm:inline-flex">
+            <Avatar name={candidate.alias} size={144} />
+          </span>
           <div className="min-w-0">
             <p className="text-sm font-bold">{r.perfect ? t.detail.perfectMatch : r.strong ? t.detail.twinMatch : t.detail.possibleTwin}</p>
             <h1 className="my-2 break-words text-5xl font-black tracking-tight sm:text-6xl">{candidate.alias}</h1>
@@ -67,24 +73,9 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
       </header>
 
       <div className="mx-auto w-full max-w-3xl space-y-6 px-4 sm:px-10">
-        {r.perfect && (
-          <section className="rounded-xl bg-gradient-to-br from-[#14532d] via-[#1ed760]/60 to-[#ff6ad5]/50 p-6">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/90">{t.detail.perfectMatch}</p>
-            <p className="mt-2 text-2xl font-black">{t.detail.perfectTitle}</p>
-            <p className="mt-2 text-white/90">{t.detail.perfectBody}</p>
-          </section>
-        )}
-        <Block t={t} title={t.detail.connected} subtitle={t.detail.connectedSub} fields={r.connection} />
-        <DirectionBlock t={t} title={t.detail.mineVsThem} d={r.mineToThem} used={r.used.includes("mine")} note={t.detail.otherCard} />
-        <DirectionBlock
-          t={t}
-          title={t.detail.theirsVsMe}
-          d={r.theirsToMe}
-          used={r.used.includes("theirs")}
-          note={t.detail.otherCardTheirs}
-        />
-        {birthdayOff(r) && <p className="text-sm text-muted">{t.detail.birthdayHint}</p>}
-
+        {/* The decision comes first: it is what people open this page for. The gifted song sits just
+            above it because it is the quickest proof; the field-by-field checks follow for anyone who
+            wants the detail. */}
         {tw.gifted_song && (
           <section className="rounded-xl bg-gradient-to-br from-[#9a3412] to-[#ea580c] p-6">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/85">{t.detail.realTest}</p>
@@ -153,6 +144,24 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
             </form>
           )}
         </section>
+
+        {r.perfect && (
+          <section className="rounded-xl bg-gradient-to-br from-[#14532d] via-[#1ed760]/60 to-[#ff6ad5]/50 p-6">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/90">{t.detail.perfectMatch}</p>
+            <p className="mt-2 text-2xl font-black">{t.detail.perfectTitle}</p>
+            <p className="mt-2 text-white/90">{t.detail.perfectBody}</p>
+          </section>
+        )}
+        <Block t={t} title={t.detail.connected} subtitle={t.detail.connectedSub} fields={r.connection} />
+        <DirectionBlock t={t} title={t.detail.mineVsThem} d={r.mineToThem} used={r.used.includes("mine")} note={t.detail.otherCard} />
+        <DirectionBlock
+          t={t}
+          title={t.detail.theirsVsMe}
+          d={r.theirsToMe}
+          used={r.used.includes("theirs")}
+          note={t.detail.otherCardTheirs}
+        />
+        {birthdayOff(r) && <p className="text-sm text-muted">{t.detail.birthdayHint}</p>}
 
         {both && <ThanksLine />}
 
