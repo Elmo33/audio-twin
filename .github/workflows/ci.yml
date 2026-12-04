@@ -1,0 +1,62 @@
+name: CI
+
+# Lint, typecheck, unit tests and a production build on every PR and every push to main.
+# Tests run against a throwaway PostGIS container, never against production.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        # Same image as docker-compose.yml.
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: twin
+          POSTGRES_PASSWORD: twin
+          POSTGRES_DB: twin
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U twin"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://twin:twin@localhost:5433/twin_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - name: Typecheck
+        run: npx next typegen && npx tsc --noEmit
+      - run: npm test
+      - name: Build
+        # Plain `next build`, not `vercel-build` (no GeoNames download in CI). The home page's cached
+        # stats are read at build time, so the empty container DB gets the schema first.
+        run: |
+          psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/schema.sql
+          npx next build
+        env:
+          DATABASE_URL: postgres://twin:twin@localhost:5433/twin
+          NEXT_TELEMETRY_DISABLED: 1
