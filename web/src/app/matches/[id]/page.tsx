@@ -12,6 +12,7 @@ import { fmt, t, type Dict } from "@/lib/copy";
 import { birthdayOff, type Direction, type FieldResult } from "@/lib/match";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
+import { ThanksLine } from "@/components/SupportCard";
 
 export const metadata: Metadata = { title: "Match", robots: NOINDEX };
 
@@ -152,6 +153,8 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
             </form>
           )}
         </section>
+
+        {both && <ThanksLine />}
 
         {both && (
           <ShareStory

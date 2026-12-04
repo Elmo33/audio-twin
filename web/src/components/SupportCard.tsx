@@ -1,22 +1,51 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { t } from "@/lib/copy";
 
+/**
+ * Holds "n:<twins>": how many twins the person had when they closed the card. It comes back once they
+ * have more, which is when the site has just done something for them. The old value "1" (closed before
+ * this existed) is rewritten to the current count on the next visit, so it doesn't pop back right away.
+ */
 const DISMISSED = "support-card-dismissed";
 
 const subscribe = (cb: () => void) => {
   window.addEventListener("storage", cb);
   return () => window.removeEventListener("storage", cb);
 };
-const wasDismissed = () => {
+const readDismissed = () => {
   try {
-    return localStorage.getItem(DISMISSED) === "1";
+    return localStorage.getItem(DISMISSED);
   } catch {
-    return false;
+    return null;
   }
 };
+// "unknown" during SSR, so the card never flashes for people who already closed it.
+const UNKNOWN = "unknown";
+
+function DonateButtons() {
+  const d = t.common.donate;
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <a href={d.kofi.url} target="_blank" rel="noopener noreferrer" className="btn-primary text-sm">
+        {d.kofi.label}
+      </a>
+      <a href={d.paypal.url} target="_blank" rel="noopener noreferrer" className="btn-ghost text-sm">
+        {d.paypal.label}
+      </a>
+      <a
+        href={d.github.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded text-sm text-muted underline underline-offset-2 hover:text-white"
+      >
+        {d.github.label}
+      </a>
+    </div>
+  );
+}
 
 /** Site-wide footer ask. The matches page has its own SupportCard, so it's hidden there. */
 export function FooterSupport() {
@@ -29,28 +58,33 @@ export function FooterSupport() {
     <div className={`mx-auto mb-8 rounded-xl bg-elevated text-left ${width}`}>
       <p className="text-lg font-bold text-white">{t.common.supportTitle}</p>
       <p className="mt-2 max-w-2xl text-sm">{t.common.supportBody}</p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        {t.common.donate.map((d) => (
-          <a key={d.url} href={d.url} target="_blank" rel="noopener noreferrer" className="btn-ghost text-sm">
-            {d.label}
-          </a>
-        ))}
-      </div>
+      <DonateButtons />
     </div>
   );
 }
 
-export function SupportCard() {
-  // Hidden during SSR so it never flashes for people who already dismissed it.
-  const dismissedBefore = useSyncExternalStore(subscribe, wasDismissed, () => true);
+/** The matches page's card. `twins`: how many twins (perfect or not) the person has right now. */
+export function SupportCard({ twins }: { twins: number }) {
+  const stored = useSyncExternalStore(subscribe, readDismissed, () => UNKNOWN);
   const [closed, setClosed] = useState(false);
 
-  if (dismissedBefore || closed) return null;
+  useEffect(() => {
+    if (stored === "1") {
+      try {
+        localStorage.setItem(DISMISSED, `n:${twins}`);
+      } catch {}
+    }
+  }, [stored, twins]);
+
+  const dismissedAt = stored?.startsWith("n:") ? Number(stored.slice(2)) : null;
+  const hidden =
+    stored === UNKNOWN || stored === "1" || closed || (dismissedAt !== null && !(twins > dismissedAt));
+  if (hidden) return null;
 
   function dismiss() {
     setClosed(true);
     try {
-      localStorage.setItem(DISMISSED, "1");
+      localStorage.setItem(DISMISSED, `n:${twins}`);
     } catch {}
   }
 
@@ -64,15 +98,26 @@ export function SupportCard() {
       >
         ×
       </button>
-      <h2 className="text-lg font-bold">{t.common.askTitle}</h2>
-      <p className="mt-1 max-w-xl text-sm text-muted">{t.common.askBody}</p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        {t.common.donate.map((d) => (
-          <a key={d.url} href={d.url} target="_blank" rel="noopener noreferrer" className="btn-ghost text-sm">
-            {d.label}
-          </a>
-        ))}
-      </div>
+      <h2 className="text-lg font-bold">{t.common.supportTitle}</h2>
+      <p className="mt-1 max-w-xl text-sm text-muted">{t.common.supportBody}</p>
+      <DonateButtons />
     </section>
+  );
+}
+
+/** One quiet line after a match is confirmed both ways: the moment the site has just helped. */
+export function ThanksLine() {
+  return (
+    <p className="text-sm text-muted">
+      {t.common.thanksLine}{" "}
+      <a
+        href={t.common.donate.kofi.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded font-bold text-white underline underline-offset-2 hover:text-accent"
+      >
+        {t.common.thanksLink}
+      </a>
+    </p>
   );
 }

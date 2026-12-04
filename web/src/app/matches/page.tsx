@@ -166,7 +166,7 @@ async function Matches() {
           {hidden}
           {privateLink}
           {partner}
-          <SupportCard />
+          <SupportCard twins={0} />
         </div>
       ) : (
         <>
@@ -254,7 +254,7 @@ async function Matches() {
             {hidden}
             {privateLink}
             {partner}
-            <SupportCard />
+            <SupportCard twins={perfect.length + twins.length} />
           </div>
         </>
       )}
