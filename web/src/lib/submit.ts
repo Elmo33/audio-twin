@@ -7,8 +7,17 @@ import { hashIp, ipBucket } from "@/lib/ip";
 import { increment } from "@/lib/analytics";
 import { normalizeCampaign } from "@/lib/campaigns";
 import { CARD_COOKIE_MAX_AGE } from "@/lib/session-flag";
-import { MIN_AGE, SUBMIT_KEY, cleanEmail, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
-import { saveNotifyEmail } from "@/lib/notify";
+import {
+  MIN_AGE,
+  SUBMIT_KEY,
+  cleanEmail,
+  cleanProfile,
+  cleanString,
+  validateProfiles,
+  type SubmitError,
+  type SubmitNotice,
+} from "@/lib/validate";
+import { optInLimited, saveNotifyEmail } from "@/lib/notify";
 import type { Submission } from "@/lib/types";
 
 export const RETENTION_DAYS = 60;
@@ -49,8 +58,17 @@ const NOUN = ["Otter", "Fox", "Moth", "Heron", "Lynx", "Comet", "Panda", "Raven"
 const randomAlias = () =>
   `${ADJ[randomBytes(1)[0] % ADJ.length]} ${NOUN[randomBytes(1)[0] % NOUN.length]}`;
 
-/** Saves both cards and sets the session cookie. Returns a validation/rate-limit error, or null on success. */
-export async function submitProfiles(input: Submission): Promise<SubmitError | null> {
+/** The hashed network (ipBucket) the request came from, for rate limits. */
+export async function clientNetwork() {
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
+  return hashIp(ipBucket(ip));
+}
+
+/**
+ * Saves both cards and sets the session cookie. Returns a validation/rate-limit error, null on success,
+ * or a notice when the card was saved but something it asked for wasn't done.
+ */
+export async function submitProfiles(input: Submission): Promise<SubmitError | SubmitNotice | null> {
   const deadline = Date.now() + SAVE_DEADLINE_MS;
   const twin = cleanProfile(input?.twin);
   const me = cleanProfile(input?.me);
@@ -82,9 +100,8 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
     return { error: "edit_limited" };
   }
   let limitKey: string | null = null;
+  const bucket = await clientNetwork();
   if (!existing) {
-    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
-    const bucket = hashIp(ipBucket(ip));
     limitKey = `submit:${bucket}`;
     if (await rateLimited(sql, `submit:try:${bucket}`, ATTEMPT_LIMIT, SUBMIT_WINDOW_SEC)) return { error: "rate_limited" };
     // Turns a flood away before any work. The count itself is taken below, with the save.
@@ -103,6 +120,7 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
 
   if (Date.now() > deadline) throw new SaveTimeout();
   let savedId: string | undefined;
+  let notifyLimited = false;
   try {
     await sql.begin(async (tx) => {
       // An expired key starts a new card: free it from the old one first.
@@ -137,7 +155,10 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
               SET alias = EXCLUDED.alias, contact = EXCLUDED.contact, is_adult = EXCLUDED.is_adult
             RETURNING id, (xmax = 0) AS inserted`;
       savedId = id;
-      if (notifyEmail !== undefined) await saveNotifyEmail(tx, id, notifyEmail, campaign);
+      // A new or changed address counts toward its network's daily limit. Over it, the card is still
+      // saved, with match emails left as they were.
+      notifyLimited = !!notifyEmail && (await optInLimited(tx, id, notifyEmail, bucket));
+      if (notifyEmail !== undefined && !notifyLimited) await saveNotifyEmail(tx, id, notifyEmail, campaign);
 
       for (const [kind, p] of [["twin", twin], ["me", me]] as const) {
         const { city, ...rest } = p;
@@ -187,5 +208,9 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
     maxAge: CARD_COOKIE_MAX_AGE,
     path: "/",
   });
+  if (notifyLimited) {
+    await increment(sql, "notify_rate_limited", campaign).catch(() => {});
+    return { notice: "notify_limited" };
+  }
   return null;
 }

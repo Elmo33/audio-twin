@@ -6,6 +6,7 @@
 //
 // --once sends the one-off version (for an email left as a contact) instead of the opt-in one.
 // --perfect sends "we found your perfect twin" instead of "someone said yes".
+// --unconfirmed adds the line an address nobody has confirmed gets in its one email.
 import { register } from "node:module";
 
 // The app's TypeScript imports its neighbours without the .ts extension (the bundler resolves them);
@@ -23,17 +24,17 @@ const { matchEmail } = await import("../src/lib/email-template.ts");
 const args = process.argv.slice(2);
 const to = args.find((a) => !a.startsWith("--"));
 if (!to || !process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
-  console.error('Usage: RESEND_API_KEY=... EMAIL_FROM="Audio Twin <matches@your-domain>" node db/send-test-email.mjs you@example.com [--once] [--perfect]');
+  console.error('Usage: RESEND_API_KEY=... EMAIL_FROM="Audio Twin <matches@your-domain>" node db/send-test-email.mjs you@example.com [--once] [--perfect] [--unconfirmed]');
   process.exit(1);
 }
 
 const origin = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.audiotwinapp.com").replace(/\/+$/, "");
 const email = matchEmail({
-  alias: "Velvet Otter",
   twins: 1,
   cousins: 1,
   once: args.includes("--once"),
   perfect: args.includes("--perfect"),
+  unconfirmed: args.includes("--unconfirmed"),
   signInUrl: `${origin}/r/test-link-does-nothing`,
   stopUrl: `${origin}/u/test-link-does-nothing`,
 });

@@ -45,7 +45,10 @@ export default function Privacy() {
             says you&apos;re their twin or audio cousin, or when we find a twin whose card and yours match both
             ways, plus when we last emailed you and which twins we&apos;ve told you about. It&apos;s kept apart from your
             contact details and never shown to anyone. We send at most one email a day and 3 in all. Each email has a
-            link to stop them, and its sign-in button works for 7 days. Early on, a small number of people who had
+            link to stop them, and its sign-in button works for 7 days. So nobody can sign someone else up, an address
+            gets only one email until someone opens that email&apos;s button. For that we keep a one-way hash of the
+            address, with when it got its first email and when it was confirmed. Unlike the rest, the hash isn&apos;t
+            deleted with your card, so a deleted card can&apos;t be used to email that address again. Early on, a small number of people who had
             left an email address as their contact got one such email without asking for it; we no longer do that and
             have removed those addresses from the email list.
           </li>
@@ -151,7 +154,8 @@ export default function Privacy() {
       <Section title="How long we keep it">
         <p>
           Everything you submit is deleted automatically 60 days after you create it, or straight away when you delete
-          it yourself. Problem reports are deleted after 60 days, and the link to your card goes as soon as you delete
+          it yourself. The one exception is the hash of a match-email address (see above): it&apos;s deleted 60 days
+          after we make it, even if you delete your card sooner. Problem reports are deleted after 60 days, and the link to your card goes as soon as you delete
           your card. IP hashes are kept for up to 1 day. Missing-city reports have nothing that identifies you and are
           kept until the town is added. Database backups can hold deleted data for up to 1 more day.
         </p>

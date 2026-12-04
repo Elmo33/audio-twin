@@ -2,16 +2,18 @@ import { fmt, t } from "./copy";
 
 /**
  * The match email. Says how many people are waiting and nothing about who they are: their nickname
- * and answers are only shown on the site, after signing in.
+ * and answers are only shown on the site, after signing in. Nothing typed into a card goes in it
+ * either, not even the card's own nickname: whoever made the card chose the address too.
  */
 export function matchEmail(o: {
-  alias: string;
   twins: number;
   cousins: number;
   /** the retired one-off email to an address left as a contact (no such rows remain; see schema.sql) */
   once: boolean;
   /** "we found your perfect twin" instead of "someone said yes" */
   perfect: boolean;
+  /** the one email to an address nobody has confirmed yet (see notify.ts) */
+  unconfirmed: boolean;
   signInUrl: string;
   stopUrl: string;
 }) {
@@ -34,13 +36,13 @@ export function matchEmail(o: {
     lines.push(o.cousins > 1 ? fmt(e.cousinsOnly, { n: o.cousins }) : e.cousinsOnlyOne);
   }
   lines.push(o.perfect ? e.perfectUnlock : e.unlock);
-  const hi = fmt(e.hi, { name: o.alias });
   const why = o.once ? e.whyOnce : e.whyOptIn;
 
   const text = [
-    `${hi} ${lines.join(" ")}`,
+    `${e.hi} ${lines.join(" ")}`,
     `${e.button}: ${o.signInUrl}`,
     e.keepPrivate,
+    ...(o.unconfirmed ? [e.unconfirmed] : []),
     "—",
     why,
     `${e.stop}: ${o.stopUrl}`,
@@ -57,9 +59,11 @@ export function matchEmail(o: {
 <tr><td style="border-radius:16px;padding:28px;background:#7b2ff7;background-image:linear-gradient(135deg,#3b1d6e,#7b2ff7,#c23cc9)">
 <p style="margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffffffcc">Audio Twin</p>
 <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;font-weight:900">${esc(subject)}</h1>
-<p style="margin:0 0 24px;font-size:16px;line-height:1.5">${esc(hi)} ${lines.map(esc).join(" ")}</p>
+<p style="margin:0 0 24px;font-size:16px;line-height:1.5">${esc(e.hi)} ${lines.map(esc).join(" ")}</p>
 <a href="${esc(o.signInUrl)}" style="display:inline-block;padding:12px 28px;border-radius:999px;background:#1ed760;color:#000000;font-weight:700;font-size:16px;text-decoration:none">${esc(e.button)}</a>
-<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#ffffffcc">${esc(e.keepPrivate)}</p>
+<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#ffffffcc">${esc(e.keepPrivate)}</p>${
+    o.unconfirmed ? `\n<p style="margin:12px 0 0;font-size:13px;line-height:1.5;color:#ffffffcc">${esc(e.unconfirmed)}</p>` : ""
+  }
 </td></tr>
 <tr><td style="padding:20px 8px;font-size:12px;line-height:1.5;color:#b3b3b3">
 <p style="margin:0 0 8px">${esc(why)} <a href="${esc(o.stopUrl)}" style="color:#b3b3b3">${esc(e.stop)}</a>.</p>

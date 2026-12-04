@@ -2,9 +2,10 @@ import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Submission } from "@/lib/types";
 
-const req = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
+const IP = "203.0.113.77";
+const req = vi.hoisted(() => ({ cookies: new Map<string, string>(), ip: "203.0.113.77" }));
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.77" }),
+  headers: async () => new Headers({ "x-forwarded-for": req.ip }),
   cookies: async () => ({
     get: (name: string) => (req.cookies.has(name) ? { value: req.cookies.get(name) } : undefined),
     set: (name: string, value: string) => void req.cookies.set(name, value),
@@ -14,11 +15,24 @@ vi.mock("next/headers", () => ({
 
 const { sql } = await import("@/lib/db");
 const { SESSION_COOKIE, currentUser, hashToken, sessionTokenForLink, userForToken } = await import("@/lib/data");
-const { runNotify, runPerfect, saveNotifyEmail, stopByToken, isEmailToken, getNotify, MIN_GAP_HOURS, EMAIL_SIGNIN_TTL_DAYS } =
-  await import("@/lib/notify");
+const {
+  runNotify,
+  runPerfect,
+  saveNotifyEmail,
+  stopByToken,
+  isEmailToken,
+  getNotify,
+  MIN_GAP_HOURS,
+  EMAIL_SIGNIN_TTL_DAYS,
+  NOTIFY_OPTIN_LIMIT,
+  sentToday,
+} = await import("@/lib/notify");
 const { submitProfiles } = await import("@/lib/submit");
+const { setMatchEmails } = await import("@/app/actions");
+const { GET: openLink } = await import("@/app/r/[token]/route");
 const { confirmPair, dismissPair } = await import("@/lib/pairs");
 const { matchEmail } = await import("@/lib/email-template");
+const { hashIp, ipBucket } = await import("@/lib/ip");
 type OutgoingEmail = import("@/lib/notify").OutgoingEmail;
 
 const ALIAS = "notify-test";
@@ -37,6 +51,32 @@ function collect() {
 }
 
 const tokenFrom = (url: string) => url.split("/").pop()!;
+const signInFrom = (e: OutgoingEmail) => e.text.match(/\/r\/([\w-]+)/)![1];
+const to = (sent: OutgoingEmail[], address: string) => sent.filter((e) => e.to === address);
+
+/** Opens a sign-in link in a browser without a card, the way /r/<token> does. */
+const open = (token: string) =>
+  openLink(new Request(`http://localhost/r/${token}`), { params: Promise.resolve({ token }) } as Parameters<typeof openLink>[1]);
+
+/** An address its owner has confirmed, so the per-card limits are all that apply. */
+const confirmed = (email: string) => sql`
+  INSERT INTO notify_addresses (address_hash, confirmed_at) VALUES (address_hash(${email}), now())
+  ON CONFLICT (address_hash) DO UPDATE SET confirmed_at = now()`;
+
+/** Pretends a day has gone by for these cards' emails and yeses. */
+async function dayLater(...ids: string[]) {
+  await sql`
+    UPDATE notify_emails SET last_sent_at = last_sent_at - make_interval(hours => ${MIN_GAP_HOURS + 1})
+    WHERE user_id IN ${sql(ids)} AND last_sent_at IS NOT NULL`;
+  await sql`
+    UPDATE confirmations SET created_at = created_at - make_interval(hours => ${MIN_GAP_HOURS + 1})
+    WHERE to_user IN ${sql(ids)}`;
+}
+
+// The rate-limit rows of every network these tests use, so a quick re-run starts from zero.
+const networks = [IP, "198.51.100.40", "198.51.100.41"]
+  .map((ip) => hashIp(ipBucket(ip)))
+  .flatMap((b) => [`notify:${b}`, `submit:${b}`, `submit:${b}:day`, `submit:try:${b}`]);
 
 describe("match emails", () => {
   beforeAll(async () => {
@@ -44,11 +84,19 @@ describe("match emails", () => {
       INSERT INTO cities (id, name, ascii_name, country, geog)
       VALUES (${CITY}, 'Mailville', 'Mailville', 'US', ST_MakePoint(1, 1)::geography)
       ON CONFLICT (id) DO NOTHING`;
+    // Kept by address, not card, so earlier runs' rows would outlive their cards. The test DB only.
+    await sql`DELETE FROM notify_addresses`;
+    await sql`DELETE FROM rate_limits WHERE key IN ${sql(networks)}`;
   });
-  beforeEach(() => req.cookies.clear());
+  beforeEach(() => {
+    req.cookies.clear();
+    req.ip = IP;
+  });
   afterAll(async () => {
     await sql`DELETE FROM users WHERE alias = ${ALIAS}`;
     await sql`DELETE FROM cities WHERE id = ${CITY}`;
+    await sql`DELETE FROM notify_addresses`;
+    await sql`DELETE FROM rate_limits WHERE key IN ${sql(networks)}`;
     await sql.end();
   });
 
@@ -77,6 +125,7 @@ describe("match emails", () => {
   it("waits a day between emails, and stops at the cap", async () => {
     const me = await makeUser();
     await saveNotifyEmail(sql, me.id, "cap@example.com", "direct");
+    await confirmed("cap@example.com");
     const mine = async (send: (e: OutgoingEmail) => Promise<void>) => {
       await runNotify(send, 10);
     };
@@ -293,11 +342,234 @@ describe("match emails", () => {
     expect(sent.filter((e) => e.to.startsWith("q")).map((e) => e.to)).toEqual(["qb@example.com"]);
   });
 
-  it("escapes the nickname in the email", () => {
-    const e = matchEmail({ alias: "<b>x</b>", twins: 2, cousins: 1, once: false, perfect: false, signInUrl: "https://s/r/t", stopUrl: "https://s/u/t" });
+  it("greets without the card's nickname, and escapes what it puts in", async () => {
+    const e = matchEmail({
+      twins: 2, cousins: 1, once: false, perfect: false, unconfirmed: false,
+      signInUrl: "https://s/r/t?a=1&b=<2>", stopUrl: "https://s/u/t",
+    });
     expect(e.subject).toBe("2 people think you could be their audio twin 🎧");
-    expect(e.html).toContain("&lt;b&gt;x&lt;/b&gt;");
-    expect(e.html).not.toContain("<b>x</b>");
+    expect(e.text).toMatch(/^Hi there, 2 people/);
+    expect(e.html).toContain("Hi there, 2 people");
+    expect(e.html).toContain("https://s/r/t?a=1&amp;b=&lt;2&gt;");
     expect(e.text).toContain("1 more would like to be audio cousins");
+
+    // a real email: whoever made the card chose both its nickname and the address
+    const [me, them] = [await makeUser(), await makeUser()];
+    await saveNotifyEmail(sql, me.id, "greet@example.com", "direct");
+    await confirmPair(them.id, me.id, "direct");
+    const { sent, send } = collect();
+    await runNotify(send, 10);
+    const [mail] = to(sent, "greet@example.com");
+    expect(mail.text).toMatch(/^Hi there, /);
+    expect(mail.text).not.toContain(ALIAS);
+    expect(mail.html).not.toContain(ALIAS);
+  });
+
+  it("keys addresses by the same hash as the rest of the site, ignoring case and spaces", async () => {
+    const [{ h }] = await sql<{ h: string }[]>`SELECT address_hash(' Some.One@Example.COM ') AS h`;
+    expect(h).toBe(hashToken("some.one@example.com"));
+  });
+
+  it("emails an address nobody has confirmed once, across all its cards", async () => {
+    const [a, b, ya, yb] = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+    await saveNotifyEmail(sql, a.id, "Shared@Example.com", "direct");
+    await saveNotifyEmail(sql, b.id, "shared@example.com ", "direct");
+    await confirmPair(ya.id, a.id, "direct");
+    await confirmPair(yb.id, b.id, "direct");
+    const shared = (sent: OutgoingEmail[]) => sent.filter((e) => e.to.trim().toLowerCase() === "shared@example.com");
+
+    const first = collect();
+    await runNotify(first.send, 10);
+    expect(shared(first.sent)).toHaveLength(1);
+    // it says why, in both parts
+    expect(shared(first.sent)[0].text).toContain("Someone entered this address on Audio Twin.");
+    expect(shared(first.sent)[0].html).toContain("Someone entered this address on Audio Twin.");
+
+    // nothing more, from either card, a day later with new yeses, or as a perfect twin
+    await dayLater(a.id, b.id);
+    for (const u of [a, b]) await confirmPair((await makeUser()).id, u.id, "direct");
+    const again = collect();
+    await runNotify(again.send, 10);
+    expect(shared(again.sent)).toHaveLength(0);
+    const perfect = collect();
+    expect((await runPerfect(perfect.send, 10, [{ a: a.id, b: b.id, met: false, twoWay: true }])).sent).toBe(0);
+  });
+
+  it("sends an unconfirmed address one email when two runs claim at once", async () => {
+    const [a, b] = [await makeUser(), await makeUser()];
+    for (const u of [a, b]) {
+      await saveNotifyEmail(sql, u.id, "race@example.com", "direct");
+      await confirmPair((await makeUser()).id, u.id, "direct");
+    }
+    const [x, y] = [collect(), collect()];
+    await Promise.all([runNotify(x.send, 10), runNotify(y.send, 10)]);
+    expect(to([...x.sent, ...y.sent], "race@example.com")).toHaveLength(1);
+  });
+
+  it("sends an unconfirmed address one perfect-twin email, though both its cards were due when the run began", async () => {
+    // runPerfect picks everyone due first and claims them one by one, so the claim itself must refuse
+    // the second card once the first has used the address's email
+    const [a, b, x, y] = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+    await saveNotifyEmail(sql, a.id, "twice@example.com", "direct");
+    await saveNotifyEmail(sql, b.id, "twice@example.com", "direct");
+    const { sent, send } = collect();
+    const r = await runPerfect(send, 10, [
+      { a: a.id, b: x.id, met: false, twoWay: true },
+      { a: b.id, b: y.id, met: false, twoWay: true },
+    ]);
+    expect(r.sent).toBe(1);
+    expect(to(sent, "twice@example.com")).toHaveLength(1);
+    expect(to(sent, "twice@example.com")[0].text).toContain("Someone entered this address on Audio Twin.");
+  });
+
+  it("gives the address its one email back when that email fails", async () => {
+    const [a, b] = [await makeUser(), await makeUser()];
+    await sql`INSERT INTO notify_addresses (address_hash) VALUES (address_hash('retry@example.com'))`;
+    await saveNotifyEmail(sql, a.id, "retry@example.com", "direct");
+    await confirmPair(b.id, a.id, "direct");
+    await runNotify(async (e) => {
+      if (e.to === "retry@example.com") throw new Error("down");
+    }, 10);
+    const [row] = await sql`SELECT first_sent_at FROM notify_addresses WHERE address_hash = address_hash('retry@example.com')`;
+    expect(row.first_sent_at).toBeNull();
+    const { sent, send } = collect();
+    await runNotify(send, 10);
+    expect(to(sent, "retry@example.com")).toHaveLength(1);
+  });
+
+  it("opening the email's sign-in button confirms the address, and the usual limits apply from then on", async () => {
+    const [a, b] = [await makeUser(), await makeUser()];
+    for (const u of [a, b]) {
+      await saveNotifyEmail(sql, u.id, "confirm@example.com", "direct");
+      await confirmPair((await makeUser()).id, u.id, "direct");
+    }
+    const first = collect();
+    await runNotify(first.send, 10);
+    const [mail] = to(first.sent, "confirm@example.com");
+    expect(to(first.sent, "confirm@example.com")).toHaveLength(1);
+
+    expect((await open(signInFrom(mail))).status).toBe(307);
+    const [row] = await sql`SELECT confirmed_at FROM notify_addresses WHERE address_hash = address_hash('confirm@example.com')`;
+    expect(row.confirmed_at).not.toBeNull();
+
+    // the other card's yes now gets its email, and a day later the first card's new yes does too
+    const second = collect();
+    await runNotify(second.send, 10);
+    expect(to(second.sent, "confirm@example.com")).toHaveLength(1);
+    expect(to(second.sent, "confirm@example.com")[0].text).not.toContain("Someone entered this address");
+    await dayLater(a.id, b.id);
+    await confirmPair((await makeUser()).id, a.id, "direct");
+    const third = collect();
+    await runNotify(third.send, 10);
+    expect(to(third.sent, "confirm@example.com")).toHaveLength(1);
+  });
+
+  it("confirms the address the email went to, not one the card has switched to since", async () => {
+    const [me, them] = [await makeUser(), await makeUser()];
+    await saveNotifyEmail(sql, me.id, "mine@example.com", "direct");
+    await confirmPair(them.id, me.id, "direct");
+    const { sent, send } = collect();
+    await runNotify(send, 10);
+    const [mail] = to(sent, "mine@example.com");
+    await saveNotifyEmail(sql, me.id, "someone-else@example.com", "direct");
+
+    await open(signInFrom(mail));
+    const rows = await sql<{ address_hash: string }[]>`
+      SELECT address_hash FROM notify_addresses WHERE confirmed_at IS NOT NULL
+        AND address_hash IN (address_hash('mine@example.com'), address_hash('someone-else@example.com'))`;
+    expect(rows.map((r) => r.address_hash)).toEqual([hashToken("mine@example.com")]);
+    // a card's own private link confirms nothing
+    await open(me.token);
+    const [other] = await sql`SELECT 1 FROM notify_addresses WHERE address_hash = address_hash('someone-else@example.com')`;
+    expect(other).toBeUndefined();
+  });
+
+  it("doesn't let addresses it can't email take a place in the run or the daily cap", async () => {
+    // an address that has had its one email, on three cards whose yeses are the oldest waiting
+    await sql`INSERT INTO notify_addresses (address_hash, first_sent_at) VALUES (address_hash('spent@example.com'), now())`;
+    const spent = [await makeUser(), await makeUser(), await makeUser()];
+    for (const u of spent) {
+      await saveNotifyEmail(sql, u.id, "spent@example.com", "direct");
+      await confirmPair((await makeUser()).id, u.id, "direct");
+    }
+    await sql`UPDATE confirmations SET created_at = now() - interval '10 days' WHERE to_user IN ${sql(spent.map((u) => u.id))}`;
+    const [fair, them] = [await makeUser(), await makeUser()];
+    await saveNotifyEmail(sql, fair.id, "fair@example.com", "direct");
+    await confirmPair(them.id, fair.id, "direct");
+
+    const before = await sentToday();
+    const { sent, send } = collect();
+    expect((await runNotify(send, 1)).sent).toBe(1);
+    expect(to(sent, "spent@example.com")).toHaveLength(0);
+    expect(await sentToday()).toBe(before + 1);
+    const counts = await sql`SELECT sent_count FROM notify_emails WHERE user_id IN ${sql(spent.map((u) => u.id))}`;
+    expect(counts.map((r) => r.sent_count)).toEqual([0, 0, 0]);
+  });
+
+  it("emails whoever has waited longest first, so a new card doesn't go ahead", async () => {
+    const [old, newer] = [await makeUser(), await makeUser()];
+    // emailed a month ago, with a yes waiting since: a never-emailed card used to go first
+    await saveNotifyEmail(sql, old.id, "waiting@example.com", "direct");
+    await confirmed("waiting@example.com");
+    await sql`UPDATE notify_emails SET sent_count = 1, last_sent_at = now() - interval '31 days' WHERE user_id = ${old.id}`;
+    await confirmPair((await makeUser()).id, old.id, "direct");
+    await sql`UPDATE confirmations SET created_at = now() - interval '30 days' WHERE to_user = ${old.id}`;
+    await saveNotifyEmail(sql, newer.id, "newcomer@example.com", "direct");
+    await confirmPair((await makeUser()).id, newer.id, "direct");
+
+    const { sent, send } = collect();
+    await runNotify(send, 1);
+    expect(sent.map((e) => e.to)).toEqual(["waiting@example.com"]);
+  });
+
+  describe(`turning match emails on: ${NOTIFY_OPTIN_LIMIT} cards per network a day`, () => {
+    const p = {
+      city: { id: CITY, name: "Mailville", country: "US" },
+      age: 30, star_sign: "Leo", listens: "Evening", joined_month: 1, joined_year: 2015, artist_a: "A", artist_b: "B",
+    };
+    const card = (notifyEmail?: string | null) =>
+      ({ twin: p, me: p, alias: ALIAS, consent: true, isAdult: false, notifyEmail }) as unknown as Submission;
+    const newVisitor = (ip: string) => {
+      req.ip = ip;
+      req.cookies.clear();
+    };
+    const form = (email: string) => {
+      const f = new FormData();
+      f.set("email", email);
+      return f;
+    };
+
+    it("saves the card over the limit, but leaves match emails off and says so", async () => {
+      for (let i = 0; i < NOTIFY_OPTIN_LIMIT; i++) {
+        newVisitor("198.51.100.40");
+        expect(await submitProfiles(card(`optin${i}@example.com`))).toBeNull();
+        expect((await getNotify((await currentUser())!.id))?.email).toBe(`optin${i}@example.com`);
+      }
+      newVisitor("198.51.100.40");
+      expect(await submitProfiles(card("optin-over@example.com"))).toEqual({ notice: "notify_limited" });
+      const saved = await currentUser();
+      expect(saved).not.toBeNull();
+      expect(await getNotify(saved!.id)).toBeNull();
+
+      // the matches page box is limited the same way
+      expect(await setMatchEmails(null, form("optin-over@example.com"))).toEqual({ error: "limited" });
+      expect(await getNotify(saved!.id)).toBeNull();
+      // another network isn't
+      req.ip = "198.51.100.41";
+      expect(await setMatchEmails(null, form("optin-over@example.com"))).toBeNull();
+      expect((await getNotify(saved!.id))?.email).toBe("optin-over@example.com");
+    });
+
+    it("only counts a new or changed address, not saving the same one again or turning emails off", async () => {
+      newVisitor("198.51.100.40"); // already at the limit from the test above
+      req.cookies.set(SESSION_COOKIE, (await makeUser()).token);
+      const me = (await currentUser())!;
+      await saveNotifyEmail(sql, me.id, "same@example.com", "direct");
+      expect(await setMatchEmails(null, form("SAME@example.com"))).toBeNull();
+      expect(await submitProfiles(card("same@example.com"))).toBeNull();
+      expect(await submitProfiles(card(null))).toBeNull();
+      expect(await getNotify(me.id)).toBeNull();
+      expect(await submitProfiles(card("same@example.com"))).toEqual({ notice: "notify_limited" });
+    });
   });
 });

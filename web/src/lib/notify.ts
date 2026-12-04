@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type postgres from "postgres";
 import { increment } from "./analytics";
 import { sql } from "./db";
-import { hashToken } from "./data";
+import { hashToken, rateLimited } from "./data";
 import { PUBLIC_ORIGIN } from "./site";
 import { matchEmail } from "./email-template";
 
@@ -17,6 +17,9 @@ import { matchEmail } from "./email-template";
  * - Sent only when someone new has said yes since the last email, and at most one a day per person
  *   (MIN_GAP_HOURS), so three yeses in a day are one email.
  * - At most max_sends per person in total (3 for opt-ins, 1 for the one-off).
+ * - Nobody confirms an address when they type it in, so an address that isn't confirmed gets one email
+ *   at most, from all its cards together (notify_addresses). That email says so, and opening its sign-in
+ *   button confirms the address (confirmFromEmailLink). After that the limits above apply as usual.
  * - Nothing about the other person is in the email: just how many are waiting and a button.
  * - The button carries a fresh sign-in token (the sessions table), so it opens the matches on any
  *   device. It works for EMAIL_SIGNIN_TTL_DAYS: an email can be forwarded or sit in an inbox for years.
@@ -30,6 +33,10 @@ export const EMAIL_SIGNIN_TTL_DAYS = 7;
 export const OPT_IN_MAX_SENDS = 3;
 // Sends per run, so one run stays well inside the function time limit at the sender's rate limit.
 export const RUN_LIMIT = 50;
+// Cards one network can turn match emails on for, or give a new address, per day. Every email comes out
+// of one daily cap for the whole site, so one network mustn't be able to line up most of it.
+export const NOTIFY_OPTIN_LIMIT = 3;
+const OPTIN_WINDOW_SEC = 86_400;
 
 type Db = postgres.Sql | postgres.TransactionSql;
 
@@ -48,6 +55,18 @@ export async function saveNotifyEmail(db: Db, userId: string, email: string | nu
     ON CONFLICT (user_id) DO UPDATE SET email = EXCLUDED.email, source = 'opt_in', max_sends = EXCLUDED.max_sends
     RETURNING (xmax = 0) AS inserted`;
   if (row.inserted) await increment(db, "notify_optin", campaign);
+}
+
+/**
+ * Whether saving `email` for this card goes over its network's daily limit (NOTIFY_OPTIN_LIMIT), counting
+ * this try. Only a new or changed address counts; saving the same one again doesn't. `network` is the
+ * hashed ipBucket. Pass the save's transaction, so a save that rolls back gives the count back.
+ */
+export async function optInLimited(db: Db, userId: string, email: string, network: string) {
+  const [same] = await db`
+    SELECT 1 FROM notify_emails WHERE user_id = ${userId} AND address_hash(email) = address_hash(${email})`;
+  if (same) return false;
+  return rateLimited(db, `notify:${network}`, NOTIFY_OPTIN_LIMIT, OPTIN_WINDOW_SEC);
 }
 
 export async function getNotify(userId: string) {
@@ -71,7 +90,36 @@ type Claimed = {
   email: string;
   source: "opt_in" | "contact_once";
   prev_sent_at: Date | null;
+  /** address_hash(email) */
+  hash: string;
+  /** false: this is the address's one email before it's confirmed */
+  confirmed: boolean;
 };
+
+/** The yeses to notify_emails row `n` since its last email that still wait on it. */
+const newYeses = () => waitingOn(sql`n.user_id`, sql`AND c.created_at > coalesce(n.last_sent_at, '-infinity')`);
+
+/** Row `n` is due a yes email: a new yes since its last email, and under its caps. */
+const dueNow = () => sql`
+  n.sent_count < n.max_sends
+  AND (n.last_sent_at IS NULL OR n.last_sent_at < now() - make_interval(hours => ${MIN_GAP_HOURS}))
+  AND EXISTS (${newYeses()})`;
+
+/** `n`'s address may be emailed: it's confirmed, or hasn't had its one email. Needs notify_addresses `a`. */
+const addressOpen = () => sql`(a.confirmed_at IS NOT NULL OR a.first_sent_at IS NULL)`;
+const joinAddress = () => sql`LEFT JOIN notify_addresses a ON a.address_hash = address_hash(n.email)`;
+
+/**
+ * A CTE body for the claims below: marks the one email of each unconfirmed address in `rows` (a CTE
+ * with hash and confirmed), and returns the hashes it marked. An address already marked, by another
+ * card or a run at the same moment, isn't returned, so its row isn't claimed.
+ */
+const markFirst = (rows: postgres.PendingQuery<postgres.Row[]>) => sql`
+  INSERT INTO notify_addresses (address_hash, first_sent_at)
+  SELECT hash, now() FROM ${rows} WHERE NOT confirmed
+  ON CONFLICT (address_hash) DO UPDATE SET first_sent_at = EXCLUDED.first_sent_at
+    WHERE notify_addresses.first_sent_at IS NULL AND notify_addresses.confirmed_at IS NULL
+  RETURNING address_hash`;
 
 /**
  * Sends the match emails that are due, up to `limit`. Each one is claimed before it's sent (so two
@@ -83,40 +131,61 @@ export async function runNotify(send: Sender, limit: number) {
 
   // Claims, in one statement, people with a new yes since their last email. A yes counts while it
   // still waits on them: they haven't answered it (yes or cousin) or hidden that person.
+  // An unconfirmed address gets one email from all its cards together: only its first card in line is
+  // a candidate, and the address is marked in the same statement, so neither a second card nor a run at
+  // the same moment can send it another. Addresses that can't be emailed are left out before the LIMIT,
+  // so they never take a place in the run or use up the daily cap.
+  // Order: whoever has waited longest first, by their oldest unemailed yes. First come, first served:
+  // a card made now joins the back of the line instead of going ahead of people already waiting (which
+  // the old never-emailed-first order let every new card do).
   const claimed = await sql<Claimed[]>`
-    WITH due AS (
-      SELECT n.user_id, n.last_sent_at AS prev_sent_at FROM notify_emails n
-      WHERE n.sent_count < n.max_sends
-        AND (n.last_sent_at IS NULL OR n.last_sent_at < now() - make_interval(hours => ${MIN_GAP_HOURS}))
-        AND EXISTS (${waitingOn(sql`n.user_id`, sql`AND c.created_at > coalesce(n.last_sent_at, '-infinity')`)})
-      ORDER BY n.source = 'contact_once', n.last_sent_at NULLS FIRST, n.created_at
+    WITH eligible AS (
+      SELECT n.user_id, address_hash(n.email) AS hash, a.confirmed_at IS NOT NULL AS confirmed,
+        (SELECT min(w.created_at) FROM (${newYeses()}) w) AS waiting_since
+      FROM notify_emails n ${joinAddress()}
+      WHERE ${dueNow()} AND ${addressOpen()}
+    ),
+    ranked AS (
+      SELECT *, row_number() OVER (PARTITION BY hash ORDER BY waiting_since, user_id) AS nth FROM eligible
+    ),
+    due AS (
+      SELECT n.user_id, n.last_sent_at AS prev_sent_at, r.hash, r.confirmed
+      FROM ranked r JOIN notify_emails n ON n.user_id = r.user_id
+      WHERE (r.confirmed OR r.nth = 1) AND ${dueNow()}
+      ORDER BY r.waiting_since, n.user_id
       LIMIT ${limit}
       FOR UPDATE OF n SKIP LOCKED
-    )
+    ),
+    marked AS (${markFirst(sql`due`)})
     UPDATE notify_emails n SET sent_count = n.sent_count + 1, last_sent_at = now()
-    FROM due WHERE n.user_id = due.user_id
-    RETURNING n.user_id, n.email, n.source, due.prev_sent_at`;
+    FROM due
+    WHERE n.user_id = due.user_id AND (due.confirmed OR due.hash IN (SELECT address_hash FROM marked))
+    RETURNING n.user_id, n.email, n.source, due.prev_sent_at, due.hash, due.confirmed`;
 
   for (const c of claimed) {
     const links = newEmailLinks();
     try {
-      const [info] = await sql<{ alias: string; campaign: string; twins: number; cousins: number }[]>`
-        SELECT u.alias, u.campaign,
+      const [info] = await sql<{ campaign: string; twins: number; cousins: number }[]>`
+        SELECT u.campaign,
           (SELECT count(*)::int FROM (${waitingOn(sql`u.id`, sql`AND c.kind = 'twin'`)}) w) AS twins,
           (SELECT count(*)::int FROM (${waitingOn(sql`u.id`, sql`AND c.kind = 'cousin'`)}) w) AS cousins
         FROM users u WHERE u.id = ${c.user_id}`;
-      if (!info) continue; // the card was deleted since the claim, and its row with it
-      await saveEmailLinks(c.user_id, links);
+      if (!info) {
+        // The card was deleted since the claim, and its row with it. Nothing went out.
+        await unmarkFirst(c);
+        continue;
+      }
+      await saveEmailLinks(c, links);
       const unsubscribeUrl = `${PUBLIC_ORIGIN}/u/${links.stop}`;
       await send({
         to: c.email,
         unsubscribeUrl,
         ...matchEmail({
-          alias: info.alias,
           twins: info.twins,
           cousins: info.cousins,
           once: c.source === "contact_once",
           perfect: false,
+          unconfirmed: !c.confirmed,
           signInUrl: `${PUBLIC_ORIGIN}/r/${links.signIn}`,
           stopUrl: unsubscribeUrl,
         }),
@@ -126,12 +195,7 @@ export async function runNotify(send: Sender, limit: number) {
     } catch (err) {
       console.error("match email failed", err);
       result.failed++;
-      // Given back, so the next run tries again.
-      await dropEmailLinks(links);
-      await sql`
-        UPDATE notify_emails SET sent_count = sent_count - 1, last_sent_at = ${c.prev_sent_at}
-        WHERE user_id = ${c.user_id}`.catch(() => {});
-      await increment(sql, "notify_email_failed", "direct").catch(() => {});
+      await giveBack(c, links);
     }
   }
   return result;
@@ -155,45 +219,57 @@ export async function runPerfect(send: Sender, limit: number, pairs: PerfectPair
     ]);
   if (sides.length === 0) return result;
 
-  // Who of them can be emailed now: has match emails, hasn't said yes to this twin (the yes email
-  // covers that), and hasn't been told about them yet. One twin per person per email.
+  // Who of them can be emailed now: has match emails to an address that may be emailed, hasn't said
+  // yes to this twin (the yes email covers that), and hasn't been told about them yet. One twin per
+  // person per email.
   const due = await sql<{ user_id: string; other_id: string }[]>`
     SELECT DISTINCT ON (s.u) s.u AS user_id, s.o AS other_id
     FROM jsonb_to_recordset(${sql.json(sides)}) AS s(u uuid, o uuid)
     JOIN notify_emails n ON n.user_id = s.u
+    ${joinAddress()}
     WHERE n.sent_count < n.max_sends
       AND (n.last_sent_at IS NULL OR n.last_sent_at < now() - make_interval(hours => ${MIN_GAP_HOURS}))
+      AND ${addressOpen()}
       AND NOT EXISTS (SELECT 1 FROM confirmations c WHERE c.from_user = s.u AND c.to_user = s.o)
       AND NOT EXISTS (SELECT 1 FROM perfect_notified pn WHERE pn.user_id = s.u AND pn.other_id = s.o)
     ORDER BY s.u
     LIMIT ${limit}`;
 
   for (const d of due) {
-    // Claimed one at a time: a run at the same moment sees last_sent_at moved and skips them.
+    // Claimed one at a time: a run at the same moment waits on the row lock, then sees last_sent_at
+    // moved and skips them. An unconfirmed address is marked in the same statement, as in runNotify.
     const [c] = await sql<Claimed[]>`
-      WITH prev AS (SELECT user_id, last_sent_at FROM notify_emails WHERE user_id = ${d.user_id} FOR UPDATE)
+      WITH prev AS (
+        SELECT n.user_id, n.last_sent_at, address_hash(n.email) AS hash, a.confirmed_at IS NOT NULL AS confirmed
+        FROM notify_emails n ${joinAddress()}
+        WHERE n.user_id = ${d.user_id} AND n.sent_count < n.max_sends
+          AND (n.last_sent_at IS NULL OR n.last_sent_at < now() - make_interval(hours => ${MIN_GAP_HOURS}))
+        FOR UPDATE OF n
+      ),
+      marked AS (${markFirst(sql`prev`)})
       UPDATE notify_emails n SET sent_count = n.sent_count + 1, last_sent_at = now()
       FROM prev
-      WHERE n.user_id = prev.user_id AND n.sent_count < n.max_sends
-        AND (n.last_sent_at IS NULL OR n.last_sent_at < now() - make_interval(hours => ${MIN_GAP_HOURS}))
-      RETURNING n.user_id, n.email, n.source, prev.last_sent_at AS prev_sent_at`;
+      WHERE n.user_id = prev.user_id AND (prev.confirmed OR EXISTS (SELECT 1 FROM marked))
+      RETURNING n.user_id, n.email, n.source, prev.last_sent_at AS prev_sent_at, prev.hash, prev.confirmed`;
     if (!c) continue;
     const links = newEmailLinks();
     try {
-      const [info] = await sql<{ alias: string; campaign: string }[]>`
-        SELECT alias, campaign FROM users WHERE id = ${c.user_id}`;
-      if (!info) continue;
-      await saveEmailLinks(c.user_id, links);
+      const [info] = await sql<{ campaign: string }[]>`SELECT campaign FROM users WHERE id = ${c.user_id}`;
+      if (!info) {
+        await unmarkFirst(c);
+        continue;
+      }
+      await saveEmailLinks(c, links);
       const unsubscribeUrl = `${PUBLIC_ORIGIN}/u/${links.stop}`;
       await send({
         to: c.email,
         unsubscribeUrl,
         ...matchEmail({
-          alias: info.alias,
           twins: 1,
           cousins: 0,
           once: c.source === "contact_once",
           perfect: true,
+          unconfirmed: !c.confirmed,
           signInUrl: `${PUBLIC_ORIGIN}/r/${links.signIn}`,
           stopUrl: unsubscribeUrl,
         }),
@@ -204,20 +280,53 @@ export async function runPerfect(send: Sender, limit: number, pairs: PerfectPair
     } catch (err) {
       console.error("perfect twin email failed", err);
       result.failed++;
-      await dropEmailLinks(links);
-      await sql`
-        UPDATE notify_emails SET sent_count = sent_count - 1, last_sent_at = ${c.prev_sent_at}
-        WHERE user_id = ${c.user_id}`.catch(() => {});
-      await increment(sql, "notify_email_failed", "direct").catch(() => {});
+      await giveBack(c, links);
     }
   }
   return result;
 }
 
+/** Undoes a claim whose email wasn't sent, so the next run tries again. */
+async function giveBack(c: Claimed, links: EmailLinks) {
+  await dropEmailLinks(links);
+  await sql`
+    UPDATE notify_emails SET sent_count = sent_count - 1, last_sent_at = ${c.prev_sent_at}
+    WHERE user_id = ${c.user_id}`.catch(() => {});
+  await unmarkFirst(c);
+  await increment(sql, "notify_email_failed", "direct").catch(() => {});
+}
+
+/** Frees an unconfirmed address's one email again, when the email the claim marked it for didn't go out. */
+async function unmarkFirst(c: Claimed) {
+  if (c.confirmed) return;
+  await sql`
+    UPDATE notify_addresses SET first_sent_at = NULL
+    WHERE address_hash = ${c.hash} AND confirmed_at IS NULL`.catch(() => {});
+}
+
+/**
+ * Someone opened a match email's sign-in button (/r/<token>): the address it was sent to is theirs, so
+ * it's confirmed and gets the usual limits from then on. Only a match email's token carries an address
+ * (sessions.address_hash), and it confirms the address that email went to, never the card's current one.
+ * Never throws: a failure here mustn't stop the sign-in.
+ */
+export async function confirmFromEmailLink(token: string) {
+  try {
+    await sql`
+      INSERT INTO notify_addresses (address_hash, confirmed_at)
+      SELECT address_hash, now() FROM sessions
+      WHERE token_hash = ${hashToken(token)} AND address_hash IS NOT NULL AND expires_at > now()
+      ON CONFLICT (address_hash) DO UPDATE SET confirmed_at = EXCLUDED.confirmed_at
+        WHERE notify_addresses.confirmed_at IS NULL`;
+  } catch (err) {
+    console.error("confirming a match email address failed", err);
+  }
+}
+
 /** The yeses still waiting on `userId`: confirmations to them that they haven't answered or hidden. */
 function waitingOn(userId: postgres.PendingQuery<postgres.Row[]>, extra: postgres.PendingQuery<postgres.Row[]>) {
   return sql`
-    SELECT 1 FROM confirmations c
+    SELECT c.created_at FROM confirmations c
     WHERE c.to_user = ${userId} ${extra}
       AND NOT EXISTS (SELECT 1 FROM confirmations r WHERE r.from_user = c.to_user AND r.to_user = c.from_user)
       AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.from_user = c.to_user AND d.to_user = c.from_user)`;
@@ -238,15 +347,18 @@ const newEmailLinks = (): EmailLinks => ({
   stop: randomBytes(24).toString("base64url"),
 });
 
-/** Stores one email's two tokens: a sign-in that expires, and a stop link that can't sign in. */
-async function saveEmailLinks(userId: string, links: EmailLinks) {
+/**
+ * Stores one email's two tokens: a sign-in that expires, and a stop link that can't sign in. The
+ * sign-in carries the address the email goes to, which opening it confirms (confirmFromEmailLink).
+ */
+async function saveEmailLinks(c: Claimed, links: EmailLinks) {
   await sql.begin(async (tx) => {
     // Expired email sign-ins are of no use to anyone, so each email clears them out.
     await tx`DELETE FROM sessions WHERE expires_at < now()`;
     await tx`
-      INSERT INTO sessions (token_hash, user_id, expires_at)
-      VALUES (${hashToken(links.signIn)}, ${userId}, now() + make_interval(days => ${EMAIL_SIGNIN_TTL_DAYS}))`;
-    await tx`INSERT INTO stop_tokens (token_hash, user_id) VALUES (${hashToken(links.stop)}, ${userId})`;
+      INSERT INTO sessions (token_hash, user_id, expires_at, address_hash)
+      VALUES (${hashToken(links.signIn)}, ${c.user_id}, now() + make_interval(days => ${EMAIL_SIGNIN_TTL_DAYS}), ${c.hash})`;
+    await tx`INSERT INTO stop_tokens (token_hash, user_id) VALUES (${hashToken(links.stop)}, ${c.user_id})`;
   });
 }
 

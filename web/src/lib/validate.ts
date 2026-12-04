@@ -18,6 +18,9 @@ export type SubmitError =
   | { error: "consent" }
   | { error: "too_young" };
 
+/** The card was saved, but match emails weren't turned on: its network hit NOTIFY_OPTIN_LIMIT today. */
+export type SubmitNotice = { notice: "notify_limited" };
+
 export const MIN_AGE = 16;
 
 /** The random key a new card's save carries across retries (see submit.ts). */

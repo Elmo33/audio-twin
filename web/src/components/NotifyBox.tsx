@@ -1,17 +1,53 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useSyncExternalStore } from "react";
 import { setMatchEmails, type NotifyState } from "@/app/actions";
 import { fmt, t } from "@/lib/copy";
+
+// Set by the card form when its save went through but match emails weren't turned on (the network's
+// daily limit), so this box can say why after the redirect. Cleared on the box's next save.
+const LIMITED_KEY = "notify-limited";
+
+export function markNotifyLimited() {
+  try {
+    sessionStorage.setItem(LIMITED_KEY, "1");
+  } catch {}
+}
+
+const subscribe = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
+};
+const readLimited = () => {
+  try {
+    return sessionStorage.getItem(LIMITED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
 
 /**
  * On the matches page: turn match emails on, or see where they go and stop them. `current` is the
  * saved address, and `once` is set when it came from the one-off email rather than the person.
  */
 export function NotifyBox({ current, once }: { current: string | null; once: boolean }) {
-  const [state, action, pending] = useActionState<NotifyState, FormData>(setMatchEmails, null);
+  const [state, run, pending] = useActionState<NotifyState, FormData>(setMatchEmails, null);
+  const limitedOnSave = useSyncExternalStore(subscribe, readLimited, () => false);
   const n = t.notify;
-  const error = state?.error === "invalid" ? n.invalid : state?.error === "failed" ? n.failed : null;
+  const error =
+    state?.error === "invalid"
+      ? n.invalid
+      : state?.error === "failed"
+        ? n.failed
+        : state?.error === "limited" || (!state && limitedOnSave)
+          ? n.limited
+          : null;
+  const action = (form: FormData) => {
+    try {
+      sessionStorage.removeItem(LIMITED_KEY);
+    } catch {}
+    run(form);
+  };
 
   if (current && !once) {
     return (

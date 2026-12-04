@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { t } from "@/lib/copy";
 import { SESSION_COOKIE, linkOwner, sessionTokenForLink, userForToken } from "@/lib/data";
 import { errorPage } from "@/lib/error-page";
+import { confirmFromEmailLink } from "@/lib/notify";
 import { RETRY_AFTER_SECONDS, isOutage } from "@/lib/retry";
 import { setSessionCookies } from "@/lib/session-cookie";
 
@@ -48,6 +49,7 @@ async function signIn(req: Request, token: string, askFirst: boolean) {
   }
   // Gone between the two lookups (deleted, or the email link just expired).
   if (!session) return NextResponse.redirect(new URL("/", req.url), { status: 303, headers: NOINDEX_HEADERS });
+  await confirmFromEmailLink(token); // a match email's button: its address is confirmed (never throws)
 
   // 303 so the POST from the switch page lands on /matches as a GET.
   const res = NextResponse.redirect(new URL("/matches", req.url), { status: askFirst ? 307 : 303, headers: NOINDEX_HEADERS });
