@@ -168,7 +168,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
             <CityPicker value={twin.city} onChange={tw("city")} placeholder={L.cityPlaceholder} required />
           </Field>
           <Field label={L.age} req="required">
-            <Num value={twin.age} onChange={tw("age")} placeholder="24" min={10} max={100} required />
+            <Num value={twin.age} onChange={tw("age")} placeholder="e.g. 24" min={10} max={100} required />
           </Field>
           <ChipField label={L.sign} req="required" options={STAR_SIGNS} value={twin.star_sign} onChange={tw("star_sign")} render={signLabel} />
           <ChipField label={L.listens} req="required" options={LISTEN_TIMES} value={twin.listens} onChange={tw("listens")} render={listenLabel} />
@@ -212,10 +212,10 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
               <Text value={twin.song_artist} onChange={tw("song_artist")} placeholder={L.artist} />
             </Field>
             <Field label={L.moreThan} req="optional">
-              <Num value={twin.play_threshold} onChange={tw("play_threshold")} placeholder="50" min={1} />
+              <Num value={twin.play_threshold} onChange={tw("play_threshold")} placeholder="e.g. 50" min={1} />
             </Field>
             <Field label={L.sharedArtists} hint={L.sharedArtistsHint} req="key">
-              <Num value={twin.shared_artists} onChange={tw("shared_artists")} placeholder="13" min={1} max={100} />
+              <Num value={twin.shared_artists} onChange={tw("shared_artists")} placeholder="e.g. 13" min={1} max={100} />
             </Field>
           </div>
           <ChipField
@@ -245,7 +245,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
             <Text value={twin.gifted_artist} onChange={tw("gifted_artist")} placeholder={L.artist} />
           </Field>
           <Field label={L.giftedPlays} req="optional">
-            <Num value={twin.gifted_plays} onChange={tw("gifted_plays")} placeholder="137" min={1} />
+            <Num value={twin.gifted_plays} onChange={tw("gifted_plays")} placeholder="e.g. 137" min={1} />
           </Field>
         </>
       ),
