@@ -74,12 +74,12 @@ const copy = {
     lede: "Your twin won't type their card exactly like you do. Typos, a guessed star sign, the wrong city: that's expected. Matching is a score, not a checklist.",
     sections: [
       {
-        t: "It checks both directions",
-        d: "Your twin's card is compared with what they say about themselves, and their card is compared with what you say about yourself. The “How you're connected” screen is the same on both cards, so it's compared directly.",
+        t: "Your twin's twin is usually someone else",
+        d: "Spotify's twins are one-way: the person on your card often got someone else on theirs. So each card is asked one question: does it describe the other person? If yours describes them, or theirs describes you, it's a strong match. If both do, it's two-way. A card that describes someone else never counts against you.",
       },
       {
         t: "Most right is enough",
-        d: "Every field you both filled in is compared. Matches add points, misses take some away, and blanks are skipped. The connection screen (shared song, artist hop, shared artists, genre) counts the most. Results are ranked by score, so a few wrong answers just move you down the list instead of hiding you.",
+        d: "Every field you both filled in is compared, and blanks are skipped. Age, star sign, when you joined, the shared song, genre and shared-artist count add points when they agree and cost some when they don't. The artist hop and play count on the two cards, and when you usually listen, only add: real twins often differ there. A strong match needs at least two of age, star sign and joined date to agree. Results are ranked by score, so a few wrong answers just move you down the list.",
       },
       {
         t: "Some slack is built in",
@@ -98,6 +98,39 @@ const copy = {
         d: "You can only find each other once you've both added your cards, so sharing the site helps. A match becomes confirmed when you both say “that's me”. Contact details stay hidden until then, and contact exchange is 18+ only.",
       },
     ],
+    evidence: {
+      title: "Why we match this way",
+      lede: "We didn't make these rules up. They come from what Spotify has said about Audio Twins, checked against the cards on this site.",
+      spotifyTitle: "What Spotify has said",
+      spotify: [
+        "Twins are one-way: someone showing up as your Audio Twin doesn't mean you show up as theirs.",
+        "A match is built from two artists in your history: one from your usual taste and one outside it.",
+        "Your twin lives in another country, and the age on the card is their real age.",
+        "Twins are real Spotify users, matched without AI, and Spotify keeps them anonymous.",
+      ],
+      sources: [
+        {
+          label: "TechCrunch: Sorry, folks, you might not be your Spotify Wrapped Audio Twin's twin",
+          url: "https://techcrunch.com/2026/12/03/sorry-folks-you-might-not-be-your-spotify-wrapped-audio-twins-twin/",
+        },
+        {
+          label: "TechCrunch: Spotify Wrapped 2026 introduces Audio Twins",
+          url: "https://techcrunch.com/2026/12/02/spotify-wrapped-2026-introduces-audio-twins-artist-trading-cards-and-a-time-machine/",
+        },
+      ],
+      dataTitle: "What the cards on this site show",
+      dataNote:
+        "From about 3,700 “Yes, that's my twin” answers on Audio Twin (December 4, 2026), compared with random pairs of cards. Counts only: nobody's answers are shown or shared.",
+      data: [
+        { stat: "2 in 100", d: "confirmed twins live where each other's cards say. Almost every real match is one-way." },
+        { stat: "85%", d: "of confirmed twins have no artist in common between their two cards, so different artists never count against a pair." },
+        { stat: "58% vs 5%", d: "share a top genre (confirmed twins vs random pairs). The song (57% vs under 1%) and shared-artist count (78% vs 3%) are just as telling." },
+        { stat: "84% vs 14%", d: "have the age on the card right, and 75% vs 8% the star sign, so a wrong one still counts against a match." },
+        { stat: "About half", d: "agree on when they usually listen. Spotify doesn't tell you, so it only adds when it matches." },
+      ],
+      dataFoot:
+        "Under the old rules, which assumed twins point at each other, 0.4% of confirmed twins counted as a strong match. Under these rules it's about 37%, and random people near a card still almost never do.",
+    },
     cta: "Find my twin",
     faqTitle: "FAQ",
     faq: [
@@ -321,10 +354,10 @@ const copy = {
     noSearchBody: "Copy your Audio Twin card first. Already did it on another device? Use your private link.",
     playlist: "Playlist",
     title: "Twin Matches",
-    summary: "{mutual} mutual · {possible} possible · twin's card: {city}",
+    summary: "{strong} strong · {possible} possible · twin's card: {city}",
     bestLabel: "best match",
     spotlightTwin: "Looks like your twin 🎉",
-    spotlightTwinBody: "Every field you both filled in matches. Open it and confirm it's them.",
+    spotlightTwinBody: "A twin card fits them on everything it shows. Open it and confirm it's them.",
     spotlightClose: "Your closest match so far",
     spotlightCloseBody: "Not a twin yet, but close. New cards arrive every day, so your twin may still show up.",
     spotlightFar: "Your closest match so far",
@@ -339,7 +372,10 @@ const copy = {
       "Your twin may not have found the site yet, but {n} people here already match a lot of your Wrapped. Open one and tap “Let's be audio cousins”. If they say yes too, you get each other's contact.",
     cousinsBodyOne:
       "Your twin may not have found the site yet, but 1 person here already matches a lot of your Wrapped. Open them and tap “Let's be audio cousins”. If they say yes too, you get each other's contact.",
-    mutual: "Mutual matches",
+    strong: "Strong matches",
+    rulesBanner: "Spotify's twins are one-way, so we match on whether a twin card describes the other person.",
+    rulesBannerLink: "Why, with Spotify's word and our data →",
+    twoWay: "two-way",
     possible: "Possible twins",
     colListener: "Listener",
     colMatching: "Matching",
@@ -366,12 +402,18 @@ const copy = {
     km: "{km} km",
   },
   detail: {
-    mutualMatch: "Mutual match",
+    strongMatch: "Strong match",
+    way: {
+      both: "Two-way: you're each on the other's card",
+      mine: "Your twin's card describes them",
+      theirs: "Their twin's card describes you",
+    } as Record<string, string>,
     possibleTwin: "Possible twin",
     matchPct: "{p}% match",
     agree: "{a}/{b} fields agree",
     connected: "How you're connected",
-    connectedSub: "Should be identical on both cards",
+    connectedSub:
+      "Spotify's twins are one-way, so your twin's twin is often someone else and the cards can differ. Artists and play counts only add when they match.",
     mineVsThem: "Your twin's card vs them",
     theirsVsMe: "Their twin's card vs you",
     realTest: "The real test",
@@ -398,6 +440,13 @@ const copy = {
     back: "← All matches",
     nothing: "Nothing to compare — one side left these blank.",
     noMatch: "doesn't match",
+    notShared: "not shared · doesn't count",
+    otherCard:
+      "This card doesn't describe them, so it's probably about someone else and doesn't count against the match.",
+    otherCardTheirs:
+      "This card doesn't describe you, so it's probably about someone else and doesn't count against the match.",
+    birthdayHint:
+      "Everything else fits, only the age or star sign is off. Spotify takes both from the birthday on the account, so if it's wrong there, the card shows it wrong too. Worth checking in your Spotify account settings.",
     kmAway: "{km} km away",
     plays: "{n}+ plays",
     fields: {

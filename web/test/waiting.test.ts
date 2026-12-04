@@ -54,14 +54,20 @@ describe("matches waiting on a person's yes", () => {
 
   it("counts a possible twin who confirmed first, but not one who didn't", async () => {
     const a = await makeUser({ ...connection, age: 50, star_sign: "Leo" }, { age: 61, star_sign: "Taurus" });
-    // Close but not mutual: everything agrees except the age on a's card.
-    const eager = await makeUser({ ...connection, age: 61, star_sign: "Taurus" }, { age: 33, star_sign: "Leo" });
-    const quiet = await makeUser({ ...connection, age: 61, star_sign: "Taurus" }, { age: 34, star_sign: "Leo" });
+    // Close but neither card fits: a's card has the wrong age for them, and theirs the wrong age for a.
+    const eager = await makeUser({ ...connection, age: 70, star_sign: "Taurus" }, { age: 33, star_sign: "Leo" });
+    const quiet = await makeUser({ ...connection, age: 70, star_sign: "Taurus" }, { age: 34, star_sign: "Leo" });
     expect(await countWaiting(a)).toBe(0);
     await confirmPair(eager.id, a.id, "direct");
     expect(await countWaiting(a)).toBe(1); // eager, not quiet
     await confirmPair(quiet.id, a.id, "direct");
     expect(await countWaiting(a)).toBe(2);
+  });
+
+  it("counts a one-way match: their card describes me, mine points to someone else", async () => {
+    const a = await makeUser({ ...connection, age: 70, star_sign: "Leo" }, { age: 40, star_sign: "Gemini" });
+    await makeUser({ artist_a: "Other", artist_b: "Artists", age: 40, star_sign: "Gemini" }, { age: 22, star_sign: "Libra" });
+    expect(await countWaiting(a)).toBe(1);
   });
 
   it("is zero for someone with no matches", async () => {

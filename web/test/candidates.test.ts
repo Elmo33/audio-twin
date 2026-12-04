@@ -88,7 +88,8 @@ describe("candidate search", () => {
     expect(found.length).toBeGreaterThanOrEqual(KEEP_PER_RANKING);
     expect(found.length).toBeLessThanOrEqual(KEEP_PER_RANKING * 2);
     expect(found[0].id).toBe(twin.id);
-    expect(found[0].result.mutual).toBe(true);
+    expect(found[0].result.strong).toBe(true);
+    expect(found[0].result.way).toBe("both");
     expect(crowd.map((c) => c.id)).toEqual(expect.arrayContaining([found[1].id]));
   });
 

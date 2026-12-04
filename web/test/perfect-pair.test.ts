@@ -53,16 +53,23 @@ describe("perfect pair check on confirm", () => {
 
   it("scores a pair exactly as the full search does", async () => {
     const a = await makeUser(991002, 991001, { ...connection, ...bSelf, age: 40 }, aSelf);
-    const b = await makeUser(991001, 991002, { ...connection, ...aSelf }, bSelf);
+    const b = await makeUser(991001, 991002, { ...connection, ...aSelf, age: 50 }, bSelf);
     const fromSearch = (await computeCandidates(a.id)).find((c) => c.id === b.id);
     expect(fromSearch).toBeDefined();
     expect(await scorePair(a.id, b.id)).toEqual(fromSearch!.result);
-    expect(await isPerfectMatch(a, b.id)).toBe(false); // the age on A's card is wrong
+    expect(await isPerfectMatch(a, b.id)).toBe(false); // the age is wrong on both cards
   });
 
-  it("isn't perfect when the other person lives out of range", async () => {
+  it("counts a one-way pair: B's card describes A, A's card describes someone else", async () => {
+    const a = await makeUser(991003, 991001, { artist_a: "Nils Frahm", artist_b: "Ólafur Arnalds", age: 60, star_sign: "Leo" }, aSelf);
+    const b = await makeUser(991001, 991002, { ...connection, ...aSelf }, bSelf);
+    expect(await isPerfectMatch(a, b.id)).toBe(true);
+    expect(await isPerfectMatch(b, a.id)).toBe(true);
+  });
+
+  it("isn't perfect when neither card's location is in range", async () => {
     const a = await makeUser(991002, 991001, { ...connection, ...bSelf }, aSelf);
-    const b = await makeUser(991001, 991003, { ...connection, ...aSelf }, bSelf); // B lives in Nice
+    const b = await makeUser(991003, 991003, { ...connection, ...aSelf }, bSelf); // B lives in Nice, and their card says Nice
     expect(await isPerfectMatch(a, b.id)).toBe(false);
   });
 

@@ -15,7 +15,7 @@ export const EVENTS = [
   "share_copy",
   "share_download",
   "pair_confirmed",
-  // a confirmed pair whose cards agreed on every field both sides filled in (a "mutual" match)
+  // a confirmed twin pair that is a perfect match (see isPerfect in src/lib/match.ts)
   "perfect_pair_confirmed",
   // the same, for pairs confirmed before it was tracked; written only by db/backfill-perfect.mjs
   "perfect_pair_backfilled",

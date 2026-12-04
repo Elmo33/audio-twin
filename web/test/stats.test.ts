@@ -52,23 +52,29 @@ describe("perfect pairs across the site", () => {
     );
     // Another perfect pair that has confirmed.
     const conn2 = { artist_a: "Khruangbin", artist_b: "Men I Trust" };
-    const c = await makeUser({ ...conn2, age: 41 }, { age: 35 });
-    const d = await makeUser({ ...conn2, age: 35 }, { age: 41 });
+    const c = await makeUser({ ...conn2, age: 41, star_sign: "Leo" }, { age: 35, star_sign: "Leo" });
+    const d = await makeUser({ ...conn2, age: 35, star_sign: "Leo" }, { age: 41, star_sign: "Leo" });
     await confirmPair(c, d, "direct");
     await confirmPair(d, c, "direct");
-    // Near misses: one card's age is off; and one who lives too far away.
+    // Near misses: the age is off on both cards; and one who lives too far away, whose own card is off.
     const conn3 = { artist_a: "Arca", artist_b: "Kelela" };
-    const e = await makeUser({ ...conn3, age: 28 }, { age: 50 });
-    const f = await makeUser({ ...conn3, age: 50 }, { age: 31 });
+    const e = await makeUser({ ...conn3, age: 28, star_sign: "Leo" }, { age: 50, star_sign: "Leo" });
+    const f = await makeUser({ ...conn3, age: 45, star_sign: "Leo" }, { age: 31, star_sign: "Leo" });
     const conn4 = { artist_a: "Burial", artist_b: "Four Tet" };
-    const g = await makeUser({ ...conn4, age: 33 }, { age: 33 });
-    const h = await makeUser({ ...conn4, age: 33 }, { age: 33 }, 994003);
+    const g = await makeUser({ ...conn4, age: 33, star_sign: "Leo" }, { age: 33, star_sign: "Leo" });
+    const h = await makeUser({ ...conn4, age: 40, star_sign: "Leo" }, { age: 33, star_sign: "Leo" }, 994003);
+    // A one-way pair with different artists: only found once one of them has answered the other.
+    const i = await makeUser({ artist_a: "Caribou", artist_b: "Bonobo", age: 27, star_sign: "Virgo" }, { age: 19, star_sign: "Libra" });
+    const j = await makeUser({ artist_a: "Nobody", artist_b: "Else", age: 60, star_sign: "Aries" }, { age: 27, star_sign: "Virgo" });
+    expect(new Set((await findPerfectPairs()).map((p) => pairKey(p.a, p.b))).has(pairKey(i, j))).toBe(false);
+    await confirmPair(j, i, "direct");
 
     const found = new Map((await findPerfectPairs()).map((p) => [pairKey(p.a, p.b), p.met]));
     expect(found.get(pairKey(a, b))).toBe(false);
     expect(found.get(pairKey(c, d))).toBe(true);
     expect(found.has(pairKey(e, f))).toBe(false);
     expect(found.has(pairKey(g, h))).toBe(false);
+    expect(found.get(pairKey(i, j))).toBe(false);
   });
 
   it("agrees with the match page's scoring for every pair it reports", async () => {

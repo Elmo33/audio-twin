@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPerfect, scoreMatch } from "@/lib/match";
+import { birthdayOff, isPerfect, scoreMatch } from "@/lib/match";
 import { emptyProfile, type Profile } from "@/lib/types";
 
 const profile = (p: Partial<Profile>): Profile => ({ ...emptyProfile(), ...p });
@@ -52,9 +52,9 @@ describe("connection scoring", () => {
         null,
         null,
       ).connection.find((f) => f.key === "artists");
-    // one of two matching is skipped, so a false match would show up as ok: true
-    expect(artists("!!!", "???")).toBeUndefined();
-    expect(artists("!!!", "!!!")?.ok).toBe(true);
+    // only "Suki Waterhouse" is shared, so a false match would show up as weight 8
+    expect(artists("!!!", "???")).toMatchObject({ ok: true, weight: 4, detail: "Suki Waterhouse" });
+    expect(artists("!!!", "!!!")).toMatchObject({ ok: true, weight: 8 });
   });
 
   it("skips fields one card doesn't show", () => {
@@ -66,19 +66,20 @@ describe("connection scoring", () => {
 describe("perfect match", () => {
   const conn = { ...card, song: "Ribs", song_artist: "Lorde", play_threshold: 295 };
   // two people whose twin cards name each other's city, age and sign (distances are 0)
-  const score = (theirTwin: Partial<Profile>, theirs: Partial<Profile> = conn, dist: number | null = 0) =>
+  const score = (theirTwin: Partial<Profile>, theirs: Partial<Profile> = conn, dist: number | null = 0, back: number | null = 0) =>
     scoreMatch(
       profile({ ...conn, age: 24, star_sign: "Capricorn" }),
       profile({ age: 20, star_sign: "Aquarius" }),
       profile({ ...theirs, ...theirTwin, age: 20, star_sign: "Aquarius" }),
       profile({ age: 24, star_sign: "Capricorn" }),
       dist,
-      0,
+      back,
     );
 
   it("needs every compared field to agree", () => {
     const r = score({});
     expect(r.connection.map((f) => f.key)).toEqual(["song", "artists", "plays"]);
+    expect(r.way).toBe("both");
     expect(isPerfect(r)).toBe(true);
   });
 
@@ -88,26 +89,124 @@ describe("perfect match", () => {
 
   it("stays perfect when optional fields are blank: only filled-in fields are judged", () => {
     const r = score({}, card);
-    expect(r.mutual).toBe(true);
+    expect(r.strong).toBe(true);
     expect(r.connection.map((f) => f.key)).toEqual(["artists"]);
     expect(isPerfect(r)).toBe(true);
   });
 
-  it("isn't perfect when a filled-in field disagrees", () => {
-    expect(isPerfect(score({ song: "Another Song" }))).toBe(false);
-  });
-
-  it("isn't perfect when only one of the two artists matches", () => {
-    // scoring skips that field as a likely typo, so `mutual` alone would still pass
-    const r = score({ artist_b: "Someone Else" });
-    expect(r.mutual).toBe(true);
-    expect(r.connection.some((f) => f.key === "artists")).toBe(false);
+  it("isn't perfect when a filled-in field that counts disagrees", () => {
+    const r = score({ song: "Another Song" });
+    expect(r.strong).toBe(false);
     expect(isPerfect(r)).toBe(false);
   });
 
-  it("isn't perfect with a wrong number or a location out of range", () => {
-    expect(isPerfect(score({ play_threshold: 296 }))).toBe(false);
-    expect(isPerfect(score({}, conn, 500))).toBe(false);
-    expect(isPerfect(score({}, conn, null))).toBe(false);
+  it("stays perfect when the cards name different artists or play counts: those only add", () => {
+    const r = score({ artist_a: "Someone", artist_b: "Else", play_threshold: 296 });
+    expect(r.connection.filter((f) => !f.ok).map((f) => f.key)).toEqual(["artists", "plays"]);
+    expect(isPerfect(r)).toBe(true);
+  });
+
+  it("isn't perfect when neither card's location is in range", () => {
+    expect(isPerfect(score({}, conn, 500, 500))).toBe(false);
+    expect(isPerfect(score({}, conn, null, null))).toBe(false);
+  });
+
+  it("needs two fields that can count on the card that fits, not just a city and a sign", () => {
+    const score = (card: Partial<Profile>, self: Partial<Profile>) =>
+      scoreMatch(profile(card), profile({}), profile({}), profile(self), 0, null);
+    const one = score({ star_sign: "Leo" }, { star_sign: "Leo" });
+    expect(one.mineToThem.fits).toBe(false);
+    expect(one.strong).toBe(false);
+    expect(isPerfect(one)).toBe(false);
+    // listening time only adds, so it doesn't make up the second field
+    expect(score({ star_sign: "Leo", listens: "Morning" }, { star_sign: "Leo", listens: "Morning" }).strong).toBe(false);
+    expect(isPerfect(score({ star_sign: "Leo", age: 30 }, { star_sign: "Leo", age: 31 }))).toBe(true);
+  });
+});
+
+describe("birthday hint", () => {
+  const card = { age: 30, star_sign: "Leo", joined_year: 2016 };
+  const score = (self: Partial<Profile>, dist = 0, theirTwin: Partial<Profile> = {}) =>
+    scoreMatch(profile(card), profile({}), profile(theirTwin), profile(self), dist, null);
+
+  it("shows when only the age or star sign stands between a card and a strong match", () => {
+    expect(birthdayOff(score({ age: 30, star_sign: "Virgo", joined_year: 2016 }))).toBe(true);
+    expect(birthdayOff(score({ age: 41, star_sign: "Virgo", joined_year: 2016 }))).toBe(true);
+  });
+
+  it("doesn't show on a strong match, a weak one, out of range, or with a connection miss", () => {
+    expect(birthdayOff(score(card))).toBe(false);
+    expect(birthdayOff(score({ age: 41, star_sign: "Virgo", joined_year: 2010 }))).toBe(false);
+    expect(birthdayOff(score({ age: 41, star_sign: "Virgo" }))).toBe(false); // nothing else agrees
+    expect(birthdayOff(score({ age: 30, star_sign: "Virgo", joined_year: 2016 }, 500))).toBe(false);
+    const songMiss = scoreMatch(
+      profile({ ...card, song: "A" }),
+      profile({}),
+      profile({ song: "B" }),
+      profile({ age: 30, star_sign: "Virgo", joined_year: 2016 }),
+      0,
+      null,
+    );
+    expect(birthdayOff(songMiss)).toBe(false);
+  });
+});
+
+describe("one-way matches", () => {
+  // My card describes them; their card describes someone else (a different age, sign, place).
+  const mine = profile({ age: 24, star_sign: "Capricorn", joined_year: 2015, artist_a: "Mitski", artist_b: "Lorde" });
+  const me = profile({ age: 31, star_sign: "Gemini" });
+  const theirs = profile({ age: 45, star_sign: "Pisces", artist_a: "Phoebe Bridgers", artist_b: "Clairo" });
+  const them = profile({ age: 24, star_sign: "Capricorn", joined_year: 2015 });
+
+  it("is a strong match when only my card describes them, wherever their card points", () => {
+    for (const back of [null, 3000, 20]) {
+      const r = scoreMatch(mine, me, theirs, them, 0, back);
+      expect(r.way).toBe("mine");
+      expect(r.used).toEqual(["mine"]);
+      expect(r.strong).toBe(true);
+      expect(isPerfect(r)).toBe(true);
+      // their card's misses and the different artists don't lower the score
+      expect(r.ratio).toBe(1);
+      expect(r.compared).toBe(3);
+    }
+  });
+
+  it("is a strong match when only their card describes me", () => {
+    const r = scoreMatch(theirs, them, mine, me, 3000, 0);
+    expect(r.way).toBe("theirs");
+    expect(r.used).toEqual(["theirs"]);
+    expect(r.strong).toBe(true);
+    expect(r.ratio).toBe(1);
+  });
+
+  it("is two-way when each card describes the other, and both count", () => {
+    const r = scoreMatch(mine, me, profile({ age: 31, star_sign: "Gemini" }), them, 0, 0);
+    expect(r.way).toBe("both");
+    expect(r.used).toEqual(["mine", "theirs"]);
+    expect(r.compared).toBe(5);
+  });
+
+  it("still counts my card's misses when neither card fits", () => {
+    const r = scoreMatch(mine, me, theirs, profile({ age: 60, star_sign: "Capricorn" }), 0, 3000);
+    expect(r.way).toBeNull();
+    expect(r.used).toEqual(["mine"]);
+    expect(r.strong).toBe(false);
+    expect(r.ratio).toBeLessThan(1);
+  });
+
+  it("adds shared artists, but never holds different ones against a pair", () => {
+    const base = scoreMatch(mine, me, theirs, them, 0, null);
+    const one = scoreMatch(mine, me, profile({ ...theirs, artist_a: "Lorde" }), them, 0, null);
+    const both = scoreMatch(mine, me, profile({ ...theirs, artist_a: "Lorde", artist_b: "Mitski" }), them, 0, null);
+    expect(base.connection[0]).toMatchObject({ key: "artists", ok: false, bonus: true });
+    expect(one.connection[0]).toMatchObject({ ok: true, weight: 4, detail: "Lorde" });
+    expect(both.connection[0]).toMatchObject({ ok: true, weight: 8 });
+    expect([base.compared, one.compared, both.compared]).toEqual([3, 4, 4]);
+  });
+
+  it("doesn't hold a different usual listening time against a pair", () => {
+    const r = scoreMatch(profile({ ...mine, listens: "Morning" }), me, theirs, profile({ ...them, listens: "Evening" }), 0, null);
+    expect(r.strong).toBe(true);
+    expect(r.ratio).toBe(1);
   });
 });

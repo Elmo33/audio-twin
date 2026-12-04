@@ -170,27 +170,29 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
     ),
     -- Everyone in range is ranked before any cut, so a busy city can't push a real twin out. The
     -- ranking reads only profiles_match_idx and the artist indexes, never the rows themselves, and
-    -- uses the weights in match.ts: agree adds, conflict subtracts, blank is skipped.
-    -- It only picks who gets loaded. scoreMatch still decides what is shown.
+    -- uses the weights in match.ts: agree adds, conflict subtracts, blank is skipped, and a bonus
+    -- field (listening time, play count, artists) only adds. As in scoreMatch, a card that doesn't
+    -- describe the other person isn't held against them: the better of the two cards counts, or both
+    -- when both look right. It only picks who gets loaded. scoreMatch still decides what is shown.
     by_my_card AS (  -- my card against what they say about themselves
       SELECT p.user_id,
         CASE WHEN p.age IS NULL OR mt.age IS NULL THEN 0 WHEN abs(p.age - mt.age) <= 1 THEN 4 ELSE -4 END
         + CASE WHEN p.star_sign IS NULL OR mt.star_sign IS NULL THEN 0 WHEN p.star_sign = mt.star_sign THEN 4 ELSE -4 END
         + CASE WHEN p.joined_year IS NULL OR mt.joined_year IS NULL THEN 0 WHEN p.joined_year = mt.joined_year THEN 3 ELSE -3 END
         + CASE WHEN p.joined_month IS NULL OR mt.joined_month IS NULL THEN 0 WHEN p.joined_month = mt.joined_month THEN 2 ELSE -2 END
-        + CASE WHEN p.listens IS NULL OR mt.listens IS NULL THEN 0 WHEN p.listens = mt.listens THEN 1 ELSE -1 END AS score
+        + CASE WHEN p.listens IS NULL OR mt.listens IS NULL THEN 0 WHEN p.listens = mt.listens THEN 1 ELSE 0 END AS score
       FROM profiles p, mt
       WHERE p.kind = 'me' AND p.city_id IN (SELECT id FROM near_twin)
-    ), by_their_card AS (  -- their card against what I say about myself, and against my card's numbers
+    ), by_their_card AS (  -- their card against what I say about myself (dir), and against my card's numbers (conn)
       SELECT p.user_id,
         CASE WHEN p.age IS NULL OR mm.age IS NULL THEN 0 WHEN abs(p.age - mm.age) <= 1 THEN 4 ELSE -4 END
         + CASE WHEN p.star_sign IS NULL OR mm.star_sign IS NULL THEN 0 WHEN p.star_sign = mm.star_sign THEN 4 ELSE -4 END
         + CASE WHEN p.joined_year IS NULL OR mm.joined_year IS NULL THEN 0 WHEN p.joined_year = mm.joined_year THEN 3 ELSE -3 END
         + CASE WHEN p.joined_month IS NULL OR mm.joined_month IS NULL THEN 0 WHEN p.joined_month = mm.joined_month THEN 2 ELSE -2 END
-        + CASE WHEN p.listens IS NULL OR mm.listens IS NULL THEN 0 WHEN p.listens = mm.listens THEN 1 ELSE -1 END
-        + CASE WHEN p.shared_artists IS NULL OR mt.shared_artists IS NULL THEN 0 WHEN p.shared_artists = mt.shared_artists THEN 6 ELSE -6 END
+        + CASE WHEN p.listens IS NULL OR mm.listens IS NULL THEN 0 WHEN p.listens = mm.listens THEN 1 ELSE 0 END AS dir,
+        CASE WHEN p.shared_artists IS NULL OR mt.shared_artists IS NULL THEN 0 WHEN p.shared_artists = mt.shared_artists THEN 6 ELSE -6 END
         + CASE WHEN p.listening_age IS NULL OR mt.listening_age IS NULL THEN 0 WHEN p.listening_age = mt.listening_age THEN 2 ELSE -2 END
-        + CASE WHEN p.play_threshold IS NULL OR mt.play_threshold IS NULL THEN 0 WHEN p.play_threshold = mt.play_threshold THEN 2 ELSE -2 END AS score
+        + CASE WHEN p.play_threshold IS NULL OR mt.play_threshold IS NULL THEN 0 WHEN p.play_threshold = mt.play_threshold THEN 2 ELSE 0 END AS conn
       FROM profiles p, mm, mt
       WHERE p.kind = 'twin' AND p.city_id IN (SELECT id FROM near_me)
     ), my_artists AS (
@@ -207,16 +209,18 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
       ) x GROUP BY user_id
     ), ranked AS (
       SELECT user_id,
-        coalesce(a.score, 0) + coalesce(b.score, 0) AS fields,
-        -- as in compareConnection: both artists agree, neither does, or one does (skipped as a likely typo)
-        CASE coalesce(s.hits, 0) WHEN 0 THEN -8 WHEN 1 THEN 0 ELSE 8 END AS artists
+        -- both cards when both look right, else the better one (greatest skips a missing side)
+        CASE WHEN a.score > 0 AND b.dir > 0 THEN a.score + b.dir ELSE coalesce(greatest(a.score, b.dir), 0) END
+          + coalesce(b.conn, 0) AS fields,
+        -- as in compareConnection: artists only add, 8 for both and 4 for one
+        CASE coalesce(s.hits, 0) WHEN 0 THEN 0 WHEN 1 THEN 4 ELSE 8 END AS artists
       FROM by_my_card a FULL JOIN by_their_card b USING (user_id) LEFT JOIN same_artists s USING (user_id)
       WHERE user_id <> ${userId}
     ), cand AS (
       (SELECT user_id FROM ranked ORDER BY fields + artists DESC, user_id LIMIT ${KEEP_PER_RANKING})
       UNION
-      -- A twin who mistyped both artists ranks below everyone who shares one by chance, so the
-      -- other fields get a ranking of their own.
+      -- A twin whose card names other artists (most real twins: Spotify's matches are one-way) ranks
+      -- below everyone who shares one by chance, so the other fields get a ranking of their own.
       (SELECT user_id FROM ranked ORDER BY fields DESC, user_id LIMIT ${KEEP_PER_RANKING})
     )
     -- Blank fields are left out rather than sent as nulls: most cards fill in a few of ~20 columns,
@@ -256,7 +260,7 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
     .filter((c) => c.result.ratio > 0)
     .sort(
       (a, b) =>
-        Number(b.result.mutual) - Number(a.result.mutual) ||
+        Number(b.result.strong) - Number(a.result.strong) ||
         b.result.ratio - a.result.ratio ||
         b.result.compared - a.result.compared ||
         // the query returns rows in no set order: without this, ties would reshuffle between visits
@@ -318,7 +322,7 @@ export async function getConfirmations(me: string, other: string) {
 }
 
 /**
- * How many of this person's matches are waiting on their "yes": mutual matches they haven't confirmed,
+ * How many of this person's matches are waiting on their "yes": strong matches they haven't confirmed,
  * and anyone in their list who confirmed them first. Reads the cached list (findCandidates) plus one
  * lookup on the confirmations primary key, so it's cheap enough for the header badge.
  */
@@ -331,7 +335,7 @@ export async function countWaiting(user: User): Promise<number> {
     WHERE (from_user = ${user.id} AND to_user IN ${ids}) OR (to_user = ${user.id} AND from_user IN ${ids})`;
   const iConfirmed = new Set(rows.filter((r) => r.from_user === user.id).map((r) => r.to_user));
   const confirmedMe = new Set(rows.filter((r) => r.to_user === user.id).map((r) => r.from_user));
-  return list.filter((c) => !iConfirmed.has(c.id) && (c.result.mutual || confirmedMe.has(c.id))).length;
+  return list.filter((c) => !iConfirmed.has(c.id) && (c.result.strong || confirmedMe.has(c.id))).length;
 }
 
 export async function getUserById(id: string) {

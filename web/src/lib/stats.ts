@@ -29,10 +29,15 @@ const ARTIST = (col: string) => `
     '\\m(feat|ft|featuring)\\M.*$', ''), '[[:space:][:punct:]]+', '', 'g')`;
 
 /**
- * Every pair on the site that's a perfect match right now (see isPerfect), with whether each has
- * confirmed. A perfect pair always names the same two top artists, so cards are paired up by those
- * first, then by distance, and only those pairs are scored. Bounded by a statement timeout, so a
- * slow run fails quietly instead of tying up the database.
+ * Pairs on the site that are perfect matches right now (see isPerfect), with whether each has
+ * confirmed. Scoring every pair of cards is out of reach, so only two kinds of pair are scored:
+ * - cards naming the same two top artists (with either card's location in range), the pairs this
+ *   counted before twins were known to be one-way, so nothing it found then is dropped;
+ * - pairs where at least one person has already answered the other, which is how a one-way twin
+ *   with different artists on the two cards shows up.
+ * A perfect one-way pair that nobody has answered yet and whose artists differ isn't counted until
+ * one of them does. Bounded by a statement timeout, so a slow run fails quietly instead of tying up
+ * the database.
  */
 export async function findPerfectPairs(): Promise<{ a: string; b: string; met: boolean }[]> {
   const rows = await sql.begin(async (tx) => {
@@ -51,23 +56,28 @@ export async function findPerfectPairs(): Promise<{ a: string; b: string; met: b
       }[]
     >`
       WITH twin AS MATERIALIZED (
-        SELECT p.user_id, p.city_id,
-          least(x.a, x.b) || '|' || greatest(x.a, x.b) AS akey,
-          jsonb_strip_nulls(to_jsonb(p) - 'user_id' - 'kind' - 'city_id') AS profile
+        SELECT p.user_id,
+          least(x.a, x.b) || '|' || greatest(x.a, x.b) AS akey
         FROM profiles p
         CROSS JOIN LATERAL (SELECT ${tx.unsafe(ARTIST("artist_a"))} AS a, ${tx.unsafe(ARTIST("artist_b"))} AS b) x
         WHERE p.kind = 'twin' AND x.a <> '' AND x.b <> ''
+      ), pairs AS (
+        SELECT at.user_id AS a, bt.user_id AS b FROM twin at JOIN twin bt ON bt.akey = at.akey AND bt.user_id > at.user_id
+        UNION
+        SELECT least(from_user, to_user), greatest(from_user, to_user) FROM confirmations
       )
-      SELECT at.user_id AS a, bt.user_id AS b,
-        at.profile AS a_twin, bt.profile AS b_twin,
+      SELECT pr.a, pr.b,
+        jsonb_strip_nulls(to_jsonb(at) - 'user_id' - 'kind' - 'city_id') AS a_twin,
+        jsonb_strip_nulls(to_jsonb(bt) - 'user_id' - 'kind' - 'city_id') AS b_twin,
         jsonb_strip_nulls(to_jsonb(am) - 'user_id' - 'kind' - 'city_id') AS a_me,
         jsonb_strip_nulls(to_jsonb(bm) - 'user_id' - 'kind' - 'city_id') AS b_me,
         d.mine AS d_mine, d.theirs AS d_theirs,
-        EXISTS (SELECT 1 FROM confirmed_pairs cp WHERE cp.user_a = at.user_id AND cp.user_b = bt.user_id) AS met
-      FROM twin at
-      JOIN twin bt ON bt.akey = at.akey AND bt.user_id > at.user_id
-      JOIN profiles am ON am.user_id = at.user_id AND am.kind = 'me'
-      JOIN profiles bm ON bm.user_id = bt.user_id AND bm.kind = 'me'
+        EXISTS (SELECT 1 FROM confirmed_pairs cp WHERE cp.user_a = pr.a AND cp.user_b = pr.b) AS met
+      FROM pairs pr
+      JOIN profiles at ON at.user_id = pr.a AND at.kind = 'twin'
+      JOIN profiles bt ON bt.user_id = pr.b AND bt.kind = 'twin'
+      JOIN profiles am ON am.user_id = pr.a AND am.kind = 'me'
+      JOIN profiles bm ON bm.user_id = pr.b AND bm.kind = 'me'
       JOIN cities c_at ON c_at.id = at.city_id
       JOIN cities c_bt ON c_bt.id = bt.city_id
       JOIN cities c_am ON c_am.id = am.city_id
@@ -79,7 +89,7 @@ export async function findPerfectPairs(): Promise<{ a: string; b: string; met: b
         CASE WHEN lower(c_bt.name) = lower(c_am.name) AND c_bt.country = c_am.country THEN 0
              ELSE ST_Distance(c_bt.geog, c_am.geog) / 1000 END AS theirs
       ) d
-      WHERE d.mine <= ${RADIUS_KM} AND d.theirs <= ${RADIUS_KM}`;
+      WHERE d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM}`;
   });
   return rows
     .filter((r) => isPerfect(scoreMatch(r.a_twin, r.a_me, r.b_twin, r.b_me, r.d_mine, r.d_theirs)))
