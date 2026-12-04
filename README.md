@@ -147,6 +147,7 @@ PRs welcome. Open an issue first for anything bigger than a small fix, so we can
 1. Fork, branch off `main`, and follow [Running locally](#running-locally).
 2. Before opening the PR, run `npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` in `web/`.
 3. Keep it privacy-first: no new personal data, trackers or third-party scripts without discussing it in an issue.
+4. Sign the [Contributor License Agreement](CLA.md). A bot asks you on your first PR: reply with the sentence it gives you. You keep the copyright to your work; the agreement lets the project keep using it if it ever changes license or moves into a company.
 
 Found a security problem? Don't open a public issue. Use GitHub's private vulnerability reporting on the repo instead.
 
