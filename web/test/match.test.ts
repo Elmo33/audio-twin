@@ -113,7 +113,7 @@ describe("perfect match", () => {
 
   it("needs two fields that can count on the card that fits, not just a city and a sign", () => {
     const score = (card: Partial<Profile>, self: Partial<Profile>) =>
-      scoreMatch(profile(card), profile({}), profile({}), profile(self), 0, null);
+      scoreMatch(profile({ genre: "Pop", ...card }), profile({}), profile({ genre: "Pop" }), profile(self), 0, null);
     const one = score({ star_sign: "Leo" }, { star_sign: "Leo" });
     expect(one.mineToThem.fits).toBe(false);
     expect(one.strong).toBe(false);
@@ -125,8 +125,8 @@ describe("perfect match", () => {
 });
 
 describe("birthday hint", () => {
-  const card = { age: 30, star_sign: "Leo", joined_year: 2016 };
-  const score = (self: Partial<Profile>, dist = 0, theirTwin: Partial<Profile> = {}) =>
+  const card = { age: 30, star_sign: "Leo", joined_year: 2016, genre: "Pop" };
+  const score = (self: Partial<Profile>, dist = 0, theirTwin: Partial<Profile> = { genre: "Pop" }) =>
     scoreMatch(profile(card), profile({}), profile(theirTwin), profile(self), dist, null);
 
   it("shows when only the age or star sign stands between a card and a strong match", () => {
@@ -139,10 +139,12 @@ describe("birthday hint", () => {
     expect(birthdayOff(score({ age: 41, star_sign: "Virgo", joined_year: 2010 }))).toBe(false);
     expect(birthdayOff(score({ age: 41, star_sign: "Virgo" }))).toBe(false); // nothing else agrees
     expect(birthdayOff(score({ age: 30, star_sign: "Virgo", joined_year: 2016 }, 500))).toBe(false);
+    // no music in common: fixing the birthday wouldn't make them twins
+    expect(birthdayOff(score({ age: 30, star_sign: "Virgo", joined_year: 2016 }, 0, { genre: "Metal" }))).toBe(false);
     const songMiss = scoreMatch(
       profile({ ...card, song: "A" }),
       profile({}),
-      profile({ song: "B" }),
+      profile({ song: "B", genre: "Pop" }),
       profile({ age: 30, star_sign: "Virgo", joined_year: 2016 }),
       0,
       null,
@@ -153,9 +155,10 @@ describe("birthday hint", () => {
 
 describe("one-way matches", () => {
   // My card describes them; their card describes someone else (a different age, sign, place).
-  const mine = profile({ age: 24, star_sign: "Capricorn", joined_year: 2015, artist_a: "Mitski", artist_b: "Lorde" });
+  // Both cards show the same top genre: the music field that makes them twins, not just lookalikes.
+  const mine = profile({ age: 24, star_sign: "Capricorn", joined_year: 2015, artist_a: "Mitski", artist_b: "Lorde", genre: "Indie Pop" });
   const me = profile({ age: 31, star_sign: "Gemini" });
-  const theirs = profile({ age: 45, star_sign: "Pisces", artist_a: "Phoebe Bridgers", artist_b: "Clairo" });
+  const theirs = profile({ age: 45, star_sign: "Pisces", artist_a: "Phoebe Bridgers", artist_b: "Clairo", genre: "Indie Pop" });
   const them = profile({ age: 24, star_sign: "Capricorn", joined_year: 2015 });
 
   it("is a strong match when only my card describes them, wherever their card points", () => {
@@ -168,7 +171,7 @@ describe("one-way matches", () => {
       expect(isPerfect(r)).toBe(true);
       // their card's misses and the different artists don't lower the score
       expect(r.ratio).toBe(1);
-      expect(r.compared).toBe(3);
+      expect(r.compared).toBe(4);
     }
   });
 
@@ -181,10 +184,10 @@ describe("one-way matches", () => {
   });
 
   it("is two-way when each card describes the other, and both count", () => {
-    const r = scoreMatch(mine, me, profile({ age: 31, star_sign: "Gemini" }), them, 0, 0);
+    const r = scoreMatch(mine, me, profile({ age: 31, star_sign: "Gemini", genre: "Indie Pop" }), them, 0, 0);
     expect(r.way).toBe("both");
     expect(r.used).toEqual(["mine", "theirs"]);
-    expect(r.compared).toBe(5);
+    expect(r.compared).toBe(6);
     expect(r.perfect).toBe(true);
   });
 
@@ -202,6 +205,18 @@ describe("one-way matches", () => {
     expect(r.perfect).toBe(false);
   });
 
+  it("isn't a twin on age, sign and city alone: the cards must share something musical", () => {
+    const lookalike = scoreMatch(profile({ ...mine, genre: null }), me, profile({ ...theirs, genre: null }), them, 0, null);
+    expect(lookalike.way).toBe("mine");
+    expect(lookalike.music).toBe(false);
+    expect(lookalike.strong).toBe(false);
+    expect(isPerfect(lookalike)).toBe(false);
+    for (const shared of [{ artist_a: "Lorde" }, { song: "Ribs" }, { shared_artists: 19 }]) {
+      const cards = [profile({ ...mine, genre: null, song: "Ribs", shared_artists: 19 }), profile({ ...theirs, genre: null, ...shared })];
+      expect(scoreMatch(cards[0], me, cards[1], them, 0, null).strong).toBe(true);
+    }
+  });
+
   it("still counts my card's misses when neither card fits", () => {
     const r = scoreMatch(mine, me, theirs, profile({ age: 60, star_sign: "Capricorn" }), 0, 3000);
     expect(r.way).toBeNull();
@@ -217,7 +232,7 @@ describe("one-way matches", () => {
     expect(base.connection[0]).toMatchObject({ key: "artists", ok: false, bonus: true });
     expect(one.connection[0]).toMatchObject({ ok: true, weight: 4, detail: "Lorde" });
     expect(both.connection[0]).toMatchObject({ ok: true, weight: 8 });
-    expect([base.compared, one.compared, both.compared]).toEqual([3, 4, 4]);
+    expect([base.compared, one.compared, both.compared]).toEqual([4, 5, 5]);
   });
 
   it("doesn't hold a different usual listening time against a pair", () => {

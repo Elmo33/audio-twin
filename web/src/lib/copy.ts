@@ -77,11 +77,11 @@ const copy = {
     sections: [
       {
         t: "Your twin's twin is usually someone else",
-        d: "Spotify's twins are one-way: the person on your card often got someone else on theirs. So each card is asked one question: does it describe the other person? If yours describes them, or theirs describes you, you're twins. If both do, you're perfect twins 💯. A card that describes someone else never counts against you.",
+        d: "Spotify's twins are one-way: the person on your card often got someone else on theirs. So each card is asked one question: does it describe the other person? If yours describes them, or theirs describes you, and your cards share something musical (a genre, the song, an artist or the shared-artist count), you're twins. If both cards describe each other, you're perfect twins 💯. A card that describes someone else never counts against you.",
       },
       {
         t: "Most right is enough",
-        d: "Every field you both filled in is compared, and blanks are skipped. Age, star sign, when you joined, the shared song, genre and shared-artist count add points when they agree and cost some when they don't. The artist hop and play count on the two cards, and when you usually listen, only add: real twins often differ there. To count as twins, at least two of age, star sign and joined date have to agree. Results are ranked by score, so a few wrong answers just move you down the list.",
+        d: "Every field you both filled in is compared, and blanks are skipped. Age, star sign, when you joined, the shared song, genre and shared-artist count add points when they agree and cost some when they don't. The artist hop and play count on the two cards, and when you usually listen, only add: real twins often differ there. To count as twins, at least two of age, star sign and joined date have to agree, plus at least one music field: in a big city, plenty of people share your age, sign and city. Results are ranked by score, so a few wrong answers just move you down the list.",
       },
       {
         t: "Some slack is built in",
@@ -129,9 +129,10 @@ const copy = {
         { stat: "58% vs 5%", d: "share a top genre (confirmed twins vs random pairs). The song (57% vs under 1%) and shared-artist count (78% vs 3%) are just as telling." },
         { stat: "84% vs 14%", d: "have the age on the card right, and 75% vs 8% the star sign, so a wrong one still counts against a match." },
         { stat: "About half", d: "agree on when they usually listen. Spotify doesn't tell you, so it only adds when it matches." },
+        { stat: "3 vs 0.2", d: "lookalikes per card in cities over 3 million people: matching age, star sign and city, before and after requiring one music field to agree. Age and sign alone fit too many people." },
       ],
       dataFoot:
-        "Under the old rules, which assumed twins point at each other, 0.4% of confirmed twins counted as a match. Under these rules about 37% count as twins, and random people near a card almost never do (0.2%).",
+        "Under the old rules, which assumed twins point at each other, 0.4% of confirmed twins counted as a match. Under these rules about 10% count as twins, and of random people near a card, none did. The rest are still shown as possible twins, ranked by how much agrees.",
     },
     cta: "Find my twin",
     faqTitle: "FAQ",
@@ -359,7 +360,7 @@ const copy = {
     summary: "{twins} twins · {possible} possible · twin's card: {city}",
     bestLabel: "best match",
     spotlightTwin: "Looks like your twin 🎉",
-    spotlightTwinBody: "A twin card fits them on everything it shows. Open it and confirm it's them.",
+    spotlightTwinBody: "A twin card fits them on everything it shows, and your cards share music. Open it and confirm it's them.",
     spotlightClose: "Your closest match so far",
     spotlightCloseBody: "Not a twin yet, but close. New cards arrive every day, so your twin may still show up.",
     spotlightFar: "Your closest match so far",
@@ -379,7 +380,7 @@ const copy = {
     perfectTag: "💯 perfect twin",
     spotlightPerfect: "Perfect twin 💯",
     spotlightPerfectBody:
-      "Each of your cards describes the other: you matched both ways. Fewer than 1 in 100 confirmed twins do. Open it and confirm.",
+      "Each of your cards describes the other and you share music: you matched both ways. Fewer than 1 in 100 confirmed twins do. Open it and confirm.",
     rulesBanner: "Spotify's twins are one-way, so we match on whether a twin card describes the other person.",
     rulesBannerLink: "Why, with Spotify's word and our data →",
     possible: "Possible twins",

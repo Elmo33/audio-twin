@@ -66,7 +66,7 @@ describe("matches waiting on a person's yes", () => {
 
   it("counts a one-way match: their card describes me, mine points to someone else", async () => {
     const a = await makeUser({ ...connection, age: 70, star_sign: "Leo" }, { age: 40, star_sign: "Gemini" });
-    await makeUser({ artist_a: "Other", artist_b: "Artists", age: 40, star_sign: "Gemini" }, { age: 22, star_sign: "Libra" });
+    await makeUser({ artist_a: "Other", artist_b: "Artists", genre: "Latin Pop", age: 40, star_sign: "Gemini" }, { age: 22, star_sign: "Libra" });
     expect(await countWaiting(a)).toBe(1);
   });
 
