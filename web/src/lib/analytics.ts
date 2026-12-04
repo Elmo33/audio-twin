@@ -28,6 +28,11 @@ export const EVENTS = [
   // a click on the "share your story" banner shown after both confirmed (src/components/ShareStory.tsx)
   "story_instagram_click",
   "story_x_click",
+  // match emails (src/lib/notify.ts): turned on, turned off, sent, and sends that failed
+  "notify_optin",
+  "notify_stopped",
+  "notify_email_sent",
+  "notify_email_failed",
 ] as const;
 export type AnalyticsEvent = (typeof EVENTS)[number];
 

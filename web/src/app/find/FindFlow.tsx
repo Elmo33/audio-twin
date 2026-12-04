@@ -9,7 +9,7 @@ import { fmt, t, type Dict } from "@/lib/copy";
 import { DRAFT_VERSION, parseDraft, type Draft } from "@/lib/draft";
 import { RETRY_AFTER_SECONDS, jitter, retryAfterSeconds } from "@/lib/retry";
 import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, emptyProfile, type Profile, type Submission } from "@/lib/types";
-import { ME_MIN, TWIN_REQUIRED, meFilledCount, type SubmitError } from "@/lib/validate";
+import { ME_MIN, TWIN_REQUIRED, cleanEmail, meFilledCount, type SubmitError } from "@/lib/validate";
 
 const YEARS = Array.from({ length: new Date().getFullYear() - 2007 }, (_, i) => new Date().getFullYear() - i);
 
@@ -76,6 +76,9 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
   const [contact, setContact] = useState(initial?.contact ?? "");
   const [isAdult, setIsAdult] = useState(initial?.isAdult ?? false);
   const [consent, setConsent] = useState(false);
+  // Match emails: separate from the contact, which only a confirmed twin sees. Open to everyone 16+.
+  const [notify, setNotify] = useState(!!initial?.notifyEmail);
+  const [notifyEmail, setNotifyEmail] = useState(initial?.notifyEmail ?? "");
   // -1 is the intro; editing an existing card skips it
   const [step, setStep] = useState(initial ? 0 : -1);
   const [musicPrompt, setMusicPrompt] = useState(false);
@@ -277,7 +280,10 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       eyebrow: t.find.eyebrowMe,
       title: t.find.titles.contact,
       bg: "from-[#111827] via-[#14532d] to-[#1ed760]",
-      missing: () => (consent ? [] : [L.consentMissing]),
+      missing: () => [
+        ...(notify && !cleanEmail(notifyEmail) ? [t.notify.emailMissing] : []),
+        ...(consent ? [] : [L.consentMissing]),
+      ],
       body: (
         <>
           <Field label={L.alias} hint={L.aliasHint} req="optional">
@@ -309,6 +315,36 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
                 maxLength={120}
                 placeholder={L.contactPlaceholder}
                 onChange={(e) => setContact(e.target.value)}
+              />
+            </Field>
+          )}
+          <label className="flex cursor-pointer items-start gap-3 rounded-md bg-black/30 p-3">
+            <input
+              type="checkbox"
+              checked={notify}
+              onChange={(e) => {
+                setNotify(e.target.checked);
+                // An email left as the contact is the likely address, so it's offered.
+                if (e.target.checked && !notifyEmail && cleanEmail(contact)) setNotifyEmail(contact.trim());
+              }}
+              className="mt-1 h-4 w-4 shrink-0 accent-[#1ed760]"
+            />
+            <span className="text-sm">
+              {t.notify.formLabel}
+              <span className="ml-1 text-white/70">({t.find.optional})</span>
+              <span className="mt-1 block text-white/70">{t.notify.formHint}</span>
+            </span>
+          </label>
+          {notify && (
+            <Field label={t.notify.email} req="optional">
+              <input
+                className="field"
+                type="email"
+                autoComplete="email"
+                value={notifyEmail}
+                maxLength={254}
+                placeholder={t.notify.emailPlaceholder}
+                onChange={(e) => setNotifyEmail(e.target.value)}
               />
             </Field>
           )}
@@ -399,7 +435,11 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
     setSubmitKey(key);
     startTransition(async () => {
       try {
-        const body: Submission = { twin, me, alias, contact: contact || null, isAdult, consent, submitKey: key };
+        // Unticked and never on: left out, so an email added another way (e.g. the one-off) stays.
+        const notifyField = notify ? notifyEmail : initial?.notifyEmail ? null : undefined;
+        const body: Submission = {
+          twin, me, alias, contact: contact || null, isAdult, consent, submitKey: key, notifyEmail: notifyField,
+        };
         const res = await fetch("/api/submit", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

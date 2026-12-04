@@ -34,9 +34,23 @@ export const hashToken = (token: string) => createHash("sha256").update(token).d
 export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const [user] = await sql<Omit<User, "token">[]>`
-    SELECT id, alias, contact, is_adult FROM users WHERE token_hash = ${hashToken(token)}`;
+  const user = await userForToken(token);
   return user ? { ...user, token } : null;
+}
+
+/**
+ * The card a sign-in token belongs to: the card's own token, or an extra one from a match email
+ * (the sessions table). Both work the same everywhere, including as a private link.
+ */
+export async function userForToken(token: string) {
+  const hash = hashToken(token);
+  const [user] = await sql<Omit<User, "token">[]>`
+    SELECT id, alias, contact, is_adult FROM users WHERE token_hash = ${hash}
+    UNION ALL
+    SELECT u.id, u.alias, u.contact, u.is_adult FROM sessions s JOIN users u ON u.id = s.user_id
+    WHERE s.token_hash = ${hash}
+    LIMIT 1`;
+  return user ?? null;
 }
 
 /**

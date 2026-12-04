@@ -158,3 +158,28 @@ CREATE TABLE IF NOT EXISTS dismissals (
   created_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (from_user, to_user)
 );
+
+-- Extra sign-ins for a card, besides users.token_hash. Each match email carries a fresh one in its
+-- button (/r/<token>), so the email works on a phone or browser that never had the card, without
+-- replacing the token the person already has (that would sign out their other browser and break their
+-- saved private link). Deleted with the card.
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash  text PRIMARY KEY,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
+
+-- Match emails: "someone said you're their twin". Kept apart from users.contact, which is only ever
+-- shown to a confirmed twin; this address is never shown to anyone. Deleted with the card.
+-- source 'opt_in' = the person ticked the box (up to max_sends emails); 'contact_once' = added by
+-- db/notify-existing.mjs from an email left as contact before match emails existed (one email only).
+CREATE TABLE IF NOT EXISTS notify_emails (
+  user_id       uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  email         text NOT NULL,
+  source        text NOT NULL DEFAULT 'opt_in' CHECK (source IN ('opt_in', 'contact_once')),
+  max_sends     smallint NOT NULL DEFAULT 3,
+  sent_count    smallint NOT NULL DEFAULT 0,
+  last_sent_at  timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);

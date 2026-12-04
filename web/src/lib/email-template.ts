@@ -1,0 +1,64 @@
+import { fmt, t } from "./copy";
+
+/**
+ * The match email. Says how many people are waiting and nothing about who they are: their nickname
+ * and answers are only shown on the site, after signing in.
+ */
+export function matchEmail(o: {
+  alias: string;
+  twins: number;
+  cousins: number;
+  /** the one-off email to an address left as a contact (db/notify-existing.mjs) */
+  once: boolean;
+  signInUrl: string;
+  stopUrl: string;
+}) {
+  const e = t.email;
+  const subject =
+    o.twins > 1 ? fmt(e.subjectTwinMany, { n: o.twins }) : o.twins === 1 ? e.subjectTwinOne : e.subjectCousin;
+
+  const lines: string[] = [];
+  if (o.twins > 0) {
+    lines.push(o.twins === 1 ? e.twinOne : fmt(e.twinMany, { n: o.twins }));
+    if (o.cousins > 0) lines.push(fmt(e.cousins, { n: o.cousins }));
+  } else {
+    lines.push(o.cousins > 1 ? fmt(e.cousinsOnly, { n: o.cousins }) : e.cousinsOnlyOne);
+  }
+  lines.push(e.unlock);
+  const hi = fmt(e.hi, { name: o.alias });
+  const why = o.once ? e.whyOnce : e.whyOptIn;
+
+  const text = [
+    `${hi} ${lines.join(" ")}`,
+    `${e.button}: ${o.signInUrl}`,
+    e.keepPrivate,
+    "—",
+    why,
+    `${e.stop}: ${o.stopUrl}`,
+    e.deleted,
+    e.footer,
+  ].join("\n\n");
+
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:24px 12px;background:#121212;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#ffffff">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px">
+<tr><td style="border-radius:16px;padding:28px;background:#7b2ff7;background-image:linear-gradient(135deg,#3b1d6e,#7b2ff7,#c23cc9)">
+<p style="margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffffffcc">Audio Twin</p>
+<h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;font-weight:900">${esc(subject)}</h1>
+<p style="margin:0 0 24px;font-size:16px;line-height:1.5">${esc(hi)} ${lines.map(esc).join(" ")}</p>
+<a href="${esc(o.signInUrl)}" style="display:inline-block;padding:12px 28px;border-radius:999px;background:#1ed760;color:#000000;font-weight:700;font-size:16px;text-decoration:none">${esc(e.button)}</a>
+<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#ffffffcc">${esc(e.keepPrivate)}</p>
+</td></tr>
+<tr><td style="padding:20px 8px;font-size:12px;line-height:1.5;color:#b3b3b3">
+<p style="margin:0 0 8px">${esc(why)} <a href="${esc(o.stopUrl)}" style="color:#b3b3b3">${esc(e.stop)}</a>.</p>
+<p style="margin:0">${esc(e.deleted)} ${esc(e.footer)}</p>
+</td></tr></table></td></tr></table></body></html>`;
+
+  return { subject, html, text };
+}
+
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

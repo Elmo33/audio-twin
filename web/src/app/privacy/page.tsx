@@ -31,6 +31,14 @@ export default function Privacy() {
             <b>Optional:</b> a nickname, and contact details if you confirm you&apos;re 18 or older.
           </li>
           <li>
+            <b>Match emails (optional):</b> if you ask for them, an email address we use only to tell you when someone
+            says you&apos;re their twin or audio cousin, plus when we last emailed you. It&apos;s kept apart from your
+            contact details and never shown to anyone. We send at most one email a day and 3 in all, and every email
+            has a link to stop them. If you left an email address as your contact before match emails existed and
+            someone was waiting on your answer, we may have used it once for the same message; we won&apos;t use it
+            again unless you turn match emails on.
+          </li>
+          <li>
             <b>Cookies:</b> a login cookie that keeps you signed in to your search (1 year), and a cookie that remembers
             which link brought you here (30 days), used only for aggregate counts.
           </li>
@@ -57,6 +65,10 @@ export default function Privacy() {
         <ul>
           <li>Your answers and contact details: to find your audio twin, or an &quot;audio cousin&quot; if you both choose that, based on your consent (GDPR Art. 6(1)(a)).</li>
           <li>
+            Match emails: to tell you when someone is waiting on your answer, based on your consent (Art. 6(1)(a)). You
+            can withdraw it any time with the link in each email or on your matches page.
+          </li>
+          <li>
             Login cookie, rate limiting and server logs: to run the site securely, based on legitimate interest (Art.
             6(1)(f)).
           </li>
@@ -75,7 +87,8 @@ export default function Privacy() {
           <li>Contact details are shown only after you and the other person both confirm the match and are both 18+.</li>
           <li>
             Service providers that host the site: Vercel (hosting, Frankfurt region) and Neon (database, Frankfurt
-            region). They may involve transfers outside the EU under standard contractual clauses.
+            region), and Resend, which delivers match emails if you ask for them. They may involve transfers outside
+            the EU under standard contractual clauses.
           </li>
         </ul>
       </Section>
