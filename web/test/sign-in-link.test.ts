@@ -52,6 +52,8 @@ describe("sign-in links", () => {
     expect(html).not.toContain(theirs.token);
     // Under no-referrer, browsers send the form's POST with `Origin: null` and the button can't work.
     expect(res.headers.get("referrer-policy")).toBe("same-origin");
+    // ...so the "keep" link must not hand this page's URL (and its token) to /matches as the referrer.
+    expect(html).toContain('<a class="g" href="/matches" rel="noreferrer">');
   });
 
   it("switches on the page's own POST, but not on one from another site", async () => {
