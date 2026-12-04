@@ -50,7 +50,7 @@ const STEP_COLORS = ["from-[#1e3264] to-[#2d46b9]", "from-[#0d73ec] to-[#1ed760]
 
 export default function Home() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-4 pb-16 pt-4 sm:px-5 sm:pt-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-4 pb-8 pt-4 sm:px-5 sm:pt-6">
       <JsonLd data={SITE_LD} />
       <Suspense>
         <CampaignRef />
