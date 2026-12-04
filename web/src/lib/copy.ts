@@ -387,6 +387,10 @@ const copy = {
     spotlightPerfect: "Perfect twin 💯",
     spotlightPerfectBody:
       "Each of your cards describes the other and you share music: you matched both ways. Fewer than 1 in 100 confirmed twins do. Open it and confirm.",
+    musicNudgeTitle: "Add your card's music to find your twin",
+    musicNudgeBody:
+      "Your card here has no shared genre, song or top-artist count. Twins need one of those to match, so for now you can only match through the artist hop, and most real twins don't share it. If your Wrapped card shows any of them, add them.",
+    musicNudgeCta: "Add them",
     rulesBanner: "Spotify's twins are mostly one-way, so we match on whether a twin card describes the other person.",
     rulesBannerLink: "Why, with Spotify's word and our data →",
     possible: "Possible twins",

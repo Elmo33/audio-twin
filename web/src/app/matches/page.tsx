@@ -71,6 +71,18 @@ async function Matches() {
   const [weakMine, weakTheirs] = [weak.filter((c) => !theirsFits(c)), weak.filter(theirsFits)];
   const twinCardCity = mine?.twin.city?.name ?? null;
   const twinCard = pickTwinCard(mine?.twin);
+  // No music field on my own card: a twin match can then only come through the artist hop (see
+  // MUSIC_FIELDS in match.ts), so point back to the form. Not shown once any of them is filled in.
+  const noMusic = !!mine && !mine.twin.genre && !mine.twin.song && mine.twin.shared_artists == null;
+  const musicNudge = noMusic && (
+    <section className="rounded-xl border border-[#facc15]/50 bg-[#facc15]/10 p-5 sm:p-6">
+      <h2 className="text-lg font-bold">{t.matches.musicNudgeTitle}</h2>
+      <p className="mt-1 max-w-2xl text-white/90">{t.matches.musicNudgeBody}</p>
+      <Link href="/find" className="btn-primary mt-4 inline-block">
+        {t.matches.musicNudgeCta}
+      </Link>
+    </section>
+  );
   // findCandidates sorts strong matches first, then by score, so the first one is the closest.
   const best = candidates[0];
   const weakBest = !!best && !best.result.strong && best.result.ratio < COUSIN_MIN_RATIO;
@@ -136,6 +148,7 @@ async function Matches() {
               <ShareSearch twinCard={twinCard} />
             </div>
           </section>
+          {musicNudge}
           {hidden}
           {privateLink}
           {partner}
@@ -166,6 +179,7 @@ async function Matches() {
           </header>
           <div className="mx-auto w-full max-w-5xl space-y-8 px-4 sm:px-10">
             <Spotlight t={t} c={best} />
+            {musicNudge}
             <p className="rounded-lg border border-white/10 px-4 py-3 text-sm text-muted">
               {t.matches.rulesBanner}{" "}
               <Link href="/how-it-works#why" prefetch={false} className="whitespace-nowrap rounded font-bold text-white underline">
