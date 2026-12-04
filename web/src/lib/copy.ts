@@ -367,11 +367,6 @@ const copy = {
     savedTitle: "Your card is saved.",
     savedBody: "Check back here after your twin adds theirs.",
     savedHint: "Your twin can only find you if they find this site. Sharing is the fastest way to get them here.",
-    cousinsTitle: "No twin yet? Meet your audio cousins 🎧",
-    cousinsBody:
-      "Your twin may not have found the site yet, but {n} people here already match a lot of your Wrapped. Open one and tap “Let's be audio cousins”. If they say yes too, you get each other's contact.",
-    cousinsBodyOne:
-      "Your twin may not have found the site yet, but 1 person here already matches a lot of your Wrapped. Open them and tap “Let's be audio cousins”. If they say yes too, you get each other's contact.",
     twins: "Twins",
     perfect: "Perfect twins 💯",
     perfectTag: "💯 perfect twin",

@@ -7,7 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
 import { fieldDetail } from "@/lib/format";
 import { fmt, t, type Dict } from "@/lib/copy";
-import { COUSIN_MIN_RATIO, birthdayOff, type Direction, type FieldResult } from "@/lib/match";
+import { birthdayOff, type Direction, type FieldResult } from "@/lib/match";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
 
@@ -40,7 +40,9 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   const r = candidate.result;
   const both = iConfirmed && theyConfirmed;
   const cousins = both && (mine === "cousin" || theirs === "cousin");
-  const offerCousin = r.ratio >= COUSIN_MIN_RATIO || theirs === "cousin";
+  // Cousins means "not twins, but you share music", so it's only offered when a music field agrees
+  // (or they already asked). Age and star sign alone aren't shared taste.
+  const offerCousin = r.music || theirs === "cousin";
   const tw = candidate.twin;
 
   return (
