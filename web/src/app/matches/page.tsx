@@ -173,23 +173,28 @@ async function Matches() {
             <div className="mx-auto mb-6 w-full max-w-5xl px-4 empty:hidden sm:px-10">
               <SaveLinkBanner path={`/r/${user.token}`} />
             </div>
-            <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 pt-6 sm:flex-row sm:items-end sm:px-10 sm:pt-6">
+            <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 pt-2 sm:flex-row sm:items-end sm:gap-6 sm:px-10">
               {/* The best score leads, not the count: people come to find one twin, and a small list reads as an empty site. */}
               {/* Dots, not a percentage: three agreeing fields read as three green dots out of twelve, not 100%. */}
+              {/* Count beside the dots, not under them: keeps the tile about as tall as the title next to it. */}
               <div
-                className={`flex w-fit shrink-0 flex-col gap-3 rounded-xl bg-elevated p-4 shadow-2xl ring-2 ${
+                className={`flex w-fit shrink-0 gap-4 rounded-xl bg-elevated p-4 shadow-2xl ring-2 ${
                   best.result.strong ? "ring-accent" : "ring-white/15"
                 }`}
               >
                 <Dots dots={bestDots} size="lg" labelled stacked />
-                <span className="flex items-baseline gap-1.5 border-t border-white/10 pt-2.5">
-                  <span className="text-4xl font-black leading-none">{bestDots.ok}</span>
-                  <span className="font-bold">{t.dots.match}</span>
-                  <span className="text-sm text-muted">
-                    · {bestDots.bad ? fmt(t.dots.off, { n: bestDots.bad }) : t.dots.nothingOff}
+                <span className="flex flex-col justify-between border-l border-white/10 pl-4">
+                  <span>
+                    <span className="block text-4xl font-black leading-none">{bestDots.ok}</span>
+                    <span className="block text-sm font-bold">{t.dots.match}</span>
+                    <span className="block text-xs text-muted">
+                      {bestDots.bad ? fmt(t.dots.off, { n: bestDots.bad }) : t.dots.nothingOff}
+                    </span>
+                  </span>
+                  <span className="whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-white/85">
+                    {t.matches.bestLabel}
                   </span>
                 </span>
-                <span className="text-xs font-bold uppercase tracking-wider text-white/85">{t.matches.bestLabel}</span>
               </div>
               <div className="min-w-0">
                 <h1 className="my-2 text-5xl font-black tracking-tight sm:text-7xl">{t.matches.title}</h1>
@@ -431,7 +436,7 @@ function HeaderSkeleton() {
   return (
     <div className="bg-gradient-to-b from-[#3b1d6e] to-base pb-8 pt-12">
       <div className="mx-auto flex max-w-5xl items-end gap-6 px-4 sm:px-10">
-        <div className="h-48 w-44 animate-pulse rounded-xl bg-white/10" />
+        <div className="h-[116px] w-64 animate-pulse rounded-xl bg-white/10" />
         <div className="h-16 w-56 animate-pulse rounded bg-white/10" />
       </div>
     </div>
