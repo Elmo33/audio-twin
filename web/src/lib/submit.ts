@@ -3,14 +3,15 @@ import { randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { sql } from "@/lib/db";
 import { SESSION_COOKIE, SESSION_FLAG_COOKIE, atLimit, currentUser, forgetCandidates, hashToken, rateLimited } from "@/lib/data";
-import { ipBucket } from "@/lib/ip";
+import { hashIp, ipBucket } from "@/lib/ip";
 import { increment } from "@/lib/analytics";
-import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
+import { normalizeCampaign } from "@/lib/campaigns";
+import { CARD_COOKIE_MAX_AGE } from "@/lib/session-flag";
 import { MIN_AGE, SUBMIT_KEY, cleanEmail, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
 import { saveNotifyEmail } from "@/lib/notify";
 import type { Submission } from "@/lib/types";
 
-const RETENTION_DAYS = 60;
+export const RETENTION_DAYS = 60;
 // New cards per network per minute. Loose enough for a group signing up on the same wifi or a
 // carrier that puts many phones behind one address; it only stops floods from one machine.
 export const SUBMIT_LIMIT = 20;
@@ -22,6 +23,10 @@ const DAY_SEC = 86_400;
 // Every attempt, saved or not, so requests that fail inside the save still can't flood the DB.
 // Looser than the save limit so a few failed tries never lock anyone out.
 export const ATTEMPT_LIMIT = SUBMIT_LIMIT * 3;
+// Edits per card per hour. Plenty for fixing typos; stops a script from rewriting its card over and
+// over to see which values other people's cards hold (matches show a value only when it agrees).
+export const EDIT_LIMIT = 30;
+const EDIT_WINDOW_SEC = 3_600;
 
 // The form stops waiting after 30s (SUBMIT_TIMEOUT_MS). A save that isn't done by this point is rolled
 // back rather than committed, so a save the form gave up on rarely lands. One that lands anyway (its
@@ -63,18 +68,23 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
 
   const existing = await currentUser();
   const store = await cookies();
-  const campaign = campaignFromCookie(store.get(CAMPAIGN_COOKIE)?.value);
+  // Only used for a new card: an existing card keeps the campaign it was created with.
+  const campaign = normalizeCampaign(typeof input?.campaign === "string" ? input.campaign.slice(0, 64) : null);
   // Counts real people turned away by the save limits, to tell whether they're too tight. Never fails
   // the request. Not counted for the attempt limit, which only floods reach, so a flood adds no writes.
   const limited = async () => {
     await increment(sql, "submit_rate_limited", campaign).catch(() => {});
     return { error: "rate_limited" } as const;
   };
-  // Only new cards are limited, per network: people editing their own card never are.
+  // New cards are limited per network; edits per card.
+  if (existing && (await rateLimited(sql, `edit:${existing.id}`, EDIT_LIMIT, EDIT_WINDOW_SEC))) {
+    await increment(sql, "edit_rate_limited", campaign).catch(() => {});
+    return { error: "edit_limited" };
+  }
   let limitKey: string | null = null;
   if (!existing) {
     const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
-    const bucket = hashToken(ipBucket(ip));
+    const bucket = hashIp(ipBucket(ip));
     limitKey = `submit:${bucket}`;
     if (await rateLimited(sql, `submit:try:${bucket}`, ATTEMPT_LIMIT, SUBMIT_WINDOW_SEC)) return { error: "rate_limited" };
     // Turns a flood away before any work. The count itself is taken below, with the save.
@@ -167,14 +177,14 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: CARD_COOKIE_MAX_AGE,
     path: "/",
   });
   // Readable by the page (unlike the session itself), so the static /find knows to load the saved card.
   store.set(SESSION_FLAG_COOKIE, "1", {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: CARD_COOKIE_MAX_AGE,
     path: "/",
   });
   return null;

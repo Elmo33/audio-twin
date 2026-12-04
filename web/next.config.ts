@@ -21,6 +21,24 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Every page: no framing by other sites (clickjacking on the yes/no buttons), no MIME sniffing,
+        // only the origin as referrer to other sites, and no access to camera, mic or location.
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), interest-cohort=()" },
+        ],
+      },
+      {
+        // The screenshot reader's engine (scripts/ocr-assets.mjs): ~7 MB, changes only with a
+        // dependency update, so browsers keep it a day like the city shards.
+        source: "/ocr/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
+      {
         // City search shards (db/cities-export.mjs). Rebuilt on deploy, but the data barely changes,
         // so browsers keep them a day instead of revalidating every lookup.
         source: "/cities/:file*",

@@ -7,14 +7,19 @@ import { sql } from "@/lib/db";
 import { SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, findCandidates, isPerfectMatch, refreshCandidates } from "@/lib/data";
 import { OLD_ADULT_FLAG, PARTNER_FLAG } from "@/lib/session-flag";
 import { increment, isClientEvent } from "@/lib/analytics";
-import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
 import { confirmPair, dismissPair, undismissPair, type ConfirmKind } from "@/lib/pairs";
 import { saveNotifyEmail } from "@/lib/notify";
 import { cleanEmail } from "@/lib/validate";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const currentCampaign = async () => campaignFromCookie((await cookies()).get(CAMPAIGN_COOKIE)?.value);
+/** The campaign a click is counted under: the card's own, or "direct" for visitors without one. */
+async function currentCampaign() {
+  const user = await currentUser();
+  if (!user) return "direct";
+  const [row] = await sql<{ campaign: string }[]>`SELECT campaign FROM users WHERE id = ${user.id}`;
+  return row?.campaign ?? "direct";
+}
 
 export async function confirmTwin(otherId: string) {
   await confirmMatch(otherId, "twin");

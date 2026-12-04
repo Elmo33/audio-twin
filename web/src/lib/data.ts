@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import type postgres from "postgres";
@@ -48,9 +48,37 @@ export async function userForToken(token: string) {
     SELECT id, alias, contact, is_adult FROM users WHERE token_hash = ${hash}
     UNION ALL
     SELECT u.id, u.alias, u.contact, u.is_adult FROM sessions s JOIN users u ON u.id = s.user_id
-    WHERE s.token_hash = ${hash}
+    WHERE s.token_hash = ${hash} AND (s.expires_at IS NULL OR s.expires_at > now())
     LIMIT 1`;
   return user ?? null;
+}
+
+/**
+ * For a sign-in link (/r/<token>): the token the browser should keep as its session cookie, or null
+ * if the link doesn't sign in to anything. A match email's token expires, so the browser gets a fresh
+ * session of its own instead; any other token (the card's own private link) is kept as it is.
+ */
+export async function sessionTokenForLink(token: string): Promise<string | null> {
+  const row = await linkOwner(token);
+  if (!row) return null;
+  if (!row.expires) return token;
+  const fresh = randomBytes(24).toString("base64url");
+  await sql`INSERT INTO sessions (token_hash, user_id) VALUES (${hashToken(fresh)}, ${row.user_id})`;
+  return fresh;
+}
+
+/** The card a sign-in link opens, and whether the link's token expires (a match email's). Read-only. */
+export async function linkOwner(token: string): Promise<{ user_id: string; expires: boolean } | null> {
+  const hash = hashToken(token);
+  const [row] = await sql<{ user_id: string; expires: boolean }[]>`
+    SELECT id AS user_id, false AS expires FROM users WHERE token_hash = ${hash}
+    UNION ALL
+    SELECT user_id, true AS expires FROM sessions
+    WHERE token_hash = ${hash} AND expires_at IS NOT NULL AND expires_at > now()
+    UNION ALL
+    SELECT user_id, false AS expires FROM sessions WHERE token_hash = ${hash} AND expires_at IS NULL
+    LIMIT 1`;
+  return row ?? null;
 }
 
 /**

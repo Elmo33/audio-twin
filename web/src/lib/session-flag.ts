@@ -19,3 +19,9 @@ export const OLD_ADULT_FLAG = "twin_adult";
  * a card saved there (see lib/legacy-hop.ts), so that check runs once per browser. Grants nothing.
  */
 export const LEGACY_CHECKED = "twin_legacy_checked";
+
+/**
+ * How long the sign-in cookie and the flags about a card last, in seconds: as long as the card itself
+ * (cards are deleted 60 days after they're made), so no cookie outlives what it points to.
+ */
+export const CARD_COOKIE_MAX_AGE = 60 * 60 * 24 * 60;

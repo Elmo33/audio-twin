@@ -36,8 +36,8 @@ vi.mock("next/headers", () => ({
 vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { DB_OPTIONS } = await import("@/lib/db");
-const { SESSION_COOKIE, hashToken } = await import("@/lib/data");
-const { ipBucket } = await import("@/lib/ip");
+const { SESSION_COOKIE } = await import("@/lib/data");
+const { hashIp, ipBucket } = await import("@/lib/ip");
 const { RETRY_AFTER_SECONDS } = await import("@/lib/retry");
 const { GET: privateLink } = await import("@/app/r/[token]/route");
 const { POST: submit } = await import("@/app/api/submit/route");
@@ -65,7 +65,7 @@ const buckets = new Set<string>();
 function newVisitor(ip: string) {
   req.ip = ip;
   req.cookies = new Map();
-  buckets.add(hashToken(ipBucket(ip)));
+  buckets.add(hashIp(ipBucket(ip)));
 }
 
 const post = (body: unknown) =>

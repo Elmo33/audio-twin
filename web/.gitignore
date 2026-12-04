@@ -42,3 +42,5 @@ next-env.d.ts
 
 # city search shards, written at build time by db/cities-export.mjs
 /public/cities/
+# screenshot reader engine, copied from node_modules on install by scripts/ocr-assets.mjs
+/public/ocr/

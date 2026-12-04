@@ -356,15 +356,19 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
               className="mt-1 h-4 w-4 shrink-0 accent-[#1ed760]"
             />
             <span className="text-sm">
+              {/* Agreeing to the terms only. The Privacy Policy is information, not something to agree to:
+                  the data is handled to run the matching asked for (GDPR Art. 6(1)(b)), not on consent. */}
               {L.consentPre}{" "}
-              <Link href="/privacy" target="_blank" prefetch={false} className="font-bold underline">
-                {t.common.privacy}
-              </Link>{" "}
-              {L.consentAnd}{" "}
               <Link href="/terms" target="_blank" prefetch={false} className="font-bold underline">
                 {t.common.terms}
               </Link>
               <span className="ml-1 text-white/70">({t.find.required})</span>
+              <span className="mt-1 block text-white/70">
+                {L.consentPrivacy}{" "}
+                <Link href="/privacy" target="_blank" prefetch={false} className="font-bold underline">
+                  {t.common.privacy}
+                </Link>
+              </span>
             </span>
           </label>
         </>
@@ -439,6 +443,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
         const notifyField = notify ? notifyEmail : initial?.notifyEmail ? null : undefined;
         const body: Submission = {
           twin, me, alias, contact: contact || null, isAdult, consent, submitKey: key, notifyEmail: notifyField,
+          campaign: new URLSearchParams(location.search).get("ref"),
         };
         const res = await fetch("/api/submit", {
           method: "POST",

@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "@/lib/db";
-import { hashToken, rateLimited } from "@/lib/data";
-import { ipBucket } from "@/lib/ip";
+import { rateLimited } from "@/lib/data";
+import { hashIp, ipBucket } from "@/lib/ip";
 import { cleanString } from "@/lib/validate";
 
 // Reports per network per hour. Enough for a family on one wifi; stops one machine filling the table.
@@ -22,7 +22,7 @@ export async function reportMissingCity(input: unknown, ip: string): Promise<Cit
   const region = cleanString(r.region, 80);
   if (!name || !country || reportKey(name).length < 2 || reportKey(country).length < 2) return "invalid";
 
-  if (await rateLimited(sql, `city-report:${hashToken(ipBucket(ip))}`, REPORT_LIMIT, REPORT_WINDOW_SEC))
+  if (await rateLimited(sql, `city-report:${hashIp(ipBucket(ip))}`, REPORT_LIMIT, REPORT_WINDOW_SEC))
     return "rate_limited";
 
   await sql`

@@ -5,6 +5,9 @@ export const LEGAL_UPDATED = "4 December 2026";
 export const CONTACT = "the Report a problem form";
 export const CONTACT_URL = "/report";
 export const PRIVACY_CONTACT_URL = "/report?kind=privacy";
+/** Who is responsible for the data (GDPR Art. 13(1)(a)). Mail to this address arrives in Resend (MX record). */
+export const CONTROLLER = "Saba Momtselidze";
+export const PRIVACY_EMAIL = "privacy@audiotwinapp.com";
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -18,9 +21,9 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section>
+    <section id={id} className="scroll-mt-20">
       <h2 className="mb-2 text-xl font-bold text-white">{title}</h2>
       <div className="space-y-2">{children}</div>
     </section>
