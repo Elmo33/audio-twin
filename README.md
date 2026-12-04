@@ -2,7 +2,7 @@
 
 Spotify Wrapped 2026 pairs you with an anonymous **Audio Twin**, a listener with similar taste, and gives you no way to reach them. This site lets twins find each other: each person types in what their card shows, and when the twin does the same, they match.
 
-**Live:** [audio-twin.vercel.app](https://audio-twin.vercel.app) · **X:** [@AudioTwinApp](https://x.com/AudioTwinApp) · **Instagram:** [@audiotwin_app](https://www.instagram.com/audiotwin_app)
+**Live:** [audiotwinapp.com](https://www.audiotwinapp.com) · **X:** [@AudioTwinApp](https://x.com/AudioTwinApp) · **Instagram:** [@audiotwin_app](https://www.instagram.com/audiotwin_app)
 
 <p>
   <img src="docs/find.png" width="380" alt="Story-style form mirroring the Wrapped card">
@@ -84,7 +84,7 @@ Checks: `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`. Tests n
 Give each fan account its own link:
 
 ```
-https://audio-twin.vercel.app/?ref=<slug>
+https://www.audiotwinapp.com/?ref=<slug>
 ```
 
 To add a fan account, add its slug (lowercase, e.g. `deftones-fanpage`) to `CAMPAIGNS` in `web/src/lib/campaigns.ts` and deploy. Unknown `ref` values are counted as `other`, and visits without one as `direct`. The ref is remembered for 30 days in a first-party cookie, set in the browser, and attached to the card when it's submitted; the server re-checks it against the allowlist then. It's never forwarded or put in share links.
@@ -115,7 +115,7 @@ GROUP BY campaign ORDER BY cards DESC NULLS LAST;
 
 These are daily aggregate counters only: no URLs, tokens, contacts, cities or answers. `cards` counts only new cards saved to the database. `pairs` counts each mutual confirmation once, and `perfect_pairs` the ones that were perfect matches. Share columns count share *actions*. A share or download doesn't prove anything was posted.
 
-Set `NEXT_PUBLIC_SITE_URL` if the site moves off `https://audio-twin.vercel.app`. Share links always point to that origin.
+Set `NEXT_PUBLIC_SITE_URL` if the site moves off `https://www.audiotwinapp.com`. Share links always point to that origin.
 
 ## Deploying
 
