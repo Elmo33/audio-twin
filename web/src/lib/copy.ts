@@ -88,7 +88,7 @@ const copy = {
       },
       {
         t: "Most right is enough",
-        d: "Every field you both filled in is compared, and blanks are skipped. Age, star sign, when you joined, the shared song, genre and shared-artist count add points when they agree and cost some when they don't. The artist hop and play count on the two cards, and when you usually listen, only add: real twins often differ there. To count as twins, at least two of age, star sign and joined date have to agree, plus at least one music field: in a big city, plenty of people share your age, sign and city. Results are ranked by score, so a few wrong answers just move you down the list. The score only reaches 100% once there's enough to compare: three fields that agree are a good sign, not proof, so a match on just a few fields shows a lower number until more is filled in.",
+        d: "Every field you both filled in is compared, and blanks are skipped. Age, star sign, when you joined, the shared song, genre and shared-artist count add points when they agree and cost some when they don't. The artist hop and play count on the two cards, and when you usually listen, only add: real twins often differ there. To count as twins, at least two of age, star sign and joined date have to agree, plus at least one music field: in a big city, plenty of people share your age, sign and city. Results are ranked by score, so a few wrong answers just move you down the list. Each match shows a dot for everything a card can match: green when it agrees, red when it doesn't, an empty ring when one of you left it blank. Three green dots and nine empty ones is a good sign, not proof: the more you both fill in, the surer it gets.",
       },
       {
         t: "Some slack is built in",
@@ -429,9 +429,8 @@ const copy = {
     hiddenToggle: "Hidden ({n})",
     hiddenNote: "People you said aren't your twin. They weren't told, and you can bring them back.",
     showAgain: "Show again",
-    weakToggle: "Show {n} weaker matches (under 50%)",
-    weakToggleOne: "Show 1 weaker match (under 50%)",
-    bestWeak: "under 50%",
+    weakToggle: "Show {n} weaker matches",
+    weakToggleOne: "Show 1 weaker match",
     spotlightPerfect: "Perfect twin 💯",
     spotlightPerfectBody:
       "Each of your cards describes the other and you share music: you matched both ways. Fewer than 1 in 100 confirmed twins do. Open it and confirm.",
@@ -449,8 +448,7 @@ const copy = {
       "Their twin card partly describes you: you could be their twin, even if they're not yours. Twins are mostly one-way.",
     colListener: "Listener",
     colMatching: "Matching",
-    colScore: "Score",
-    fieldsCount: "{a}/{b} fields",
+    colScore: "Match",
     comeBackTitle: "Come back and check 👀",
     comeBackBodyCount:
       "{n} twin pairs are on Audio Twin right now and still haven't found each other, because one of them never came back to look 😭. New cards arrive all the time, so check back in a day or two.",
@@ -486,8 +484,8 @@ const copy = {
       theirs: "Their twin's card describes you",
     } as Record<string, string>,
     possibleTwin: "Possible twin",
-    matchPct: "{p}% match",
-    agree: "{a}/{b} fields agree",
+    summary: "{ok} match · {bad} don't · {none} not filled in",
+    summaryNoBad: "{ok} match · {none} not filled in",
     thin: "Everything you both filled in agrees, but that's only a few fields, so the score holds back. The more you both fill in, the surer it gets.",
     connected: "How you're connected",
     connectedSub:
@@ -551,6 +549,19 @@ const copy = {
       shared_artists: "Top artists in common", listening_age: "Listening age",
       age: "Age", sign: "Star sign", joined_year: "Joined year", joined_month: "Joined month", listens: "Listening time",
     } as Record<string, string>,
+  },
+  dots: {
+    about: "About them",
+    music: "Music",
+    label: "{ok} of {max} match",
+    labelBad: "{ok} of {max} match, {bad} don't",
+    match: "match",
+    off: "{n} off",
+    nothingOff: "nothing off",
+    legendOk: "matches",
+    legendBad: "doesn't",
+    legendNone: "not filled in",
+    legendGroups: "about them | music",
   },
   partner: {
     label: "Partner",

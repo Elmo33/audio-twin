@@ -23,6 +23,31 @@
   }
 }
 
+/* Match dots (components/Dots.tsx) pop in one after another. */
+@keyframes dotPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.dot-pop {
+  animation: dotPop 0.32s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot-pop {
+    animation: none;
+  }
+}
+
 html {
   color-scheme: dark;
 }

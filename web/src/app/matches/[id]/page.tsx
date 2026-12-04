@@ -4,12 +4,13 @@ import { navigation } from "next/cache";
 import { notFound } from "next/navigation";
 import { confirmCousin, confirmTwin, notMyTwin } from "../../actions";
 import { Avatar } from "@/components/Avatar";
+import { Dots } from "@/components/Dots";
 import { ShareStory } from "@/components/ShareStory";
 import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
 import { sql } from "@/lib/db";
 import { fieldDetail } from "@/lib/format";
 import { fmt, t, type Dict } from "@/lib/copy";
-import { birthdayOff, type Direction, type FieldResult } from "@/lib/match";
+import { birthdayOff, byDot, matchDots, type Direction, type FieldResult } from "@/lib/match";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
 import { ThanksLine } from "@/components/SupportCard";
@@ -48,6 +49,8 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   // (or they already asked). Age and star sign alone aren't shared taste.
   const offerCousin = r.music || theirs === "cousin";
   const tw = candidate.twin;
+  const dots = matchDots(r);
+  const none = dots.max - dots.ok - dots.bad;
 
   return (
     <div className="flex flex-col">
@@ -63,11 +66,11 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
           <div className="min-w-0">
             <p className="text-sm font-bold">{r.perfect ? t.detail.perfectMatch : r.strong ? t.detail.twinMatch : t.detail.possibleTwin}</p>
             <h1 className="my-2 break-words text-5xl font-black tracking-tight sm:text-6xl">{candidate.alias}</h1>
-            <p className="text-sm text-muted">
-              <span className="font-bold text-white">{fmt(t.detail.matchPct, { p: Math.round(r.score * 100) })}</span> ·{" "}
-              {fmt(t.detail.agree, { a: r.matched, b: r.compared })}
+            {r.way && <p className="mb-3 text-sm font-semibold text-accent">{t.detail.way[r.way]}</p>}
+            <Dots dots={dots} size="lg" labelled />
+            <p className="mt-2 text-sm text-muted">
+              {fmt(dots.bad ? t.detail.summary : t.detail.summaryNoBad, { ok: dots.ok, bad: dots.bad, none })}
             </p>
-            {r.way && <p className="mt-1 text-sm font-semibold text-accent">{t.detail.way[r.way]}</p>}
             {/* all agree, but too little was compared for the score to say so (see FULL_EVIDENCE) */}
             {r.matched === r.compared && r.score < r.ratio && (
               <p className="mt-1 max-w-xl text-sm text-muted">{t.detail.thin}</p>
@@ -156,7 +159,7 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
             <p className="mt-2 text-white/90">{t.detail.perfectBody}</p>
           </section>
         )}
-        <Block t={t} title={t.detail.connected} subtitle={t.detail.connectedSub} fields={r.connection} />
+        <Block t={t} title={t.detail.connected} subtitle={t.detail.connectedSub} fields={byDot(r.connection)} />
         <DirectionBlock t={t} title={t.detail.mineVsThem} d={r.mineToThem} used={r.used.includes("mine")} note={t.detail.otherCard} />
         <DirectionBlock
           t={t}
@@ -232,7 +235,7 @@ function DirectionBlock({ t, title, d, used, note }: { t: Dict; title: string; d
       </div>
     );
   }
-  return <Block t={t} title={title} fields={[location, ...d.fields]} />;
+  return <Block t={t} title={title} fields={byDot([location, ...d.fields])} />;
 }
 
 function Block({ t, title, subtitle, fields }: { t: Dict; title: string; subtitle?: string; fields: FieldResult[] }) {
