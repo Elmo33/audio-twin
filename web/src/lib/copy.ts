@@ -373,6 +373,12 @@ const copy = {
     githubBody: "Bugs can also go on our public issue tracker, where anyone can follow the fix. Don't post your card, contact or private link there: everything on GitHub is public.",
     githubLink: "Open a public GitHub issue",
   },
+  switchCard: {
+    title: "Open a different card?",
+    body: "This browser is signed in to another card. Open the card from this link instead? Your other card isn't deleted: its private link still opens it.",
+    confirm: "Open this card",
+    keep: "Keep my current card",
+  },
   outage: {
     title: "We're having trouble right now",
     body: "Something went wrong on our side. It's usually temporary, and anything you already saved is safe.",

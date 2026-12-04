@@ -59,6 +59,16 @@ export async function userForToken(token: string) {
  * session of its own instead; any other token (the card's own private link) is kept as it is.
  */
 export async function sessionTokenForLink(token: string): Promise<string | null> {
+  const row = await linkOwner(token);
+  if (!row) return null;
+  if (!row.expires) return token;
+  const fresh = randomBytes(24).toString("base64url");
+  await sql`INSERT INTO sessions (token_hash, user_id) VALUES (${hashToken(fresh)}, ${row.user_id})`;
+  return fresh;
+}
+
+/** The card a sign-in link opens, and whether the link's token expires (a match email's). Read-only. */
+export async function linkOwner(token: string): Promise<{ user_id: string; expires: boolean } | null> {
   const hash = hashToken(token);
   const [row] = await sql<{ user_id: string; expires: boolean }[]>`
     SELECT id AS user_id, false AS expires FROM users WHERE token_hash = ${hash}
@@ -68,11 +78,7 @@ export async function sessionTokenForLink(token: string): Promise<string | null>
     UNION ALL
     SELECT user_id, false AS expires FROM sessions WHERE token_hash = ${hash} AND expires_at IS NULL
     LIMIT 1`;
-  if (!row) return null;
-  if (!row.expires) return token;
-  const fresh = randomBytes(24).toString("base64url");
-  await sql`INSERT INTO sessions (token_hash, user_id) VALUES (${hashToken(fresh)}, ${row.user_id})`;
-  return fresh;
+  return row ?? null;
 }
 
 /**
