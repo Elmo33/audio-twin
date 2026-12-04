@@ -76,8 +76,8 @@ async function Matches() {
   const twins = candidates.filter((c) => c.result.strong && !c.result.perfect);
   const possible = candidates.filter((c) => !c.result.strong);
   // Matches under 50% share too little to lead with: they wait behind a toggle (same bar as audio cousins).
-  const close = possible.filter((c) => c.result.ratio >= COUSIN_MIN_RATIO);
-  const weak = possible.filter((c) => c.result.ratio < COUSIN_MIN_RATIO);
+  const close = possible.filter((c) => c.result.score >= COUSIN_MIN_RATIO);
+  const weak = possible.filter((c) => c.result.score < COUSIN_MIN_RATIO);
   // Possible twins come in two kinds: my card fits them better, or theirs fits me better (the card
   // scoring leans on, see MatchResult.used). They mean different things, so they're listed apart.
   const theirsFits = (c: Candidate) => (c.result.way ? c.result.way === "theirs" : c.result.used[0] === "theirs");
@@ -99,7 +99,7 @@ async function Matches() {
   );
   // findCandidates sorts strong matches first, then by score, so the first one is the closest.
   const best = candidates[0];
-  const weakBest = !!best && !best.result.strong && best.result.ratio < COUSIN_MIN_RATIO;
+  const weakBest = !!best && !best.result.strong && best.result.score < COUSIN_MIN_RATIO;
 
   // 16+ only (ticked 18+, or own age 16 or more). Contact exchange stays 18+.
   const partnerOk = partnerAgeOk(user.is_adult, mine?.me.age);
@@ -340,7 +340,7 @@ function Section({
                   ))}
                 </span>
                 <span className="text-right">
-                  <span className="block font-bold">{Math.round(c.result.ratio * 100)}%</span>
+                  <span className="block font-bold">{Math.round(c.result.score * 100)}%</span>
                   <span className="block text-xs text-muted">
                     {fmt(t.matches.fieldsCount, { a: c.result.matched, b: c.result.compared })}
                   </span>
@@ -354,7 +354,7 @@ function Section({
   );
 }
 
-const pct = (c: Candidate) => Math.round(c.result.ratio * 100);
+const pct = (c: Candidate) => Math.round(c.result.score * 100);
 
 function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
   const r = c.result;
@@ -362,7 +362,7 @@ function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
     ? [t.matches.spotlightPerfect, t.matches.spotlightPerfectBody]
     : r.strong
     ? [t.matches.spotlightTwin, t.matches.spotlightTwinBody]
-    : r.ratio >= COUSIN_MIN_RATIO
+    : r.score >= COUSIN_MIN_RATIO
       ? [t.matches.spotlightClose, t.matches.spotlightCloseBody]
       : [t.matches.spotlightFar, t.matches.spotlightFarBody];
   return (
@@ -375,7 +375,7 @@ function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
     >
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/85">{title}</p>
       {/* a match under 50% isn't put forward: the list keeps it behind the "weaker matches" toggle */}
-      {(r.strong || r.ratio >= COUSIN_MIN_RATIO) && (
+      {(r.strong || r.score >= COUSIN_MIN_RATIO) && (
         <Link
           href={`/matches/${c.id}`}
           className="mt-3 flex items-center gap-4 rounded-lg p-2 -m-2 hover:bg-white/10"
