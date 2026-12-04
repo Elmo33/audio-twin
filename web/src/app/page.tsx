@@ -138,14 +138,6 @@ async function MatchStatsLines({ t }: { t: Dict }) {
       {found >= STATS_MIN_SHOWN && (
         <StatLine icon="✨">
           {fmt(t.landing.statsFound, { n: found.toLocaleString() })}
-          {stats.perfectTwins > 0 && (
-            <>
-              {" "}
-              {stats.perfectTwins === 1
-                ? t.landing.statsPerfectOne
-                : fmt(t.landing.statsPerfect, { n: stats.perfectTwins.toLocaleString() })}
-            </>
-          )}
           {stats.waiting > 0 && (
             <>
               {" "}
@@ -155,6 +147,13 @@ async function MatchStatsLines({ t }: { t: Dict }) {
               </Link>
             </>
           )}
+        </StatLine>
+      )}
+      {found >= STATS_MIN_SHOWN && stats.perfectTwins > 0 && (
+        <StatLine icon="💯">
+          {stats.perfectTwins === 1
+            ? t.landing.statsPerfectOne
+            : fmt(t.landing.statsPerfect, { n: stats.perfectTwins.toLocaleString() })}
         </StatLine>
       )}
       {stats.cousins > 0 && (
