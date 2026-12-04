@@ -13,8 +13,10 @@ export type MatchStats = {
   met: number;
   /** perfect pairs on the site right now where at least one of the two hasn't confirmed */
   waiting: number;
-  /** perfect pairs on the site right now, met or not */
+  /** twin pairs on the site right now, met or not */
   perfectNow: number;
+  /** of those, perfect twins: each card describes the other (see MatchResult.perfect) */
+  perfectTwins: number;
   /** pairs who became audio cousins, ever */
   cousins: number;
   /** cards saved in the last hour, as of when the stats were computed */
@@ -29,7 +31,7 @@ const ARTIST = (col: string) => `
     '\\m(feat|ft|featuring)\\M.*$', ''), '[[:space:][:punct:]]+', '', 'g')`;
 
 /**
- * Pairs on the site that are perfect matches right now (see isPerfect), with whether each has
+ * Pairs on the site that are twins right now (see isPerfect), with whether each has
  * confirmed. Scoring every pair of cards is out of reach, so only two kinds of pair are scored:
  * - cards naming the same two top artists (with either card's location in range), the pairs this
  *   counted before twins were known to be one-way, so nothing it found then is dropped;
@@ -39,7 +41,7 @@ const ARTIST = (col: string) => `
  * one of them does. Bounded by a statement timeout, so a slow run fails quietly instead of tying up
  * the database.
  */
-export async function findPerfectPairs(): Promise<{ a: string; b: string; met: boolean }[]> {
+export async function findPerfectPairs(): Promise<{ a: string; b: string; met: boolean; twoWay: boolean }[]> {
   const rows = await sql.begin(async (tx) => {
     await tx`SET LOCAL statement_timeout = '20s'`;
     return tx<
@@ -92,8 +94,9 @@ export async function findPerfectPairs(): Promise<{ a: string; b: string; met: b
       WHERE d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM}`;
   });
   return rows
-    .filter((r) => isPerfect(scoreMatch(r.a_twin, r.a_me, r.b_twin, r.b_me, r.d_mine, r.d_theirs)))
-    .map((r) => ({ a: r.a, b: r.b, met: r.met }));
+    .map((r) => ({ r, result: scoreMatch(r.a_twin, r.a_me, r.b_twin, r.b_me, r.d_mine, r.d_theirs) }))
+    .filter(({ result }) => isPerfect(result))
+    .map(({ r, result }) => ({ a: r.a, b: r.b, met: r.met, twoWay: result.perfect }));
 }
 
 export async function computeMatchStats(): Promise<MatchStats> {
@@ -109,6 +112,7 @@ export async function computeMatchStats(): Promise<MatchStats> {
     met,
     waiting: pairs.filter((p) => !p.met).length,
     perfectNow: pairs.length,
+    perfectTwins: pairs.filter((p) => p.twoWay).length,
     cousins,
     newLastHour,
   };

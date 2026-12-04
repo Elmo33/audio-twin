@@ -260,6 +260,7 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
     .filter((c) => c.result.ratio > 0)
     .sort(
       (a, b) =>
+        Number(b.result.perfect) - Number(a.result.perfect) ||
         Number(b.result.strong) - Number(a.result.strong) ||
         b.result.ratio - a.result.ratio ||
         b.result.compared - a.result.compared ||

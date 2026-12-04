@@ -51,7 +51,8 @@ async function Matches() {
   }
 
   const [candidates, mine, stats] = await Promise.all([findCandidates(user), getProfiles(user.id), getMatchStats()]);
-  const strong = candidates.filter((c) => c.result.strong);
+  const perfect = candidates.filter((c) => c.result.perfect);
+  const twins = candidates.filter((c) => c.result.strong && !c.result.perfect);
   const possible = candidates.filter((c) => !c.result.strong);
   const closeCount = possible.filter((c) => c.result.ratio >= COUSIN_MIN_RATIO).length;
   const twinCardCity = mine?.twin.city?.name ?? null;
@@ -114,7 +115,7 @@ async function Matches() {
                 <h1 className="my-2 text-5xl font-black tracking-tight sm:text-7xl">{t.matches.title}</h1>
                 <p className="text-sm text-muted">
                   <span className="font-bold text-white">{user.alias}</span> ·{" "}
-                  {fmt(t.matches.summary, { strong: strong.length, possible: possible.length, city: twinCardCity ?? "—" })}
+                  {fmt(t.matches.summary, { twins: perfect.length + twins.length, possible: possible.length, city: twinCardCity ?? "—" })}
                 </p>
               </div>
             </div>
@@ -130,8 +131,9 @@ async function Matches() {
             <div className="pt-2">
               <ShareSearch twinCard={twinCard} variant="ghost" />
             </div>
-            {strong.length > 0 && <Section t={t} title={t.matches.strong} items={strong} offset={0} />}
-            {strong.length === 0 && closeCount > 0 && (
+            {perfect.length > 0 && <Section t={t} title={t.matches.perfect} items={perfect} offset={0} />}
+            {twins.length > 0 && <Section t={t} title={t.matches.twins} items={twins} offset={perfect.length} />}
+            {perfect.length + twins.length === 0 && closeCount > 0 && (
               // No twin yet: point at the close matches instead of letting the list read as "nothing".
               <section className="rounded-xl border border-[#ff6ad5]/30 bg-gradient-to-br from-[#2a2140] to-[#3b1d6e] p-5 sm:p-6">
                 <h2 className="text-lg font-bold">{t.matches.cousinsTitle}</h2>
@@ -140,7 +142,7 @@ async function Matches() {
                 </p>
               </section>
             )}
-            {possible.length > 0 && <Section t={t} title={t.matches.possible} items={possible} offset={strong.length} />}
+            {possible.length > 0 && <Section t={t} title={t.matches.possible} items={possible} offset={perfect.length + twins.length} />}
             {privateLink}
             {partner}
             <SupportCard />
@@ -195,7 +197,7 @@ function Section({ t, title, items, offset }: { t: Dict; title: string; items: C
                     <span className="block truncate text-sm text-muted">
                       {c.me.city?.name}
                       {km != null && ` · ${fmt(t.matches.km, { km: Math.round(km) })}`}
-                      {r.way === "both" && ` · ⇄ ${t.matches.twoWay}`}
+                      {r.perfect && ` · ${t.matches.perfectTag}`}
                     </span>
                   </span>
                 </span>
@@ -225,7 +227,9 @@ const pct = (c: Candidate) => Math.round(c.result.ratio * 100);
 
 function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
   const r = c.result;
-  const [title, body] = r.strong
+  const [title, body] = r.perfect
+    ? [t.matches.spotlightPerfect, t.matches.spotlightPerfectBody]
+    : r.strong
     ? [t.matches.spotlightTwin, t.matches.spotlightTwinBody]
     : r.ratio >= COUSIN_MIN_RATIO
       ? [t.matches.spotlightClose, t.matches.spotlightCloseBody]
