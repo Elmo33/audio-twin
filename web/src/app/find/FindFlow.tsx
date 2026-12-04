@@ -52,6 +52,8 @@ function timeoutSignal(ms: number): AbortSignal {
 const newSubmitKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 type Step = {
+  /** set on steps code needs to find, e.g. the music-field check in next() */
+  id?: "connection";
   eyebrow: string;
   title: string;
   bg: string;
@@ -76,6 +78,8 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
   const [consent, setConsent] = useState(false);
   // -1 is the intro; editing an existing card skips it
   const [step, setStep] = useState(initial ? 0 : -1);
+  const [musicPrompt, setMusicPrompt] = useState(false);
+  const [musicAck, setMusicAck] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [error, setError] = useState<SubmitError | "generic" | "unavailable" | null>(null);
   const [pending, startTransition] = useTransition();
@@ -171,6 +175,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
     },
     {
       eyebrow: t.find.eyebrowTwin,
+      id: "connection",
       title: t.find.titles.connection,
       bg: "from-[#065f46] via-[#059669] to-[#1ed760]",
       missing: () => needTwin(["artist_a", "artist_b"]),
@@ -187,9 +192,29 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
               <Text value={twin.artist_b} onChange={tw("artist_b")} placeholder={L.artist} required />
             </Field>
           </div>
-          <Field label={L.sharedArtists} hint={L.sharedArtistsHint} req="optional">
-            <Num value={twin.shared_artists} onChange={tw("shared_artists")} placeholder="13" min={1} max={100} />
-          </Field>
+          {/* The music fields: optional (cards differ), but a twin match needs one of them to agree. */}
+          <div id="music-fields" className="space-y-4 rounded-xl border border-[#facc15]/50 bg-black/20 p-4">
+            <div>
+              <p className="font-bold">{t.find.musicTitle}</p>
+              <p className="mt-1 text-sm text-white/85">{t.find.musicIntro}</p>
+            </div>
+            <Field label={L.genre} req="key">
+              <Text value={twin.genre} onChange={tw("genre")} placeholder={L.genrePlaceholder} />
+            </Field>
+            <p className="pt-1 text-sm font-semibold text-white/85">{L.playedLine}</p>
+            <Field label={L.song} req="key">
+              <Text value={twin.song} onChange={tw("song")} placeholder={L.songTitle} />
+            </Field>
+            <Field label={L.by} req="optional">
+              <Text value={twin.song_artist} onChange={tw("song_artist")} placeholder={L.artist} />
+            </Field>
+            <Field label={L.moreThan} req="optional">
+              <Num value={twin.play_threshold} onChange={tw("play_threshold")} placeholder="50" min={1} />
+            </Field>
+            <Field label={L.sharedArtists} hint={L.sharedArtistsHint} req="key">
+              <Num value={twin.shared_artists} onChange={tw("shared_artists")} placeholder="13" min={1} max={100} />
+            </Field>
+          </div>
           <ChipField
             label={L.listeningAge}
             req="optional"
@@ -198,19 +223,6 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
             onChange={tw("listening_age")}
             render={(v) => v}
           />
-          <p className="pt-2 text-sm font-semibold text-white/85">{L.playedLine}</p>
-          <Field label={L.song} req="optional">
-            <Text value={twin.song} onChange={tw("song")} placeholder={L.songTitle} />
-          </Field>
-          <Field label={L.by} req="optional">
-            <Text value={twin.song_artist} onChange={tw("song_artist")} placeholder={L.artist} />
-          </Field>
-          <Field label={L.moreThan} req="optional">
-            <Num value={twin.play_threshold} onChange={tw("play_threshold")} placeholder="50" min={1} />
-          </Field>
-          <Field label={L.genre} req="optional">
-            <Text value={twin.genre} onChange={tw("genre")} placeholder={L.genrePlaceholder} />
-          </Field>
         </>
       ),
     },
@@ -370,6 +382,13 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       return;
     }
     setShowErrors(false);
+    // A gentle check, never a block: with no music field, a twin match can only come through the
+    // artist hop. Asked once; "My card doesn't show them" carries on.
+    if (current.id === "connection" && !musicAck && !twin.genre && !twin.song && twin.shared_artists == null) {
+      setMusicPrompt(true);
+      return;
+    }
+    setMusicPrompt(false);
     if (!last) {
       setStep(step + 1);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -453,6 +472,35 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       </section>
 
       <div role="alert">
+        {musicPrompt && current.id === "connection" && (
+          <div className="mt-4 rounded-md border border-[#facc15]/50 bg-[#facc15]/10 px-4 py-3 text-sm">
+            <p>{t.find.musicCheck}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn-primary px-4 py-1.5 text-sm"
+                onClick={() => {
+                  setMusicPrompt(false);
+                  document.getElementById("music-fields")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              >
+                {t.find.musicAdd}
+              </button>
+              <button
+                type="button"
+                className="btn-ghost px-4 py-1.5 text-sm"
+                onClick={() => {
+                  setMusicAck(true);
+                  setMusicPrompt(false);
+                  setStep(step + 1);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                {t.find.musicSkip}
+              </button>
+            </div>
+          </div>
+        )}
         {showErrors && missing.length > 0 && (
           <p className="mt-4 rounded-md bg-danger/15 px-4 py-3 text-sm text-danger">
             {fmt(t.find.missing, { list: missing.join(", ") })}
