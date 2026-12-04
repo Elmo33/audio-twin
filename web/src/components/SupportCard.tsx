@@ -50,7 +50,9 @@ function DonateButtons() {
 /** Site-wide footer ask. The matches page has its own SupportCard, so it's hidden there. */
 export function FooterSupport() {
   const pathname = usePathname();
-  if (pathname.startsWith("/matches")) return null;
+  // /matches has its own card. /find gets none: a green donate button under the form's green Next
+  // pulls people out of the form mid-way.
+  if (pathname.startsWith("/matches") || pathname.startsWith("/find")) return null;
   // On the landing page, line up with its cards: max-w-5xl minus the page's px-5 (= 61.5rem),
   // since the footer already adds its own px-5 outside this card.
   const width = pathname === "/" ? "max-w-[61.5rem] p-6 sm:p-8" : "max-w-xl p-5 sm:p-6";
