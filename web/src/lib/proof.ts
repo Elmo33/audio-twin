@@ -3,6 +3,7 @@ import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import type postgres from "postgres";
 import { sql } from "./db";
+import { RADIUS_KM } from "./match";
 import { longClient } from "./stats";
 
 /**
@@ -16,11 +17,15 @@ import { longClient } from "./stats";
  * only line up by coincidence, so they show what chance alone gets you. Pairs at 8 or 9 out of 9
  * come from real cards and (as of Dec 2026) never from the flipped ones.
  *
- * Each pair is also split by way. Spotify's twins are mostly one-way: one person is on the other's card
- * but not the other way round. A pair is "both ways" when each card's city, age and star sign fit the
- * other person. One-way pairs are found the same way and face the same fake-card control (which is
- * itself one-way), so they're no weaker as proof. In Dec 2026 about a third of the 8 and 9 pairs were
- * one-way.
+ * Each pair is also split by way: "both ways" when each card describes the other person (city, age,
+ * star sign, by the site's rule), else one-way (B is on A's card, but B's card shows someone else).
+ * The music three compare the two cards, so a one-way pair only scores on them when the two people
+ * share taste anyway: one-way pairs are rarer at the top (Dec 2026: 1 of 13 at 9, 8 of 30 at 8) but
+ * still face the same fake-card control.
+ *
+ * Why there's no separate one-way scale on just the 6 things a card can check against the other
+ * person: on those alone, fake cards match nearly as often as real ones (Dec 2026: 281 against 375 at
+ * 6 of 6, in ~1.2 million tries each), so it would prove nothing.
  */
 export type ProofStats = {
   /** distinct pairs of people whose best score is 9, 8 and 7 out of 9 */
@@ -64,17 +69,14 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
       SELECT p.user_id, p.city_id, p.age, p.star_sign, o.s AS flipped
       FROM profiles p JOIN signs si ON si.s = p.star_sign JOIN signs o ON o.i = (si.i + 6) % 12
       WHERE p.kind = 'twin'),
-    cand AS MATERIALIZED (
+    cand AS (
       SELECT false AS decoy, t.user_id AS a, m.user_id AS b FROM t JOIN profiles m
         ON m.kind = 'me' AND m.city_id = t.city_id AND m.age = t.age AND m.star_sign = t.star_sign AND m.user_id <> t.user_id
       UNION ALL
       SELECT true, t.user_id, m.user_id FROM t JOIN profiles m
         ON m.kind = 'me' AND m.city_id = t.city_id AND m.age = t.age AND m.star_sign = t.flipped AND m.user_id <> t.user_id),
-    -- Real pairs where the other card points back (city, age, star sign): looked up with a join, since
-    -- a correlated EXISTS over a million rows is far too slow.
-    back AS (SELECT a, b FROM cand WHERE NOT decoy),
     sc AS (
-      SELECT c.decoy, c.a, c.b, (r.a IS NOT NULL) AS mutual, 3
+      SELECT c.decoy, c.a, c.b, 3
         + coalesce(ta.listens = mb.listens, false)::int
         + coalesce(ta.joined_month = mb.joined_month, false)::int
         + coalesce(ta.joined_year = mb.joined_year, false)::int
@@ -82,13 +84,24 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
         + coalesce(artist_key(ta.song) = artist_key(tb.song), false)::int
         + coalesce(artist_key(ta.genre) = artist_key(tb.genre), false)::int AS n
       FROM cand c
-      LEFT JOIN back r ON NOT c.decoy AND r.a = c.b AND r.b = c.a
       JOIN profiles ta ON ta.user_id = c.a AND ta.kind = 'twin'
       JOIN profiles tb ON tb.user_id = c.b AND tb.kind = 'twin'
       JOIN profiles mb ON mb.user_id = c.b AND mb.kind = 'me'),
     -- A pair can be found from either person's card: count it once, at its better score.
     best AS (
-      SELECT least(a, b) AS x, greatest(a, b) AS y, max(n) AS n, bool_or(mutual) AS mutual FROM sc WHERE NOT decoy AND n >= 7 GROUP BY 1, 2),
+      SELECT least(a, b) AS x, greatest(a, b) AS y, max(n) AS n FROM sc WHERE NOT decoy AND n >= 7 GROUP BY 1, 2),
+    -- Both ways: each card describes the other person by the site's own rule (lib/match.ts): within
+    -- RADIUS_KM, age within a year, same star sign, blanks skipped. Only run on the few pairs left.
+    tagged AS (
+      SELECT b.n, (
+        SELECT bool_and(coalesce(ST_DWithin(cc.geog, cs.geog, ${RADIUS_KM * 1000}::float8), false)
+          AND coalesce(abs(c.age - s.age) <= 1, true) AND coalesce(c.star_sign = s.star_sign, true))
+        FROM (VALUES (b.x, b.y), (b.y, b.x)) v(card_of, self_of)
+        JOIN profiles c ON c.user_id = v.card_of AND c.kind = 'twin'
+        JOIN profiles s ON s.user_id = v.self_of AND s.kind = 'me'
+        LEFT JOIN cities cc ON cc.id = c.city_id
+        LEFT JOIN cities cs ON cs.id = s.city_id) AS mutual
+      FROM best b),
     decoys AS (
       SELECT count(*) AS tries, count(DISTINCT (least(a, b), greatest(a, b))) FILTER (WHERE n >= 8) AS hi
       FROM sc WHERE decoy)
@@ -96,9 +109,9 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
       (SELECT count(*) FROM best WHERE n = 9) AS pairs9,
       (SELECT count(*) FROM best WHERE n = 8) AS pairs8,
       (SELECT count(*) FROM best WHERE n = 7) AS pairs7,
-      (SELECT count(*) FROM best WHERE n = 9 AND mutual) AS both9,
-      (SELECT count(*) FROM best WHERE n = 8 AND mutual) AS both8,
-      (SELECT count(*) FROM best WHERE n = 7 AND mutual) AS both7,
+      (SELECT count(*) FROM tagged WHERE n = 9 AND mutual) AS both9,
+      (SELECT count(*) FROM tagged WHERE n = 8 AND mutual) AS both8,
+      (SELECT count(*) FROM tagged WHERE n = 7 AND mutual) AS both7,
       decoys.tries AS decoy_tries,
       decoys.hi AS decoy8plus
     FROM decoys`;
