@@ -87,13 +87,13 @@ export default function Privacy() {
       <Section title="Cookies">
         <ul>
           <li>
-            <b>Sign-in</b> (<code>twin_token</code>, 1 year): keeps you signed in to your card.
+            <b>Sign-in</b> (<code>twin_token</code>, 60 days): keeps you signed in to your card.
           </li>
           <li>
-            <b>Has a card</b> (1 year): tells the pages that you have a saved card, so they load it.
+            <b>Has a card</b> (60 days): tells the pages that you have a saved card, so they load it.
           </li>
           <li>
-            <b>Partner box</b> (1 year): remembers whether your card is old enough to see the partner box.
+            <b>Partner box</b> (60 days): remembers whether your card is old enough to see the partner box.
           </li>
           <li>
             <b>Old address check</b> (1 year): remembers that we already looked for a card you saved on our old web

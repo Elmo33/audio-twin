@@ -14,6 +14,7 @@ export type SubmitError =
   | { error: "twin_missing"; fields: (typeof TWIN_REQUIRED)[number][] }
   | { error: "me_min" }
   | { error: "rate_limited" }
+  | { error: "edit_limited" }
   | { error: "consent" }
   | { error: "too_young" };
 

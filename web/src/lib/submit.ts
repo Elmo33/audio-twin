@@ -6,6 +6,7 @@ import { SESSION_COOKIE, SESSION_FLAG_COOKIE, atLimit, currentUser, forgetCandid
 import { hashIp, ipBucket } from "@/lib/ip";
 import { increment } from "@/lib/analytics";
 import { normalizeCampaign } from "@/lib/campaigns";
+import { CARD_COOKIE_MAX_AGE } from "@/lib/session-flag";
 import { MIN_AGE, SUBMIT_KEY, cleanEmail, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
 import { saveNotifyEmail } from "@/lib/notify";
 import type { Submission } from "@/lib/types";
@@ -22,6 +23,10 @@ const DAY_SEC = 86_400;
 // Every attempt, saved or not, so requests that fail inside the save still can't flood the DB.
 // Looser than the save limit so a few failed tries never lock anyone out.
 export const ATTEMPT_LIMIT = SUBMIT_LIMIT * 3;
+// Edits per card per hour. Plenty for fixing typos; stops a script from rewriting its card over and
+// over to see which values other people's cards hold (matches show a value only when it agrees).
+export const EDIT_LIMIT = 30;
+const EDIT_WINDOW_SEC = 3_600;
 
 // The form stops waiting after 30s (SUBMIT_TIMEOUT_MS). A save that isn't done by this point is rolled
 // back rather than committed, so a save the form gave up on rarely lands. One that lands anyway (its
@@ -71,7 +76,11 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
     await increment(sql, "submit_rate_limited", campaign).catch(() => {});
     return { error: "rate_limited" } as const;
   };
-  // Only new cards are limited, per network: people editing their own card never are.
+  // New cards are limited per network; edits per card.
+  if (existing && (await rateLimited(sql, `edit:${existing.id}`, EDIT_LIMIT, EDIT_WINDOW_SEC))) {
+    await increment(sql, "edit_rate_limited", campaign).catch(() => {});
+    return { error: "edit_limited" };
+  }
   let limitKey: string | null = null;
   if (!existing) {
     const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
@@ -168,14 +177,14 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: CARD_COOKIE_MAX_AGE,
     path: "/",
   });
   // Readable by the page (unlike the session itself), so the static /find knows to load the saved card.
   store.set(SESSION_FLAG_COOKIE, "1", {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: CARD_COOKIE_MAX_AGE,
     path: "/",
   });
   return null;
