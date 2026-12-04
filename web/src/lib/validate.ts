@@ -36,6 +36,14 @@ const oneOf = <T extends readonly string[]>(v: unknown, list: T) =>
 
 export { str as cleanString };
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** An email address for match emails, or null if it doesn't look like one. Shared by the form and the server. */
+export function cleanEmail(v: unknown): string | null {
+  const e = str(v, 254);
+  return e && EMAIL.test(e) ? e : null;
+}
+
 /** Only canonical values survive; translated labels (e.g. "Escorpio") are dropped. */
 export function cleanProfile(p: Partial<Profile> | undefined): Profile {
   const year = new Date().getFullYear();

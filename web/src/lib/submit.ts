@@ -6,7 +6,8 @@ import { SESSION_COOKIE, SESSION_FLAG_COOKIE, atLimit, currentUser, forgetCandid
 import { ipBucket } from "@/lib/ip";
 import { increment } from "@/lib/analytics";
 import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
-import { MIN_AGE, SUBMIT_KEY, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
+import { MIN_AGE, SUBMIT_KEY, cleanEmail, cleanProfile, cleanString, validateProfiles, type SubmitError } from "@/lib/validate";
+import { saveNotifyEmail } from "@/lib/notify";
 import type { Submission } from "@/lib/types";
 
 const RETENTION_DAYS = 60;
@@ -57,6 +58,8 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
   const alias = cleanString(input?.alias, 32) ?? randomAlias();
   const contact = isAdult ? cleanString(input?.contact, 120) : null;
   const submitKey = typeof input?.submitKey === "string" && SUBMIT_KEY.test(input.submitKey) ? input.submitKey : null;
+  // undefined (an older form that doesn't know the field) leaves match emails as they are.
+  const notifyEmail = input?.notifyEmail === undefined ? undefined : cleanEmail(input.notifyEmail);
 
   const existing = await currentUser();
   const store = await cookies();
@@ -97,8 +100,19 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
         await tx`
           UPDATE users SET submit_key_hash = NULL
           WHERE submit_key_hash = ${keyHash} AND created_at < now() - make_interval(secs => ${SUBMIT_KEY_TTL_SEC})`;
+      // Someone with a session updates their card by id: they may be signed in with an extra token
+      // from a match email (the sessions table), which isn't users.token_hash. If the card was deleted
+      // meanwhile, this updates nothing and the insert below makes a new one, as it always has.
+      const [updated] = existing
+        ? await tx<{ id: string; inserted: boolean }[]>`
+            UPDATE users SET alias = ${alias}, contact = ${contact}, is_adult = ${isAdult}
+            WHERE id = ${existing.id}
+            RETURNING id, false AS inserted`
+        : [];
       // A concurrent retry waits here on the first try's row and, once that commits, updates it.
-      const [{ id, inserted }] = keyHash
+      const [{ id, inserted }] = updated
+        ? [updated]
+        : keyHash
         ? await tx<{ id: string; inserted: boolean }[]>`
             INSERT INTO users (token_hash, alias, contact, is_adult, campaign, submit_key_hash)
             VALUES (${hashToken(token)}, ${alias}, ${contact}, ${isAdult}, ${campaign}, ${keyHash})
@@ -113,6 +127,7 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | n
               SET alias = EXCLUDED.alias, contact = EXCLUDED.contact, is_adult = EXCLUDED.is_adult
             RETURNING id, (xmax = 0) AS inserted`;
       savedId = id;
+      if (notifyEmail !== undefined) await saveNotifyEmail(tx, id, notifyEmail, campaign);
 
       for (const [kind, p] of [["twin", twin], ["me", me]] as const) {
         const { city, ...rest } = p;

@@ -9,6 +9,8 @@ import { OLD_ADULT_FLAG, PARTNER_FLAG } from "@/lib/session-flag";
 import { increment, isClientEvent } from "@/lib/analytics";
 import { CAMPAIGN_COOKIE, campaignFromCookie } from "@/lib/campaigns";
 import { confirmPair, dismissPair, undismissPair, type ConfirmKind } from "@/lib/pairs";
+import { saveNotifyEmail } from "@/lib/notify";
+import { cleanEmail } from "@/lib/validate";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -53,6 +55,26 @@ export async function showAgain(otherId: string) {
   await undismissPair(user.id, otherId);
   refreshCandidates(user.id);
   refresh();
+}
+
+export type NotifyState = { error?: "invalid" | "failed" } | null;
+
+/** Turns match emails on from the matches page (an empty or bad address is refused), or off with stop=1. */
+export async function setMatchEmails(_prev: NotifyState, form: FormData): Promise<NotifyState> {
+  const user = await currentUser();
+  if (!user) return { error: "failed" };
+  const stop = form.get("stop") === "1";
+  const email = stop ? null : cleanEmail(form.get("email"));
+  if (!stop && !email) return { error: "invalid" };
+  try {
+    const [row] = await sql<{ campaign: string }[]>`SELECT campaign FROM users WHERE id = ${user.id}`;
+    await saveNotifyEmail(sql, user.id, email, row?.campaign ?? "direct");
+  } catch (err) {
+    console.error("saving match emails failed", err);
+    return { error: "failed" };
+  }
+  refresh();
+  return null;
 }
 
 export async function deleteMe() {

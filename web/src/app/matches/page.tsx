@@ -17,6 +17,8 @@ import { pickTwinCard } from "@/lib/share";
 import { currentUser, findCandidates, getProfiles, type Candidate } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { getHidden } from "@/lib/pairs";
+import { getNotify } from "@/lib/notify";
+import { NotifyBox } from "@/components/NotifyBox";
 import { showAgain } from "../actions";
 
 export const metadata: Metadata = { title: "My twin matches", robots: NOINDEX };
@@ -52,11 +54,12 @@ async function Matches() {
     );
   }
 
-  const [candidates, mine, stats, hiddenPeople] = await Promise.all([
+  const [candidates, mine, stats, hiddenPeople, notify] = await Promise.all([
     findCandidates(user),
     getProfiles(user.id),
     getMatchStats(),
     getHidden(user.id),
+    getNotify(user.id),
   ]);
   const perfect = candidates.filter((c) => c.result.perfect);
   const twins = candidates.filter((c) => c.result.strong && !c.result.perfect);
@@ -124,6 +127,7 @@ async function Matches() {
           ? fmt(t.matches.comeBackBodyCount, { n: stats.waiting.toLocaleString() })
           : t.matches.comeBackBody}
       </p>
+      <NotifyBox current={notify?.email ?? null} once={notify?.source === "contact_once"} />
       <p className="mt-3 max-w-xl text-sm text-muted">
         {t.matches.comeBackLinkHint} {t.matches.privateBody}
       </p>

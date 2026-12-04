@@ -54,4 +54,9 @@ export type Submission = {
   consent: boolean;
   /** Random per new card, reused on retries so a save whose response was lost isn't duplicated */
   submitKey?: string | null;
+  /**
+   * Where to send match emails. A string turns them on (or changes the address), null turns them off,
+   * and leaving it out (an older form) changes nothing.
+   */
+  notifyEmail?: string | null;
 };

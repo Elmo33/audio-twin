@@ -38,7 +38,8 @@ See [DESIGN.md](DESIGN.md) for the original design notes.
 
 ## Privacy & security
 
-- No accounts, no passwords, no email. A random token lives in an httpOnly cookie, and only its SHA-256 hash is stored.
+- No accounts and no passwords. A random token lives in an httpOnly cookie, and only its SHA-256 hash is stored.
+- No email unless you ask for match emails (see below). That address is kept apart from the contact and never shown to anyone.
 - A private link (`/r/<token>`) restores the session on another device.
 - Values of a candidate's fields are shown only where they match yours, so nobody can fish for answers.
 - New submissions are rate-limited per IP (the IP is stored hashed).
@@ -116,6 +117,15 @@ GROUP BY campaign ORDER BY cards DESC NULLS LAST;
 These are daily aggregate counters only: no URLs, tokens, contacts, cities or answers. `cards` counts only new cards saved to the database. `pairs` counts each mutual confirmation once, and `perfect_pairs` the ones that were perfect matches. Share columns count share *actions*. A share or download doesn't prove anything was posted.
 
 Set `NEXT_PUBLIC_SITE_URL` if the site moves off `https://www.audiotwinapp.com`. Share links always point to that origin.
+
+## Match emails
+
+People can ask to be emailed when someone says they're their twin or audio cousin: a checkbox on the card form, or the box on the matches page. The address lives in `notify_emails`, apart from `users.contact`, and is deleted with the card.
+
+- `/api/cron/notify` runs hourly (Vercel Cron, `vercel.json`). It emails people with a new yes since their last email, at most one email per person per 20 hours and 3 in all, and at most `EMAIL_DAILY_LIMIT` (default 100) a day across everyone.
+- The email says how many people are waiting and nothing about who. Its button is `/r/<token>` with a fresh token in the `sessions` table, so it signs in on any device without replacing the card's own token. `/u/<token>` (the same token) stops the emails; mail apps' one-click unsubscribe posts there too.
+- It does nothing until these are set in Vercel: `CRON_SECRET` (any long random string), `RESEND_API_KEY`, and `EMAIL_FROM` (e.g. `Audio Twin <hello@your-domain>`, on a domain verified in [Resend](https://resend.com)). Set `NEXT_PUBLIC_SITE_URL` to that domain too, so the links in emails match it.
+- `node db/notify-existing.mjs` is a one-off for people who left an email as their contact before match emails existed and have someone waiting on their answer. It's a dry run; `--apply` queues one email each (`source = 'contact_once'`), sent by the same job. Only run it if you've decided to: the privacy policy mentions it.
 
 ## Deploying
 

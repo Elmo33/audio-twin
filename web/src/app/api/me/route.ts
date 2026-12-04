@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { currentUser, getProfiles } from "@/lib/data";
+import { getNotify } from "@/lib/notify";
 import { RETRY_AFTER_SECONDS, isOutage } from "@/lib/retry";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -13,10 +14,12 @@ export async function GET() {
   await connection();
   try {
     const user = await currentUser();
-    const profiles = user ? await getProfiles(user.id) : null;
+    const [profiles, notify] = user ? await Promise.all([getProfiles(user.id), getNotify(user.id)]) : [null, null];
     if (!user || !profiles) return Response.json(null, { headers: NO_STORE });
+    // The one-off email (source contact_once) isn't something they ticked, so the box starts unticked.
+    const notifyEmail = notify?.source === "opt_in" ? notify.email : null;
     return Response.json(
-      { ...profiles, alias: user.alias, contact: user.contact, isAdult: user.is_adult },
+      { ...profiles, alias: user.alias, contact: user.contact, isAdult: user.is_adult, notifyEmail },
       { headers: NO_STORE },
     );
   } catch (err) {

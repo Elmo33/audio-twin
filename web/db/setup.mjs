@@ -91,6 +91,8 @@ const INDEXES = {
     INCLUDE (user_id, artist_b) WHERE kind = 'twin'`,
   // submit's cleanup of old rate-limit windows runs on every new card; without this it read the whole table.
   rate_limits_window_idx: "CREATE INDEX CONCURRENTLY IF NOT EXISTS rate_limits_window_idx ON rate_limits (window_start)",
+  // The match-email job looks up the yeses each person has received (src/lib/notify.ts).
+  confirmations_to_idx: "CREATE INDEX CONCURRENTLY IF NOT EXISTS confirmations_to_idx ON confirmations (to_user)",
 };
 for (const [name, create] of Object.entries(INDEXES)) {
   const [invalid] = await sql`SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(${name}) AND NOT indisvalid`;
