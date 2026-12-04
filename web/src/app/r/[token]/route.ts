@@ -21,10 +21,20 @@ export async function GET(req: Request, ctx: RouteContext<"/r/[token]">) {
 export async function POST(req: Request, ctx: RouteContext<"/r/[token]">) {
   const { token } = await ctx.params;
   // The "open this card" button. Only from this site, or a page elsewhere could press it for you.
+  if (!sameOrigin(req)) return new Response("forbidden", { status: 403, headers: NOINDEX_HEADERS });
+  return signIn(req, token, false);
+}
+
+// A sandboxed or privacy-mode page sends `Origin: null`, which isn't a URL: that's a refusal, not a 500.
+function sameOrigin(req: Request) {
   const origin = req.headers.get("origin");
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-  if (!origin || !host || new URL(origin).host !== host) return new Response("forbidden", { status: 403, headers: NOINDEX_HEADERS });
-  return signIn(req, token, false);
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
 }
 
 async function signIn(req: Request, token: string, askFirst: boolean) {
@@ -71,8 +81,12 @@ a,button{display:inline-block;margin:0 12px 8px 0;padding:12px 28px;border:0;bor
 .p{background:#1ed760;color:#000}.g{color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
 </style></head>
 <body><main><h1>${esc(s.title)}</h1><p>${esc(s.body)}</p>
-<form method="post"><button class="p">${esc(s.confirm)}</button></form><a class="g" href="/matches">${esc(s.keep)}</a></main></body></html>`;
-  return new Response(html, { status: 200, headers: { ...NOINDEX_HEADERS, "Content-Type": "text/html; charset=utf-8" } });
+<form method="post"><button class="p">${esc(s.confirm)}</button></form><a class="g" href="/matches" rel="noreferrer">${esc(s.keep)}</a></main></body></html>`;
+  // same-origin, not no-referrer: under no-referrer browsers send `Origin: null` with the form's POST,
+  // which the check above has to refuse, so the button never worked. same-origin still keeps the
+  // token in this URL from ever reaching another site.
+  const headers = { ...NOINDEX_HEADERS, "Referrer-Policy": "same-origin", "Content-Type": "text/html; charset=utf-8" };
+  return new Response(html, { status: 200, headers });
 }
 
 const esc = (s: string) =>

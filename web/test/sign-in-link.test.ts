@@ -50,6 +50,10 @@ describe("sign-in links", () => {
     const html = await res.text();
     expect(html).toContain('<form method="post">');
     expect(html).not.toContain(theirs.token);
+    // Under no-referrer, browsers send the form's POST with `Origin: null` and the button can't work.
+    expect(res.headers.get("referrer-policy")).toBe("same-origin");
+    // ...so the "keep" link must not hand this page's URL (and its token) to /matches as the referrer.
+    expect(html).toContain('<a class="g" href="/matches" rel="noreferrer">');
   });
 
   it("switches on the page's own POST, but not on one from another site", async () => {
@@ -58,6 +62,9 @@ describe("sign-in links", () => {
     const forged = await open(theirs.token, { method: "POST", headers: { origin: "https://evil.example", host: "localhost" } });
     expect(forged.status).toBe(403);
     expect(forged.headers.get("set-cookie")).toBeNull();
+    // A sandboxed page sends the literal `null`: refused, not a crash.
+    const opaque = await open(theirs.token, { method: "POST", headers: { origin: "null", host: "localhost" } });
+    expect(opaque.status).toBe(403);
 
     const ok = await open(theirs.token, { method: "POST", headers: { origin: "http://localhost", host: "localhost" } });
     expect(ok.status).toBe(303);
