@@ -17,6 +17,7 @@ const { sql } = await import("@/lib/db");
 const { SESSION_COOKIE, currentUser, hashToken, sessionTokenForLink, userForToken } = await import("@/lib/data");
 const {
   runNotify,
+  RejectedAddress,
   runPerfect,
   saveNotifyEmail,
   stopByToken,
@@ -182,6 +183,26 @@ describe("match emails", () => {
     const { sent, send } = collect();
     await runNotify(send, 10);
     expect(sent.filter((e) => e.to === "flaky@example.com")).toHaveLength(1);
+  });
+
+  it("stops, instead of retrying every run, when the email service refuses the address", async () => {
+    const [me, them] = [await makeUser(), await makeUser()];
+    await saveNotifyEmail(sql, me.id, "refused@example.com", "direct");
+    await confirmPair(them.id, me.id, "direct");
+
+    const refusing = async (e: OutgoingEmail) => {
+      if (e.to === "refused@example.com") throw new RejectedAddress("Resend 422: Invalid `to` field");
+    };
+    expect((await runNotify(refusing, 10)).failed).toBeGreaterThanOrEqual(1);
+    const [{ sent_count, max_sends }] = await sql`SELECT sent_count, max_sends FROM notify_emails WHERE user_id = ${me.id}`;
+    expect(sent_count).toBe(max_sends);
+    expect((await sql`SELECT 1 FROM sessions WHERE user_id = ${me.id}`).length).toBe(0);
+
+    // a later yes doesn't bring it back to fail again
+    await confirmPair((await makeUser()).id, me.id, "direct");
+    const { sent, send } = collect();
+    await runNotify(send, 10);
+    expect(sent.filter((e) => e.to === "refused@example.com")).toHaveLength(0);
   });
 
   it("never sends more than the limit in one run", async () => {
