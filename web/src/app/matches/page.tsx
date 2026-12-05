@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { navigation } from "next/cache";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
+import { INSTAGRAM_URL } from "@/lib/site";
 import { COUSIN_MIN_RATIO, matchDots } from "@/lib/match";
 import { getMatchStats } from "@/lib/stats";
 import { Avatar } from "@/components/Avatar";
@@ -336,6 +337,15 @@ async function Matches() {
             {privateLink}
             {partner}
             <SupportCard twins={perfect.length + twins.length} />
+            {/* A public call for stories: links out to Instagram DMs, so the site stores nothing new. */}
+            {INSTAGRAM_URL && (
+              <p className="text-center text-sm text-muted">
+                {t.matches.storyCall}{" "}
+                <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="rounded font-bold text-white underline">
+                  {t.matches.storyCallCta}
+                </a>
+              </p>
+            )}
           </div>
         </>
       )}

@@ -483,6 +483,8 @@ const copy = {
     saveLinkBody: "there's no account, so it's your only way back.",
     copied: "Copied!",
     edit: "Edit my answers",
+    storyCall: "Found your twin, here or anywhere else? We want to hear it.",
+    storyCallCta: "DM us your story",
     delete: "Delete my data",
     deleteTitle: "Delete your data?",
     deleteBody: "This permanently deletes your card, contact details, match confirmations, and private link. This cannot be undone.",
