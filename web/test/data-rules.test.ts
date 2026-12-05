@@ -33,6 +33,7 @@ const TABLES: Record<string, "card" | "own-retention" | "no-personal-data"> = {
   notify_emails: "card",
   perfect_notified: "card",
   story_optins: "card",
+  admin_alerts: "card",
   handoffs: "card",
   visits: "card",
   consents: "card",
