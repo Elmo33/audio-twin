@@ -91,26 +91,29 @@ export function NotifyBox({
       <p className="mt-1 text-sm text-muted">
         {once && current ? fmt(n.boxOnce, { email: current }) : policy === 2 ? n.boxBodyV2 : n.boxBody}
       </p>
-      <form action={action} className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <label className="sr-only" htmlFor="notify-email">
-          {n.email}
-        </label>
-        <input
-          id="notify-email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          maxLength={254}
-          defaultValue={current ?? ""}
-          placeholder={n.emailPlaceholder}
-          className="field min-w-0 flex-1"
-        />
-        <button className="btn-primary whitespace-nowrap" disabled={pending}>
-          {pending ? n.saving : once ? n.turnOn : n.save}
-        </button>
+      <form action={action} className="mt-3">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <label className="sr-only" htmlFor="notify-email">
+            {n.email}
+          </label>
+          <input
+            id="notify-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            maxLength={254}
+            defaultValue={current ?? ""}
+            placeholder={n.emailPlaceholder}
+            className="field min-w-0 flex-1"
+          />
+          <button className="btn-primary whitespace-nowrap" disabled={pending}>
+            {pending ? n.saving : once ? n.turnOn : n.save}
+          </button>
+        </div>
+        {/* Under the email row, not inside it: in the row it squeezed the email field to nothing. */}
         {policy === 2 && (
-          <label className="flex cursor-pointer items-start gap-2 text-sm text-muted sm:order-last sm:basis-full">
+          <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm text-muted">
             <input type="checkbox" name="news" value="1" defaultChecked={news} className="mt-1 h-4 w-4 shrink-0 accent-[#1ed760]" />
             <span>
               {n.newsLabel}
