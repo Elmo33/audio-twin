@@ -58,6 +58,10 @@ export default function Privacy() {
             to get in touch about featuring your story, and nothing is posted without your OK.
           </li>
           <li>
+            <b>When you check your matches:</b> the days you opened your matches, and whether you came from a match
+            email. We use this only in total, to count how many people come back. It&apos;s deleted with your card.
+          </li>
+          <li>
             <b>Missing city reports:</b> if you tell us a town is missing from the search, we keep the town, country and
             region you typed and how many people reported it, not who did.
           </li>
@@ -126,7 +130,8 @@ export default function Privacy() {
             each email or on your matches page.
           </li>
           <li>
-            Sign-in and site cookies, rate limiting, server logs, problem reports and visitor statistics: to run the
+            Sign-in and site cookies, rate limiting, server logs, problem reports, the days you check your matches and
+            visitor statistics: to run the
             site, keep it secure and improve it, based on legitimate interest (Art. 6(1)(f)).
           </li>
         </ul>

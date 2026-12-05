@@ -17,7 +17,8 @@
     "db:funnel": "node db/funnel.mjs",
     "db:city-reports": "node db/city-reports.mjs",
     "db:city-triage": "node db/city-triage.mjs",
-    "db:reports": "node db/reports.mjs"
+    "db:reports": "node db/reports.mjs",
+    "db:returns": "node db/returns.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",

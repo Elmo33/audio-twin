@@ -6,6 +6,7 @@ import { errorPage } from "@/lib/error-page";
 import { confirmFromEmailLink } from "@/lib/notify";
 import { RETRY_AFTER_SECONDS, isOutage } from "@/lib/retry";
 import { setSessionCookies } from "@/lib/session-cookie";
+import { recordVisit } from "@/lib/visits";
 
 const NOINDEX_HEADERS = { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 
@@ -39,9 +40,9 @@ function sameOrigin(req: Request) {
 }
 
 async function signIn(req: Request, token: string, askFirst: boolean) {
-  let session;
+  let session, owner;
   try {
-    const owner = await linkOwner(token);
+    owner = await linkOwner(token);
     if (!owner) return NextResponse.redirect(new URL("/", req.url), { status: 307, headers: NOINDEX_HEADERS });
     if (askFirst) {
       const current = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -60,6 +61,8 @@ async function signIn(req: Request, token: string, askFirst: boolean) {
   // Gone between the two lookups (deleted, or the email link just expired).
   if (!session) return NextResponse.redirect(new URL("/", req.url), { status: 303, headers: NOINDEX_HEADERS });
   await confirmFromEmailLink(token); // a match email's button: its address is confirmed (never throws)
+  // Only a match email's button expires, so this marks the day's visit as coming from an email.
+  if (owner?.expires) recordVisit(owner.user_id, "email");
 
   // 303 so the POST from the switch page lands on /matches as a GET.
   const res = NextResponse.redirect(new URL("/matches", req.url), { status: askFirst ? 307 : 303, headers: NOINDEX_HEADERS });
