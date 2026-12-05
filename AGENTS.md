@@ -17,7 +17,7 @@ Hard rules:
 4. **New table or column with personal data**: it must hang off `users` with `ON DELETE CASCADE` (or get its own clock in `lib/retention.ts`), and `/privacy` must say what it stores and why. Add it to the lists in `web/test/data-rules.test.ts` only after that.
 5. **No new purpose without the policy saying so.** Emailing people, sharing data with a partner, or using data for anything `/privacy` doesn't describe needs a privacy-policy change first. For v1 cards it needs their opt-in, which `/privacy/v1` doesn't give.
 6. **Under-18 cards** stay out of matching and out of every v2-only use.
-7. **Never touch the production database** from an agent session: no production `DATABASE_URL`, no write or destructive Neon tools on the production branch. Use the local Docker database or a Neon branch. Read-only analysis uses the `analyst` role (`web/db/analyst-role.sql`).
+7. **Never touch the production database** from an agent session: no production `DATABASE_URL`, no write or destructive Neon tools on the production branch. Use the local Docker database or a Neon branch. Read-only analysis runs as the `analyst` role: start the transaction with `SET LOCAL ROLE analyst` (`web/db/analyst-role.sql`; it has no login). Reading base tables on production needs the owner's explicit OK for that question, in a `READ ONLY` transaction.
 
 ## When a gate fails
 
