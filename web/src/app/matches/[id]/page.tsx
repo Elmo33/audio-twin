@@ -6,7 +6,7 @@ import { confirmCousin, confirmTwin, notMyTwin } from "../../actions";
 import { Avatar } from "@/components/Avatar";
 import { Dots } from "@/components/Dots";
 import { ShareStory } from "@/components/ShareStory";
-import { currentUser, findCandidates, getConfirmations, getUserById } from "@/lib/data";
+import { candidateFor, currentUser, getConfirmations, getUserById } from "@/lib/data";
 import { sql } from "@/lib/db";
 import { fieldDetail } from "@/lib/format";
 import { fmt, t, type Dict } from "@/lib/copy";
@@ -36,7 +36,8 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   if (!user) notFound();
   recordVisit(user.id);
 
-  const candidate = (await findCandidates(user)).find((c) => c.id === id);
+  // From the list, or someone who said yes to this person from their own list (see candidateFor).
+  const candidate = await candidateFor(user, id);
   if (!candidate) notFound();
 
   const [{ iConfirmed, theyConfirmed, mine, theirs }, other, [storyOptin]] = await Promise.all([
