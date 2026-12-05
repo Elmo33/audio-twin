@@ -1,4 +1,4 @@
-import type { OutgoingEmail } from "./notify";
+import { RejectedAddress, type OutgoingEmail } from "./notify";
 
 /**
  * Sends through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email). Needs
@@ -37,5 +37,10 @@ export async function sendWithResend(email: OutgoingEmail) {
     }),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) {
+    const body = (await res.text()).slice(0, 200);
+    // 422 validation_error naming `to`: the address itself is refused, so retrying can't help.
+    if (res.status === 422 && /`to`/.test(body)) throw new RejectedAddress(`Resend ${res.status}: ${body}`);
+    throw new Error(`Resend ${res.status}: ${body}`);
+  }
 }

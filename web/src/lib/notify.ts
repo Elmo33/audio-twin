@@ -89,6 +89,13 @@ export type OutgoingEmail = {
 };
 export type Sender = (email: OutgoingEmail) => Promise<void>;
 
+/**
+ * Thrown by a Sender when the email service refuses the address itself (Resend's 422 on `to`). Trying
+ * again won't help: such a claim isn't given back to be retried every run, the card's match emails
+ * just stop (see giveUp).
+ */
+export class RejectedAddress extends Error {}
+
 type Claimed = {
   user_id: string;
   email: string;
@@ -200,7 +207,7 @@ export async function runNotify(send: Sender, limit: number) {
     } catch (err) {
       console.error("match email failed", err);
       result.failed++;
-      await giveBack(c, links);
+      await (err instanceof RejectedAddress ? giveUp(c, links) : giveBack(c, links));
     }
   }
   return result;
@@ -286,7 +293,7 @@ export async function runPerfect(send: Sender, limit: number, pairs: PerfectPair
     } catch (err) {
       console.error("perfect twin email failed", err);
       result.failed++;
-      await giveBack(c, links);
+      await (err instanceof RejectedAddress ? giveUp(c, links) : giveBack(c, links));
     }
   }
   return result;
@@ -298,6 +305,18 @@ async function giveBack(c: Claimed, links: EmailLinks) {
   await sql`
     UPDATE notify_emails SET sent_count = sent_count - 1, last_sent_at = ${c.prev_sent_at}
     WHERE user_id = ${c.user_id}`.catch(() => {});
+  await unmarkFirst(c);
+  await increment(sql, "notify_email_failed", "direct").catch(() => {});
+}
+
+/**
+ * For an address the email service refused: nothing went out, and nothing will, so this card's match
+ * emails stop (sent_count reaches max_sends) instead of the claim going back to fail again every hour
+ * and keep its place at the front of the line.
+ */
+async function giveUp(c: Claimed, links: EmailLinks) {
+  await dropEmailLinks(links);
+  await sql`UPDATE notify_emails SET sent_count = max_sends WHERE user_id = ${c.user_id}`.catch(() => {});
   await unmarkFirst(c);
   await increment(sql, "notify_email_failed", "direct").catch(() => {});
 }
