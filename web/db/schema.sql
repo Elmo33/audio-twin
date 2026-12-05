@@ -282,7 +282,7 @@ CREATE TABLE IF NOT EXISTS handoffs (
 );
 
 -- The home and matches page numbers (lib/stats.ts MatchStats), one row. The stats cron recomputes them
--- every 10 minutes: findPerfectPairs scans every card, far too slow for a page render.
+-- every 30 minutes: findPerfectPairs scans every card, far too slow for a page render.
 CREATE TABLE IF NOT EXISTS site_stats (
   id           smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   stats        jsonb NOT NULL,

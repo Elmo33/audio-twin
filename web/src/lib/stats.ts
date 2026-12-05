@@ -171,7 +171,8 @@ export const STATS_TIMEOUT_SEC = 180;
 
 /**
  * Recomputes the stats and stores them (site_stats), then has the pages pick them up. Run by the
- * stats cron every 10 minutes, so a page view never waits on findPerfectPairs.
+ * stats cron every 30 minutes, so a page view never waits on findPerfectPairs. Each run sends about
+ * 28 MB of card pairs out of the database (Dec 2026), so it runs no more often than that.
  */
 export async function saveMatchStats(): Promise<MatchStats> {
   const db = longClient(STATS_TIMEOUT_SEC);
