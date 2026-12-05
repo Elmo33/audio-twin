@@ -15,7 +15,7 @@ export const MIN_FIT_FIELDS = 2;
  * had 3 such lookalikes on average (up to 23); with one of these required, 0.2 (at most 2). Genre
  * alone can't be the rule: 58% of cards don't show one.
  */
-export const MUSIC_FIELDS = ["genre", "song", "artists", "shared_artists"];
+export const MUSIC_FIELDS = ["genre", "song", "artists", "shared_artists", "shared_songs"];
 
 /**
  * Possible twins from this score up are listed openly; below it they sit behind the "weaker matches"
@@ -147,6 +147,11 @@ function compareConnection(a: Profile, b: Profile): FieldResult[] {
     });
   }
 
+  // "And you share 13 top songs": the same kind of count as the shared artists, shown on fewer cards
+  if (a.shared_songs != null && b.shared_songs != null) {
+    out.push({ key: "shared_songs", weight: 6, ok: a.shared_songs === b.shared_songs, detail: String(b.shared_songs) });
+  }
+
   if (a.listening_age && b.listening_age) {
     out.push({ key: "listening_age", weight: 2, ok: a.listening_age === b.listening_age, detail: b.listening_age });
   }
@@ -241,6 +246,8 @@ export type Dot = "ok" | "bad" | "none";
 
 /** The things a card can match about the other person, then the music the two cards share: 6 dots each. */
 export const ABOUT_DOTS = ["loc", "age", "sign", "joined_year", "joined_month", "listens"] as const;
+// shared_songs has no dot (yet): adding one would move every card's maximum, and the home page's
+// "is it real?" chart, from 12 to 13. It still scores and shows on the match page.
 export const MUSIC_DOTS = ["song", "genre", "shared_artists", "artists", "listening_age", "plays"] as const;
 
 export type MatchDots = {

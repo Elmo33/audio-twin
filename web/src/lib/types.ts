@@ -29,6 +29,8 @@ export type Profile = {
   song_artist: string | null;
   play_threshold: number | null;
   shared_artists: number | null;
+  /** "And you share 13 top songs" */
+  shared_songs: number | null;
   listening_age: string | null;
   gifted_song: string | null;
   gifted_artist: string | null;
@@ -40,7 +42,7 @@ export const emptyProfile = (): Profile => ({
   joined_month: null, joined_year: null,
   artist_a: null, artist_b: null, genre: null,
   song: null, song_artist: null, play_threshold: null,
-  shared_artists: null, listening_age: null,
+  shared_artists: null, shared_songs: null, listening_age: null,
   gifted_song: null, gifted_artist: null, gifted_plays: null,
 });
 

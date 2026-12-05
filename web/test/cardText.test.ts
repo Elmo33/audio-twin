@@ -209,6 +209,54 @@ describe("parseCardText", () => {
     });
   });
 
+  // Wordings copied from real screenshots (Spotify Community and Tumblr posts, Dec 2026).
+  describe("real connection wordings", () => {
+    const read = (text: string) => parseCardText(text).fields;
+
+    it("reads the shared top-songs count", () => {
+      expect(
+        read("How you're connected\nYou two hop from The Crane Wives to Big Time Rush without missing a beat. Your listening ages are both in the 30s. And you share 13 top songs. Uncanny."),
+      ).toEqual({ artist_a: "The Crane Wives", artist_b: "Big Time Rush", listening_age: "30s", shared_songs: 13 });
+    });
+
+    it("reads a song played an exact number of times", () => {
+      expect(
+        read("How you're connected\nYou two hop from lexycat to Piero Piccioni without missing a beat. You share Krushclub as a top genre. And you each played Winkles Twinkle by Goreshit 37 times. Parallel lives."),
+      ).toEqual({
+        artist_a: "lexycat", artist_b: "Piero Piccioni", genre: "Krushclub",
+        song: "Winkles Twinkle", song_artist: "Goreshit", play_threshold: 37,
+      });
+    });
+
+    it("reads \"overlap with N top artists\"", () => {
+      expect(
+        read("How you're connected\nYou two hop from Diplo to MBNel without missing a beat. Your listening ages are both in the 20s. And you overlap with 12 top artists. *Chills*"),
+      ).toEqual({ artist_a: "Diplo", artist_b: "MBNel", listening_age: "20s", shared_artists: 12 });
+    });
+
+    it("reads the shared image's wording", () => {
+      expect(parseCardText("How We're Connected\nWe both jump from SZA to YNGVIE without missing a beat.\nWe both have Trap Soul as a top genre. We each played 1400IYONGMULTO by YNGVIE more than 61 times.")).toEqual({
+        screen: "connection",
+        city: null,
+        fields: { artist_a: "SZA", artist_b: "YNGVIE", genre: "Trap Soul", song: "1400IYONGMULTO", song_artist: "YNGVIE", play_threshold: 61 },
+      });
+      expect(read("How We're Connected\nWe both jump from Lemon Demon to LilyPichu without missing a beat.\nWe both have Hyperpop as a top genre. We overlap with 25 of the same top artists.")).toEqual({
+        artist_a: "Lemon Demon", artist_b: "LilyPichu", genre: "Hyperpop", shared_artists: 25,
+      });
+      expect(read("How We're Connected\nWe both jump from Will Wood to Steven Rodriguez without missing a beat.\n18 of our top artists are the same. We both have Dark Cabaret as a top genre.")).toEqual({
+        artist_a: "Will Wood", artist_b: "Steven Rodriguez", genre: "Dark Cabaret", shared_artists: 18,
+      });
+    });
+
+    it("reads the shared image's profile", () => {
+      expect(parseCardText("My Audio Twin\nLocated close to:\nWinnipeg, Canada\nAge Star sign\n23 Aries\nUsually listens Joined Spotify\nEvening October\n2020")).toEqual({
+        screen: "profile",
+        city: { name: "Winnipeg", country: "Canada" },
+        fields: { age: 23, star_sign: "Aries", listens: "Evening", joined_month: 10, joined_year: 2020 },
+      });
+    });
+  });
+
   it("recognizes nothing in a screenshot that isn't the card", () => {
     expect(parseCardText("Top artists\n1 Björk\n2 Grimes")).toEqual({ screen: null, city: null, fields: {} });
   });

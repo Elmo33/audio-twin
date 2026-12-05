@@ -56,6 +56,9 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'profiles' AND column_name = 'listening_age') THEN
     ALTER TABLE profiles ADD COLUMN listening_age text;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'profiles' AND column_name = 'shared_songs') THEN
+    ALTER TABLE profiles ADD COLUMN shared_songs integer;
+  END IF;
 END $$;
 
 -- State/province names, kept apart from cities: rewriting cities' rows means updating its

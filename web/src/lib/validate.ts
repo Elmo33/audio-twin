@@ -74,6 +74,7 @@ export function cleanProfile(p: Partial<Profile> | undefined): Profile {
     song_artist: str(p?.song_artist),
     play_threshold: int(p?.play_threshold, 1, 100000),
     shared_artists: int(p?.shared_artists, 1, 100),
+    shared_songs: int(p?.shared_songs, 1, 100),
     listening_age: oneOf(p?.listening_age, LISTENING_AGES),
     gifted_song: str(p?.gifted_song),
     gifted_artist: str(p?.gifted_artist),

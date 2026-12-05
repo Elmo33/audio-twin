@@ -227,6 +227,9 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
             <Field label={L.sharedArtists} hint={L.sharedArtistsHint} req="key">
               <Num value={twin.shared_artists} onChange={tw("shared_artists")} placeholder="e.g. 13" min={1} max={100} />
             </Field>
+            <Field label={L.sharedSongs} hint={L.sharedSongsHint} req="key">
+              <Num value={twin.shared_songs} onChange={tw("shared_songs")} placeholder="e.g. 13" min={1} max={100} />
+            </Field>
           </div>
           <ChipField
             label={L.listeningAge}
@@ -451,7 +454,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
     setShowErrors(false);
     // A gentle check, never a block: with no music field, a twin match can only come through the
     // artist hop. Asked once; "My card doesn't show them" carries on.
-    if (current.id === "connection" && !musicAck && !twin.genre && !twin.song && twin.shared_artists == null) {
+    if (current.id === "connection" && !musicAck && !twin.genre && !twin.song && twin.shared_artists == null && twin.shared_songs == null) {
       setMusicPrompt(true);
       return;
     }
