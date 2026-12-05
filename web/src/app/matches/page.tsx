@@ -162,12 +162,16 @@ async function Matches() {
           : t.matches.comeBackBody}
       </p>
       <NotifyBox current={notify?.email ?? null} once={notify?.source === "contact_once"} policy={user.policy} news={notify?.news ?? false} />
-      <p className="mt-3 max-w-xl text-sm text-muted">
-        {t.matches.comeBackLinkHint} {t.matches.privateBody}
+      {/* One quiet line: the strip at the top asks first, and goes away once the link is copied. */}
+      <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+        {t.matches.privateLine}
+        <CopyButton
+          path={`/r/${user.token}`}
+          label={t.matches.copyPrivate}
+          copiedLabel={t.matches.copied}
+          className="rounded font-bold text-white underline hover:text-accent"
+        />
       </p>
-      <div className="mt-4">
-        <CopyButton path={`/r/${user.token}`} label={t.matches.copyPrivate} copiedLabel={t.matches.copied} />
-      </div>
     </section>
   );
 
@@ -236,18 +240,16 @@ async function Matches() {
           </header>
           <div className="mx-auto w-full max-w-5xl space-y-8 px-4 sm:px-10">
             <KeepCard policy={user.policy} />
-            <Spotlight t={t} c={best} />
+            <Spotlight t={t} c={best} share={<ShareSearch twinCard={twinCard} variant="ghost" />} />
             {musicNudge}
-            <p className="rounded-lg border border-white/10 px-4 py-3 text-sm text-muted">
-              {t.matches.rulesBanner}{" "}
-              <Link href="/how-it-works#why" prefetch={false} className="whitespace-nowrap rounded font-bold text-white underline">
-                {t.matches.rulesBannerLink}
+            {/* A found twin's spotlight carries no share button, so it stays here for them. */}
+            {best.result.strong && <ShareSearch twinCard={twinCard} variant="ghost" />}
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <DotsLegend t={t} />
+              <Link href="/how-it-works#why" prefetch={false} className="rounded text-xs font-bold text-muted underline hover:text-white">
+                {t.matches.howLink}
               </Link>
-            </p>
-            <div className="pt-2">
-              <ShareSearch twinCard={twinCard} variant="ghost" />
             </div>
-            <DotsLegend t={t} />
             {perfect.length > 0 && <Section t={t} title={t.matches.perfect} items={perfect} offset={0} />}
             {twins.length > 0 && <Section t={t} title={t.matches.twins} items={twins} offset={perfect.length} />}
             {closeMine.length > 0 && (
@@ -428,7 +430,7 @@ function DotsLegend({ t }: { t: Dict }) {
   );
 }
 
-function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
+function Spotlight({ t, c, share }: { t: Dict; c: Candidate; share: React.ReactNode }) {
   const r = c.result;
   const dots = matchDots(r);
   const [title, body] = r.perfect
@@ -467,6 +469,8 @@ function Spotlight({ t, c }: { t: Dict; c: Candidate }) {
         </Link>
       )}
       <p className="mt-4 max-w-2xl text-white/90">{body}</p>
+      {/* No twin yet: sharing is how they get here, so the button sits with the line that says so. */}
+      {!r.strong && <div className="mt-4">{share}</div>}
     </section>
   );
 }
