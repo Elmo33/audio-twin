@@ -279,20 +279,25 @@ describe("match dots", () => {
   const them = profile({ age: 24, star_sign: "Libra", joined_year: 2018 });
   const dotsOf = (r: ReturnType<typeof scoreMatch>) => matchDots(r);
 
-  it("fills each group from the left: agrees, then disagrees, then blanks", () => {
+  it("shows only what was compared: agrees, then disagrees, and nothing for blanks", () => {
     const r = scoreMatch(mine, profile({}), profile({ genre: "indie pop", song: "B" }), them, 5, null);
     const d = dotsOf(r);
-    expect(d.about).toEqual(["ok", "ok", "ok", "bad", "none", "none"]); // location, age, sign | joined year
-    expect(d.music).toEqual(["ok", "bad", "none", "none", "none", "none"]); // genre | song
-    expect([d.ok, d.bad, d.max]).toEqual([4, 2, 12]);
+    expect(d.about).toEqual(["ok", "ok", "ok", "bad"]); // location, age, sign | joined year
+    expect(d.music).toEqual(["ok", "bad"]); // genre | song
+    expect([d.ok, d.bad]).toEqual([4, 2]);
   });
 
-  it("shows a match on a few fields as mostly empty, not as a full score", () => {
+  it("shows a match on a few fields as a few dots, not as a full score", () => {
     const r = scoreMatch(profile({ age: 30, genre: "Jazz" }), profile({}), profile({ genre: "jazz" }), profile({ age: 30 }), 2, null);
     const d = dotsOf(r);
     expect(d.ok).toBe(3);
     expect(d.bad).toBe(0);
-    expect(d.about.filter((x) => x === "none")).toHaveLength(4);
+    expect([...d.about, ...d.music]).toHaveLength(3);
+  });
+
+  it("gives the shared top-song count a dot", () => {
+    const r = scoreMatch(profile({ age: 30, shared_songs: 13 }), profile({}), profile({ shared_songs: 13 }), profile({ age: 30 }), 2, null);
+    expect(dotsOf(r).music).toEqual(["ok"]);
   });
 
   it("leaves a bonus field that doesn't agree empty instead of red", () => {
@@ -306,7 +311,7 @@ describe("match dots", () => {
     );
     const d = dotsOf(r);
     expect(d.bad).toBe(0);
-    expect(d.music.every((x) => x === "none")).toBe(true);
+    expect(d.music).toEqual([]);
   });
 
   it("marks a field red when either card misses it on a two-way match", () => {
