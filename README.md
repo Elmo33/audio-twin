@@ -62,6 +62,17 @@ Rules for anything new built on the data:
 - Rows shared by two cards (confirmations, pairs, dismissals) are deleted with either card, so nothing about a v1 person outlives its 60 days through someone else's history.
 - Retention runs in `purgeExpired` (`web/src/lib/retention.ts`): one indexed delete per version. Once no v1 cards are left, the v1 delete and its index can go.
 
+## Statistics views
+
+`stats.*` in `db/schema.sql` are totals for reports, over every card under both privacy policies. Groups under 10 are left out and cards under 18 are skipped, and `test/data-rules.test.ts` fails if a view breaks either rule:
+
+- `stats.funnel_daily`, `stats.cards_by_campaign`: lifetime counters from `analytics_daily` (visits, cards, emails, pairs, shares).
+- `stats.cards_by_policy`, `stats.retention_daily`: cards still held, and how many came back after 1, 7 and 30 days or through a match email.
+- `stats.genres_by_place`, `stats.artists_by_country`, `stats.ages_by_country`: what people say about themselves ("About you"), by place.
+- `stats.match_quality`: twin / cousin / not-my-twin answers by how many card fields agree (exact matches, rougher than `lib/match.ts`).
+
+Query them with the read-only `analyst` role (`db/analyst-role.sql`), which sees `stats.*` and `v2.*` and nothing else.
+
 ## Stack
 
 Next.js 16 (App Router, Server Actions, Cache Components) · Tailwind CSS 4 · Postgres + PostGIS · [GeoNames](https://www.geonames.org/) `cities1000` plus a hand-kept list of missing places for city search · Vercel + Neon

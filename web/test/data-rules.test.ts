@@ -146,6 +146,60 @@ describe("data rules", () => {
     }
   });
 
+  it("shows only totals in stats.* views, never a group under 10", async () => {
+    const CITY = 990303;
+    await sql`
+      INSERT INTO cities (id, name, ascii_name, country, geog)
+      VALUES (${CITY}, 'Statsville', 'Statsville', 'ZZ', ST_MakePoint(0, 0)::geography) ON CONFLICT (id) DO NOTHING`;
+    try {
+      // A small group (3) that every view must hide, and a big one (12) that must show, so a view that
+      // forgets its HAVING fails, and so does one that hides everything.
+      const ids: string[] = [];
+      for (const [genre, n] of [["dr-small", 3], ["dr-big", 12]] as const)
+        for (let i = 0; i < n; i++) {
+          const [{ id }] = await sql<{ id: string }[]>`
+            INSERT INTO users (token_hash, alias, created_at)
+            VALUES (${hashToken(randomBytes(12).toString("base64url"))}, ${ALIAS}, '2001-01-01') RETURNING id`;
+          await sql`
+            INSERT INTO profiles (user_id, kind, city_id, age, genre, artist_a)
+            VALUES (${id}, 'me', ${CITY}, 30, ${genre}, ${genre}), (${id}, 'twin', ${CITY}, 30, ${genre}, ${genre})`;
+          await sql`INSERT INTO visits (user_id, day) VALUES (${id}, '2001-01-01'), (${id}, '2001-01-09')`;
+          ids.push(id);
+        }
+      for (let i = 1; i < 3; i++) await sql`INSERT INTO dismissals (from_user, to_user) VALUES (${ids[0]}, ${ids[i]})`;
+
+      const views = await sql<{ name: string }[]>`SELECT table_name AS name FROM information_schema.views WHERE table_schema = 'stats'`;
+      expect(views.length).toBeGreaterThan(0);
+      for (const { name } of views) {
+        const cols = await sql<{ c: string }[]>`
+          SELECT column_name AS c FROM information_schema.columns WHERE table_schema = 'stats' AND table_name = ${name}`;
+        const size = cols.map((r) => r.c).find((c) => c === "people" || c === "answers");
+        if (!size) {
+          const reads = await sql<{ t: string }[]>`
+            SELECT DISTINCT table_name AS t FROM information_schema.view_table_usage
+            WHERE view_schema = 'stats' AND view_name = ${name}`;
+          expect(
+            reads.map((r) => r.t),
+            `stats.${name} has no people/answers column, so it may only read analytics_daily (already totals).`,
+          ).toEqual(["analytics_daily"]);
+          continue;
+        }
+        const [{ smallest }] = await sql<{ smallest: number | null }[]>`
+          SELECT min(${sql(size)})::int AS smallest FROM stats.${sql(name)}`;
+        expect(smallest ?? 10, `stats.${name} shows a group of fewer than 10. Add HAVING count(...) >= 10.`).toBeGreaterThanOrEqual(10);
+      }
+
+      const [big] = await sql`SELECT people FROM stats.genres_by_place WHERE genre = 'dr-big' AND city = 'Statsville'`;
+      expect(Number(big?.people)).toBe(12);
+      expect(await sql`SELECT 1 FROM stats.genres_by_place WHERE genre = 'dr-small'`).toHaveLength(0);
+      const [cohort] = await sql`SELECT people, back_after_7d FROM stats.retention_daily WHERE cohort_day = '2001-01-01'`;
+      expect({ people: Number(cohort.people), back: Number(cohort.back_after_7d) }).toEqual({ people: 15, back: 15 });
+    } finally {
+      await sql`DELETE FROM users WHERE alias = ${ALIAS}`;
+      await sql`DELETE FROM cities WHERE id = ${CITY}`;
+    }
+  });
+
   it("writes users.policy only where the policy rules live", () => {
     const writes = source.filter(
       (f) =>

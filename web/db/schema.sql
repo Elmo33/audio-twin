@@ -358,3 +358,112 @@ CREATE OR REPLACE VIEW v2.confirmed_pairs WITH (security_barrier) AS
   SELECT c.* FROM confirmed_pairs c
   JOIN users a ON a.id = c.user_a AND a.policy = 2
   JOIN users b ON b.id = c.user_b AND b.policy = 2;
+
+-- Statistics for reports (README "Statistics views"), over every card under either privacy policy.
+-- Totals only: a view that reads people's data has a `people` (or `answers`) column, and leaves out any
+-- row with fewer than 10 behind it, so no one can be picked out. Views without one read only
+-- analytics_daily, which is already totals. Cards under 18 are left out. These read live tables, so
+-- v1 cards drop out of them at 60 days like everything else; analytics_daily keeps lifetime counts.
+-- test/data-rules.test.ts checks every view here against those rules.
+CREATE SCHEMA IF NOT EXISTS stats;
+
+-- Daily funnel and growth, from the lifetime counters.
+CREATE OR REPLACE VIEW stats.funnel_daily AS
+  SELECT day,
+    sum(count) FILTER (WHERE event = 'landing_visit') AS landing_visits,
+    sum(count) FILTER (WHERE event = 'form_start') AS form_starts,
+    sum(count) FILTER (WHERE event = 'card_submitted') AS cards,
+    sum(count) FILTER (WHERE event = 'notify_optin') AS match_email_optins,
+    sum(count) FILTER (WHERE event = 'notify_email_sent') AS match_emails_sent,
+    sum(count) FILTER (WHERE event = 'match_dismissed') AS not_my_twin_answers,
+    sum(count) FILTER (WHERE event = 'pair_confirmed') AS twin_pairs,
+    sum(count) FILTER (WHERE event = 'cousin_pair_confirmed') AS cousin_pairs,
+    sum(count) FILTER (WHERE event IN ('perfect_pair_confirmed', 'perfect_pair_backfilled')) AS perfect_pairs,
+    sum(count) FILTER (WHERE event IN ('share_copy', 'share_download', 'share_native')) AS shares,
+    sum(count) FILTER (WHERE event = 'partner_equals_click') AS partner_clicks
+  FROM analytics_daily GROUP BY day;
+
+-- Where new cards came from: ?ref= campaigns, 'direct' and 'other'.
+CREATE OR REPLACE VIEW stats.cards_by_campaign AS
+  SELECT day, campaign, sum(count) AS cards FROM analytics_daily WHERE event = 'card_submitted' GROUP BY day, campaign;
+
+-- Cards still held, by the day they were made and their privacy policy.
+CREATE OR REPLACE VIEW stats.cards_by_policy AS
+  SELECT (u.created_at AT TIME ZONE 'UTC')::date AS day, u.policy, count(*) AS people
+  FROM users u
+  WHERE NOT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = u.id AND p.age < 18)
+  GROUP BY 1, 2 HAVING count(*) >= 10;
+
+-- Of the cards made on a day, how many came back to their matches later, and how many through a match email.
+CREATE OR REPLACE VIEW stats.retention_daily AS
+  SELECT d.day AS cohort_day, count(*) AS people,
+    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.user_id = d.id AND v.day >= d.day + 1)) AS back_after_1d,
+    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.user_id = d.id AND v.day >= d.day + 7)) AS back_after_7d,
+    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.user_id = d.id AND v.day >= d.day + 30)) AS back_after_30d,
+    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.user_id = d.id AND v.via = 'email')) AS back_via_email
+  FROM (
+    SELECT u.id, (u.created_at AT TIME ZONE 'UTC')::date AS day FROM users u
+    WHERE NOT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = u.id AND p.age < 18)
+  ) d
+  GROUP BY d.day HAVING count(*) >= 10;
+
+-- What people say about themselves ("About you", never the twin's card), by place. city is NULL on
+-- country totals. Genres and artists lowercased so spellings group together.
+CREATE OR REPLACE VIEW stats.genres_by_place AS
+  SELECT c.country, c.name AS city, lower(btrim(p.genre)) AS genre, count(*) AS people
+  FROM profiles p JOIN cities c ON c.id = p.city_id
+  WHERE p.kind = 'me' AND nullif(btrim(p.genre), '') IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM profiles q WHERE q.user_id = p.user_id AND q.age < 18)
+  GROUP BY GROUPING SETS ((c.country, lower(btrim(p.genre))), (c.country, c.name, lower(btrim(p.genre))))
+  HAVING count(*) >= 10;
+
+CREATE OR REPLACE VIEW stats.artists_by_country AS
+  SELECT c.country, a.artist, count(DISTINCT p.user_id) AS people
+  FROM profiles p JOIN cities c ON c.id = p.city_id
+  CROSS JOIN LATERAL (VALUES (lower(btrim(p.artist_a))), (lower(btrim(p.artist_b)))) a(artist)
+  WHERE p.kind = 'me' AND nullif(a.artist, '') IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM profiles q WHERE q.user_id = p.user_id AND q.age < 18)
+  GROUP BY c.country, a.artist HAVING count(DISTINCT p.user_id) >= 10;
+
+CREATE OR REPLACE VIEW stats.ages_by_country AS
+  SELECT c.country,
+    CASE WHEN p.age < 25 THEN '18-24' WHEN p.age < 35 THEN '25-34' WHEN p.age < 45 THEN '35-44' ELSE '45+' END AS age_band,
+    count(*) AS people
+  FROM profiles p JOIN cities c ON c.id = p.city_id
+  WHERE p.kind = 'me' AND p.age >= 18
+    AND NOT EXISTS (SELECT 1 FROM profiles q WHERE q.user_id = p.user_id AND q.age < 18)
+  GROUP BY 1, 2 HAVING count(*) >= 10;
+
+-- How people answer a match, by how many card fields agree (the twin card the asker typed against the
+-- other person's "About you"). Exact matches only, so a rougher count than the site's own scoring
+-- (lib/match.ts). answer: twin, cousin or not_my_twin. The v1 policy covers this: answers used in
+-- total, to check how well matching works.
+CREATE OR REPLACE VIEW stats.match_quality AS
+  WITH answers AS (
+    SELECT from_user, to_user, 'not_my_twin' AS answer FROM dismissals
+    UNION ALL
+    SELECT from_user, to_user, kind FROM confirmations
+  )
+  SELECT f.compared AS fields_compared, f.agreed AS fields_agreed, x.answer, count(*) AS answers
+  FROM answers x
+  JOIN profiles t ON t.user_id = x.from_user AND t.kind = 'twin'
+  JOIN profiles m ON m.user_id = x.to_user AND m.kind = 'me'
+  CROSS JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE l IS NOT NULL AND r IS NOT NULL) AS compared, count(*) FILTER (WHERE l = r) AS agreed
+    FROM (VALUES
+      (t.city_id::text, m.city_id::text), (t.age::text, m.age::text), (t.star_sign, m.star_sign),
+      (t.listens, m.listens), (t.joined_month::text, m.joined_month::text), (t.joined_year::text, m.joined_year::text),
+      (lower(btrim(t.genre)), lower(btrim(m.genre))), (lower(btrim(t.song)), lower(btrim(m.song)))
+    ) v(l, r)
+  ) f
+  WHERE NOT EXISTS (SELECT 1 FROM profiles q WHERE q.user_id IN (x.from_user, x.to_user) AND q.age < 18)
+  GROUP BY 1, 2, 3 HAVING count(*) >= 10;
+
+-- The analytics role (db/analyst-role.sql) reads v2.* and stats.*, and keeps reading them when these
+-- views are replaced on a deploy. Skipped until that role exists.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'analyst') THEN
+    GRANT USAGE ON SCHEMA v2, stats TO analyst;
+    GRANT SELECT ON ALL TABLES IN SCHEMA v2, stats TO analyst;
+  END IF;
+END $$;
