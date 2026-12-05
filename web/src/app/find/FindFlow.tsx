@@ -284,7 +284,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
           </Field>
           <ChipField label={L.meSign} req="counts" options={STAR_SIGNS} value={me.star_sign} onChange={m("star_sign")} render={signLabel} />
           <ChipField label={L.meListens} req="counts" options={LISTEN_TIMES} value={me.listens} onChange={m("listens")} render={listenLabel} />
-          <JoinedPicker t={t} label={L.meJoined} hint={L.meJoinedHint} p={me} set={setMe} monthReq="optional" yearReq="counts" />
+          <JoinedPicker t={t} label={L.meJoined} hint={L.meJoinedHint} p={me} set={setMe} monthReq="optional" yearReq="counts" withHelp />
         </>
       ),
     },
@@ -615,6 +615,7 @@ function JoinedPicker({
   set,
   monthReq,
   yearReq,
+  withHelp,
 }: {
   t: Dict;
   label: string;
@@ -623,15 +624,46 @@ function JoinedPicker({
   set: (fn: (p: Profile) => Profile) => void;
   monthReq: "required" | "optional";
   yearReq: "required" | "counts";
+  withHelp?: boolean;
 }) {
   const yearHintId = useId();
+  const helpId = useId();
+  const [helpOpen, setHelpOpen] = useState(false);
+  const L = t.find.labels;
 
   return (
     <fieldset>
-      <legend className="w-full">
+      <legend className="flex w-full items-start justify-between gap-2">
         <Label>{label}</Label>
+        {withHelp && (
+          <button
+            type="button"
+            aria-expanded={helpOpen}
+            aria-controls={helpId}
+            onClick={() => setHelpOpen((o) => !o)}
+            className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-white hover:bg-white/25"
+          >
+            {L.meJoinedHelp}
+          </button>
+        )}
       </legend>
       {hint && <p id={yearHintId} className="mb-2 text-xs text-white/70">{hint}</p>}
+      {withHelp && helpOpen && (
+        <div id={helpId} className="mb-3 rounded-xl bg-black/35 p-4 text-sm text-white/85">
+          <p className="mb-2 font-bold text-white">{L.meJoinedHelpTitle}</p>
+          <ul className="space-y-1.5">
+            <li>
+              <span aria-hidden="true">📧 </span>
+              <b className="text-white">{L.meJoinedHelpEmail}</b> {L.meJoinedHelpEmailBody}
+            </li>
+            <li>
+              <span aria-hidden="true">🎵 </span>
+              <b className="text-white">{L.meJoinedHelpPlaylists}</b> {L.meJoinedHelpPlaylistsBody}
+            </li>
+          </ul>
+          <p className="mt-3 border-t border-white/15 pt-2 text-xs text-white/70">{L.meJoinedHelpGuess}</p>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
         <label className="block">
           <Label req={monthReq}>{t.find.labels.month}</Label>
