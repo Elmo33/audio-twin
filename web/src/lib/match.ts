@@ -244,29 +244,32 @@ export function isPerfect(r: MatchResult): boolean {
  */
 export type Dot = "ok" | "bad" | "none";
 
-/** The things a card can match about the other person, then the music the two cards share: 6 dots each. */
+/**
+ * The things a card can match about the other person, then the music the two cards share. Spotify's
+ * connection screen shows the artist hop and only two of the other music clues, and people leave
+ * fields blank, so pairs differ in how many things can be compared. That's why the dots have no maximum: only what was compared
+ * gets a dot.
+ */
 export const ABOUT_DOTS = ["loc", "age", "sign", "joined_year", "joined_month", "listens"] as const;
-// shared_songs has no dot (yet): adding one would move every card's maximum, and the home page's
-// "is it real?" chart, from 12 to 13. It still scores and shows on the match page.
-export const MUSIC_DOTS = ["song", "genre", "shared_artists", "artists", "listening_age", "plays"] as const;
+export const MUSIC_DOTS = ["song", "genre", "shared_artists", "shared_songs", "artists", "listening_age", "plays"] as const;
 
 export type MatchDots = {
-  /** each group fills from the left: agrees, then disagrees, then nothing to compare */
-  about: Dot[];
-  music: Dot[];
+  /** only what was compared: agrees first, then disagrees. Blanks get no dot. */
+  about: Exclude<Dot, "none">[];
+  music: Exclude<Dot, "none">[];
   ok: number;
   bad: number;
-  /** how many dots there are in all */
-  max: number;
 };
 
 const DOT_ORDER: Record<Dot, number> = { ok: 0, bad: 1, none: 2 };
 const dotOf = (f: FieldResult | undefined): Dot => (!f || !counts(f) ? "none" : f.ok ? "ok" : "bad");
-const fillFromLeft = (dots: Dot[]) => [...dots].sort((a, b) => DOT_ORDER[a] - DOT_ORDER[b]);
+const compared = (dots: Dot[]) =>
+  dots.filter((d): d is Exclude<Dot, "none"> => d !== "none").sort((a, b) => DOT_ORDER[a] - DOT_ORDER[b]);
 
 /**
- * The dots shown instead of a percentage: how many things agree, how many don't, and how many couldn't be
- * compared, so a match on three fields shows three green dots and nine empty ones instead of a high score.
+ * The dots shown instead of a percentage: a green dot for each thing that agrees and a red one for each
+ * that doesn't. Nothing is shown for what couldn't be compared, so a match on three fields shows three
+ * green dots, not a high score.
  * Built from the cards that went into the score (`used`). When both do, a field misses if either card
  * misses it. `score` still ranks the list and gates the weaker matches; it's just not shown.
  */
@@ -281,11 +284,10 @@ export function matchDots(r: MatchResult): MatchDots {
   const music = MUSIC_DOTS.map((key) => dotOf(r.connection.find((f) => f.key === key)));
   const all = [...about, ...music];
   return {
-    about: fillFromLeft(about),
-    music: fillFromLeft(music),
+    about: compared(about),
+    music: compared(music),
     ok: all.filter((d) => d === "ok").length,
     bad: all.filter((d) => d === "bad").length,
-    max: all.length,
   };
 }
 

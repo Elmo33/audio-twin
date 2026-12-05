@@ -468,7 +468,6 @@ function DotsLegend({ t }: { t: Dict }) {
         </span>,
         t.dots.legendBad,
       )}
-      {item(<span aria-hidden className="h-2.5 w-2.5 rounded-full border-[1.5px] border-white/30" />, t.dots.legendNone)}
       {item(<span aria-hidden className="h-3 w-px bg-white/30" />, t.dots.legendGroups)}
     </p>
   );

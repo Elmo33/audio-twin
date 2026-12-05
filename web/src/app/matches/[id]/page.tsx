@@ -54,7 +54,6 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   const offerCousin = r.music || theirs === "cousin";
   const tw = candidate.twin;
   const dots = matchDots(r);
-  const none = dots.max - dots.ok - dots.bad;
 
   return (
     <div className="flex flex-col">
@@ -73,7 +72,7 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
             {r.way && <p className="mb-3 text-sm font-semibold text-accent">{t.detail.way[r.way]}</p>}
             <Dots dots={dots} size="lg" labelled />
             <p className="mt-2 text-sm text-muted">
-              {fmt(dots.bad ? t.detail.summary : t.detail.summaryNoBad, { ok: dots.ok, bad: dots.bad, none })}
+              {fmt(dots.bad ? t.detail.summary : t.detail.summaryNoBad, { ok: dots.ok, bad: dots.bad })}
             </p>
             {/* all agree, but too little was compared for the score to say so (see FULL_EVIDENCE) */}
             {r.matched === r.compared && r.score < r.ratio && (
