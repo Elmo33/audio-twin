@@ -19,11 +19,15 @@ export async function saveVisit(userId: string, via: VisitVia, db: postgres.Sql 
 
 /** saveVisit once the response has been sent, so it never slows a page down or breaks it. */
 export function recordVisit(userId: string, via: VisitVia = "site") {
-  after(async () => {
-    try {
-      await saveVisit(userId, via);
-    } catch (err) {
-      console.error("visit log failed", err);
-    }
-  });
+  try {
+    after(async () => {
+      try {
+        await saveVisit(userId, via);
+      } catch (err) {
+        console.error("visit log failed", err);
+      }
+    });
+  } catch {
+    // Outside a request (tests calling a route directly): there's no visit to count.
+  }
 }
