@@ -58,6 +58,25 @@ describe("candidate search", () => {
     await sql.end();
   });
 
+  it("leaves cards under 18 out of matching both ways, and lets them back once fixed", async () => {
+    const me = await makeUser(990007, 990008); // card says Denver, I live in Atlanta
+    const adult = await makeUser(990008, 990007); // the real twin: lives in Denver, card says Atlanta
+    const young = await makeUser(990008, 990007, undefined, { age: 17, joined_year: 2015 });
+    const youngCard = await makeUser(990008, 990007, { age: 16, joined_year: 2015 });
+
+    const ids = (await findCandidates(me)).map((c) => c.id);
+    expect(ids).toContain(adult.id);
+    expect(ids).not.toContain(young.id);
+    expect(ids).not.toContain(youngCard.id);
+    // and they get no matches of their own
+    expect(await findCandidates(young)).toEqual([]);
+    expect(await findCandidates(youngCard)).toEqual([]);
+
+    // fixing the age brings the card back
+    await sql`UPDATE profiles SET age = 25 WHERE user_id = ${young.id} AND kind = 'me'`;
+    expect((await findCandidates(young)).map((c) => c.id)).toContain(me.id);
+  });
+
   it("treats a same-named city on the card as a hit, even if it's the wrong Springfield", async () => {
     const me = await makeUser(990002, 990003); // card says Springfield MO, I live in Seattle
     const twin = await makeUser(990004, 990001); // lives in Springfield IL

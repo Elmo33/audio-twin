@@ -10,7 +10,7 @@ import { fmt, t, type Dict } from "@/lib/copy";
 import { DRAFT_VERSION, parseDraft, type Draft } from "@/lib/draft";
 import { RETRY_AFTER_SECONDS, jitter, retryAfterSeconds } from "@/lib/retry";
 import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, emptyProfile, type Profile, type Submission } from "@/lib/types";
-import { ME_MIN, TWIN_REQUIRED, cleanEmail, meFilledCount, type SubmitError } from "@/lib/validate";
+import { ME_MIN, TWIN_REQUIRED, ageOk, cleanEmail, meFilledCount, type SubmitError } from "@/lib/validate";
 
 const YEARS = Array.from({ length: new Date().getFullYear() - 2007 }, (_, i) => new Date().getFullYear() - i);
 
@@ -77,7 +77,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
   const [contact, setContact] = useState(initial?.contact ?? "");
   const [isAdult, setIsAdult] = useState(initial?.isAdult ?? false);
   const [consent, setConsent] = useState(false);
-  // Match emails: separate from the contact, which only a confirmed twin sees. Open to everyone 16+.
+  // Match emails: separate from the contact, which only a confirmed twin sees. Open to everyone 18+.
   const [notify, setNotify] = useState(!!initial?.notifyEmail);
   const [notifyEmail, setNotifyEmail] = useState(initial?.notifyEmail ?? "");
   // -1 is the intro; editing an existing card skips it
@@ -161,7 +161,10 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
       eyebrow: t.find.eyebrowTwin,
       title: t.find.titles.profile,
       bg: "from-[#5b21b6] via-[#9333ea] to-[#db2777]",
-      missing: () => needTwin(["city", "age", "star_sign", "listens", "joined_month", "joined_year"]),
+      missing: () => [
+        ...needTwin(["city", "age", "star_sign", "listens", "joined_month", "joined_year"]),
+        ...(ageOk(twin.age) ? [] : [L.twinAgeMissing]),
+      ],
       body: (
         <>
           {screenshotFill}
@@ -170,6 +173,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
           </Field>
           <Field label={L.age} req="required">
             <Num value={twin.age} onChange={tw("age")} placeholder="e.g. 24" min={10} max={100} required />
+            {!ageOk(twin.age) && <p className="mt-1 text-sm text-[#facc15]">{L.twinAgeLow}</p>}
           </Field>
           <ChipField label={L.sign} req="required" options={STAR_SIGNS} value={twin.star_sign} onChange={tw("star_sign")} render={signLabel} />
           <ChipField label={L.listens} req="required" options={LISTEN_TIMES} value={twin.listens} onChange={tw("listens")} render={listenLabel} />
@@ -260,6 +264,7 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
         return [
           ...(me.city ? [] : [t.find.meMissingCity]),
           ...(short > 0 ? [fmt(t.find.meMissingMore, { n: short })] : []),
+          ...(ageOk(me.age) ? [] : [L.meAgeMissing]),
         ];
       },
       body: (
@@ -268,8 +273,9 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
           <Field label={L.meCity} hint={L.meCityHint} req="required">
             <CityPicker value={me.city} onChange={m("city")} placeholder={L.townPlaceholder} required />
           </Field>
-          <Field label={L.meAge} req="counts">
+          <Field label={L.meAge} hint={L.meAgeHint} req="counts">
             <Num value={me.age} onChange={m("age")} placeholder={L.skip} min={10} max={100} />
+            {!ageOk(me.age) && <p className="mt-1 text-sm text-[#facc15]">{L.meAgeLow}</p>}
           </Field>
           <ChipField label={L.meSign} req="counts" options={STAR_SIGNS} value={me.star_sign} onChange={m("star_sign")} render={signLabel} />
           <ChipField label={L.meListens} req="counts" options={LISTEN_TIMES} value={me.listens} onChange={m("listens")} render={listenLabel} />

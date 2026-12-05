@@ -181,7 +181,7 @@ export default function Privacy() {
       </Section>
 
       <Section title="Age">
-        <p>Audio Twin is for people aged 16 and over. Contact exchange is limited to people aged 18 and over.</p>
+        <p>Audio Twin is for people aged 18 and over, the same as Spotify&apos;s Audio Twin feature.</p>
       </Section>
     </LegalPage>
   );

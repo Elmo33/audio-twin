@@ -8,7 +8,7 @@ import { increment } from "@/lib/analytics";
 import { normalizeCampaign } from "@/lib/campaigns";
 import { CARD_COOKIE_MAX_AGE } from "@/lib/session-flag";
 import {
-  MIN_AGE,
+  ageOk,
   SUBMIT_KEY,
   cleanEmail,
   cleanProfile,
@@ -74,10 +74,10 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | S
   const me = cleanProfile(input?.me);
   const invalid = validateProfiles(twin, me);
   if (invalid) return invalid;
-  if (me.age != null && me.age < MIN_AGE) return { error: "too_young" };
+  if (!ageOk(me.age)) return { error: "too_young" };
   if (input?.consent !== true) return { error: "consent" };
 
-  const isAdult = input?.isAdult === true && (me.age == null || me.age >= 18);
+  const isAdult = input?.isAdult === true && ageOk(me.age);
   const alias = cleanString(input?.alias, 32) ?? randomAlias();
   const contact = isAdult ? cleanString(input?.contact, 120) : null;
   const submitKey = typeof input?.submitKey === "string" && SUBMIT_KEY.test(input.submitKey) ? input.submitKey : null;

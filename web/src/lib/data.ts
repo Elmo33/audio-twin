@@ -6,6 +6,7 @@ import type postgres from "postgres";
 import { sql } from "./db";
 import { RADIUS_KM, isPerfect, scoreMatch, type MatchResult } from "./match";
 import type { Profile } from "./types";
+import { MIN_AGE, ageOk } from "./validate";
 
 export const SESSION_COOKIE = "twin_token";
 export { SESSION_FLAG as SESSION_FLAG_COOKIE } from "./session-flag";
@@ -111,6 +112,13 @@ export async function atLimit(key: string, limit: number, windowSec: number): Pr
   return row !== undefined;
 }
 
+/**
+ * A card whose own age or twin's age is under MIN_AGE is left out of matching both ways: it gets no
+ * matches and shows up in nobody's. Spotify gives Audio Twins only to people 18+, so such a card can't
+ * be real. The rows are kept, and fixing the age on the form brings the card back.
+ */
+export const hiddenForAge = (p: { twin: Profile; me: Profile }) => !ageOk(p.me.age) || !ageOk(p.twin.age);
+
 export async function getProfiles(userId: string): Promise<{ twin: Profile; me: Profile } | null> {
   const rows = await sql<(Profile & { kind: "twin" | "me" })[]>`
     SELECT p.kind, ${PROFILE_COLS}
@@ -182,7 +190,7 @@ export const KEEP_PER_RANKING = 150;
  */
 export async function computeCandidates(userId: string): Promise<Candidate[]> {
   const mine = await getProfiles(userId);
-  if (!mine) return [];
+  if (!mine || hiddenForAge(mine)) return [];
 
   const rows = await sql<
     {
@@ -300,7 +308,9 @@ export async function computeCandidates(userId: string): Promise<Candidate[]> {
         ELSE ST_Distance(ct.geog, my.me_geog) / 1000 END AS theirs
     ) d
     WHERE u.id IN (SELECT user_id FROM cand)
-      AND (d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM})`;
+      AND (d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM})
+      -- cards under the age minimum are kept but left out of matching (see hiddenForAge)
+      AND (bm.age IS NULL OR bm.age >= ${MIN_AGE}) AND (bt.age IS NULL OR bt.age >= ${MIN_AGE})`;
 
   return rows
     .map((r) => ({
