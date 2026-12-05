@@ -66,8 +66,10 @@ export default function Privacy() {
             Deleted with your card.
           </li>
           <li>
-            <b>Story sign-ups (optional, 18+):</b> if you and your twin have both confirmed and you tell us you&apos;re
-            up for sharing your story, the email you leave for that and which match it&apos;s about. We use it only
+            <b>Story sign-ups (optional, 18+):</b> if you&apos;ve said a match is your twin (you don&apos;t have to
+            wait for their yes) and you tell us you&apos;re up for sharing your story, the email you leave for that
+            and which match it&apos;s about. Until they say yes too, we won&apos;t share anything that identifies
+            them. We use it only
             to get in touch about featuring your story, and nothing is posted without your OK.
           </li>
           <li>

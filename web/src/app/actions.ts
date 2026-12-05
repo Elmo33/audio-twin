@@ -11,7 +11,7 @@ import { confirmPair, dismissPair, undismissPair, type ConfirmKind } from "@/lib
 import { optInLimited, saveNotifyEmail } from "@/lib/notify";
 import { clientNetwork } from "@/lib/submit";
 import { cleanEmail } from "@/lib/validate";
-import { goBackTo60Days, keepCard, setNews, type Policy } from "@/lib/policy";
+import { goBackTo60Days, keepCard, mayShareStory, setNews, type Policy } from "@/lib/policy";
 import { cardCookieMaxAge } from "@/lib/session-flag";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -115,8 +115,9 @@ export async function setMatchEmails(_prev: NotifyState, form: FormData): Promis
 export type StoryState = { error?: "invalid" | "failed"; saved?: string } | null;
 
 /**
- * "We're up for sharing our story", from a confirmed match: keeps an email, given for that purpose
- * only, so the owner can get in touch. 18+ and only once both have confirmed each other.
+ * "We're up for sharing our story": keeps an email, given for that purpose only, so the owner can get
+ * in touch. 18+, and only where storyOpen allows: once both have confirmed, or on a v2 card as soon as
+ * you've said "that's my twin" yourself.
  */
 export async function shareStory(otherId: string, _prev: StoryState, form: FormData): Promise<StoryState> {
   const user = await currentUser();
@@ -124,9 +125,7 @@ export async function shareStory(otherId: string, _prev: StoryState, form: FormD
   const email = cleanEmail(form.get("email"));
   if (!email) return { error: "invalid" };
   try {
-    const [a, b] = user.id < otherId ? [user.id, otherId] : [otherId, user.id];
-    const [pair] = await sql`SELECT 1 FROM confirmed_pairs WHERE user_a = ${a} AND user_b = ${b}`;
-    if (!pair) return { error: "failed" };
+    if (!(await mayShareStory(user, otherId))) return { error: "failed" };
     const perfect = (await findCandidates(user)).find((c) => c.id === otherId)?.result.perfect ?? false;
     const [row] = await sql<{ campaign: string; inserted: boolean }[]>`
       WITH up AS (
