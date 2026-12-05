@@ -254,6 +254,14 @@ CREATE TABLE IF NOT EXISTS story_optins (
   PRIMARY KEY (user_id, other_id)
 );
 
+-- Pairs the owner has already been emailed about (lib/admin-alert.ts), so each is sent once.
+CREATE TABLE IF NOT EXISTS admin_alerts (
+  user_a   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_b   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sent_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_a, user_b)
+);
+
 -- "Report a problem" (/report): private messages to the maintainer, read with db/reports.mjs. Unlike a
 -- GitHub issue they're never public. user_id is set only if the person ticked "include my card", so a
 -- matching problem can be checked; it's cleared when the card is deleted. reply_to is an optional
