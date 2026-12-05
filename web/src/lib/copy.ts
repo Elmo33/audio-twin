@@ -539,6 +539,10 @@ const copy = {
     storyTitle: "Did you find your twin?",
     storyBody: "Share your story with us. Tag {handle} or send us a DM — we'd love to hear how you found each other.",
     storyNote: "Keep each other's contact details out of anything you post.",
+    storyTitleWaiting: "Found your twin?",
+    storyBodyWaiting:
+      "You don't have to wait for {name}'s yes to tell us about it. Tag {handle} or send us a DM, we'd love to hear how you found them.",
+    storyNoteWaiting: "Until {name} says yes too, leave out anything that could identify them.",
     storyTitlePerfect: "You matched both ways 💯",
     storyBodyPerfect:
       "Fewer than 1 in 100 twins on Audio Twin are each other's twin. We'd love to tell your story, with your OK on every word before anything is posted.",

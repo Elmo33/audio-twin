@@ -8,18 +8,23 @@ import { INSTAGRAM_HANDLE, INSTAGRAM_URL, X_URL } from "@/lib/site";
 const d = t.detail;
 
 /**
- * Shown on a match once both sides confirmed: invites the pair to share their story. Adults can leave
+ * Shown on a match once both sides confirmed, or on a v2 card as soon as you said "that's my twin"
+ * (storyOpen in lib/policy.ts): invites people to share their story. Most twins are one-way, so one
+ * person's side is a story too, without waiting for the other's yes. Adults can leave
  * an email for it right here ("we're up for sharing our story"); everyone can still tag or DM us.
  * Perfect (two-way) twins get their own wording: they're the rarest stories.
  */
 export function ShareStory({
   otherId,
   perfect,
+  waitingFor,
   adult,
   saved,
 }: {
   otherId: string;
   perfect: boolean;
+  /** their name while only you have said yes; null once both have */
+  waitingFor: string | null;
   /** only adults are asked for an email: a story may be posted publicly */
   adult: boolean;
   /** the email they already left for this match, if any */
@@ -30,7 +35,7 @@ export function ShareStory({
   const done = state?.saved ?? saved;
   const error = state?.error === "invalid" ? d.storyOptinInvalid : state?.error === "failed" ? d.storyOptinFailed : null;
   const social = INSTAGRAM_URL || X_URL;
-  const [before, after] = d.storyBody.split("{handle}");
+  const [before, after] = (waitingFor ? fmt(d.storyBodyWaiting, { name: waitingFor, handle: "{handle}" }) : d.storyBody).split("{handle}");
 
   if (!adult && !social) return null;
   return (
@@ -39,7 +44,7 @@ export function ShareStory({
       className="rounded-xl bg-gradient-to-br from-[#833ab4] via-[#fd1d1d]/80 to-[#fcb045]/80 p-6 text-center sm:p-8"
     >
       <h2 id="share-story" className="text-2xl font-black tracking-tight sm:text-3xl">
-        {perfect ? d.storyTitlePerfect : `${d.storyTitle} 🎧`}
+        {perfect ? d.storyTitlePerfect : waitingFor ? `${d.storyTitleWaiting} 🎧` : `${d.storyTitle} 🎧`}
       </h2>
       <p className="mx-auto mt-3 max-w-xl text-white/90">
         {perfect ? (
@@ -116,7 +121,7 @@ export function ShareStory({
           </div>
         </>
       )}
-      <p className="mt-4 text-xs text-white/75">{d.storyNote}</p>
+      <p className="mt-4 text-xs text-white/75">{waitingFor ? fmt(d.storyNoteWaiting, { name: waitingFor }) : d.storyNote}</p>
     </section>
   );
 }

@@ -65,6 +65,11 @@ export async function goBackTo60Days(userId: string, db: postgres.Sql = sql): Pr
       return "deleted";
     }
     await tx`UPDATE users SET policy = 1 WHERE id = ${userId}`;
+    // v1 only takes story sign-ups once both have confirmed (storyOpen): drop the ones made before that
+    await tx`
+      DELETE FROM story_optins s WHERE s.user_id = ${userId}
+        AND NOT EXISTS (SELECT 1 FROM confirmed_pairs p
+          WHERE p.user_a = least(s.user_id, s.other_id) AND p.user_b = greatest(s.user_id, s.other_id))`;
     await tx`
       UPDATE consents SET withdrawn_at = now()
       WHERE user_id = ${userId} AND kind IN ('keep_card', 'news') AND withdrawn_at IS NULL`;
@@ -79,6 +84,25 @@ export async function keptCard(userId: string) {
     FROM consents c JOIN users u ON u.id = c.user_id
     WHERE c.user_id = ${userId} AND c.kind = 'keep_card' AND c.withdrawn_at IS NULL AND u.policy = 2`;
   return row ? { old: row.old } : null;
+}
+
+/**
+ * Whether this person can sign up to share their story about this match. v1 promised it only once both
+ * have confirmed; v2 also lets you sign up as soon as you've said "yes, that's my twin" yourself, since
+ * most twins are one-way and the other person may never come back. A cousin-only yes doesn't count.
+ * The server action checks the same rule against the database (mayShareStory).
+ */
+export const storyOpen = (policy: Policy, mine: "twin" | "cousin" | null, both: boolean) =>
+  both || (policy === 2 && mine === "twin");
+
+/** storyOpen, read from the database: the same rule the matches page shows. */
+export async function mayShareStory(user: { id: string; policy: Policy }, otherId: string): Promise<boolean> {
+  const [a, b] = user.id < otherId ? [user.id, otherId] : [otherId, user.id];
+  const [row] = await sql<{ mine: "twin" | "cousin" | null; both: boolean }[]>`
+    SELECT
+      (SELECT kind FROM confirmations WHERE from_user = ${user.id} AND to_user = ${otherId}) AS mine,
+      EXISTS (SELECT 1 FROM confirmed_pairs WHERE user_a = ${a} AND user_b = ${b}) AS both`;
+  return storyOpen(user.policy, row?.mine ?? null, !!row?.both);
 }
 
 /** News emails (v2 cards only): on when ticked, off otherwise. Needs a match-email address to go to. */

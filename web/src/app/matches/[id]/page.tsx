@@ -15,6 +15,7 @@ import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
 import { ThanksLine } from "@/components/SupportCard";
 import { recordVisit } from "@/lib/visits";
+import { storyOpen } from "@/lib/policy";
 
 export const metadata: Metadata = { title: "Match", robots: NOINDEX };
 
@@ -175,10 +176,11 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
 
         {both && <ThanksLine />}
 
-        {both && (
+        {storyOpen(user.policy, mine, both) && (
           <ShareStory
             otherId={id}
             perfect={r.perfect && !cousins}
+            waitingFor={both ? null : candidate.alias}
             adult={user.is_adult}
             saved={storyOptin?.email ?? null}
           />
