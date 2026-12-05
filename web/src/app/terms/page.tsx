@@ -18,7 +18,7 @@ export default function Terms() {
           describe what the site does.
         </p>
         <p>
-          By submitting a card you confirm you&apos;re 16 or older and agree to these terms. How we handle your data is
+          By submitting a card you confirm you&apos;re 18 or older and agree to these terms. How we handle your data is
           explained in the <Link href="/privacy" prefetch={false}>Privacy Policy</Link>.
         </p>
       </Section>

@@ -50,7 +50,7 @@ export type Submission = {
   alias: string;
   contact: string | null;
   isAdult: boolean;
-  /** 16+ and agreed to the terms */
+  /** 18+ and agreed to the terms */
   consent: boolean;
   /** The visit's `?ref=` campaign, for a new card. Re-validated on the server. */
   campaign?: string | null;

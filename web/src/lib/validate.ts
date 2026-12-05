@@ -16,12 +16,21 @@ export type SubmitError =
   | { error: "rate_limited" }
   | { error: "edit_limited" }
   | { error: "consent" }
-  | { error: "too_young" };
+  | { error: "too_young" }
+  | { error: "twin_too_young" };
 
 /** The card was saved, but match emails weren't turned on: its network hit NOTIFY_OPTIN_LIMIT today. */
 export type SubmitNotice = { notice: "notify_limited" };
 
-export const MIN_AGE = 16;
+/**
+ * Spotify only gives an Audio Twin to listeners 18 or older, so both people on a real card are 18+
+ * ("To be eligible for an Audio Twin, you need to be 18 or older", Spotify newsroom, 2 Dec 2026).
+ * Spotify goes by the birthday on the account, which is what the card shows.
+ */
+export const MIN_AGE = 18;
+
+/** A blank age is fine; a filled-in one has to be MIN_AGE or more. */
+export const ageOk = (age: number | null | undefined) => age == null || age >= MIN_AGE;
 
 /** The random key a new card's save carries across retries (see submit.ts). */
 export const SUBMIT_KEY = /^[A-Za-z0-9_-]{16,64}$/;
@@ -77,6 +86,7 @@ export const meFilledCount = (me: Profile) => ME_COUNTED.filter((k) => me[k] != 
 export function validateProfiles(twin: Profile, me: Profile): SubmitError | null {
   const fields = TWIN_REQUIRED.filter((k) => twin[k] == null);
   if (fields.length) return { error: "twin_missing", fields };
+  if (!ageOk(twin.age)) return { error: "twin_too_young" };
   if (!me.city || meFilledCount(me) < ME_MIN) return { error: "me_min" };
   return null;
 }

@@ -32,7 +32,7 @@ function onClick() {
 }
 
 /**
- * The Equals partner box. Render it only when partnerAgeOk says the card is old enough (16+).
+ * The Equals partner box. Render it only when partnerAgeOk says the card is old enough (18+).
  */
 export function PartnerEquals() {
   return (

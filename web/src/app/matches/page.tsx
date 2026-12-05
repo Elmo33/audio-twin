@@ -17,9 +17,10 @@ import { SaveLinkBanner } from "@/components/SaveLinkBanner";
 import { ShareSearch } from "@/components/ShareSearch";
 import { SupportCard } from "@/components/SupportCard";
 import { pickTwinCard } from "@/lib/share";
-import { currentUser, findCandidates, getProfiles, type Candidate } from "@/lib/data";
+import { currentUser, findCandidates, getProfiles, hiddenForAge, type Candidate } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { getHidden } from "@/lib/pairs";
+import { ageOk } from "@/lib/validate";
 import { getNotify } from "@/lib/notify";
 import { NotifyBox } from "@/components/NotifyBox";
 import { showAgain } from "../actions";
@@ -60,6 +61,26 @@ async function Matches() {
     );
   }
 
+  const own = await getProfiles(user.id);
+  if (own && hiddenForAge(own)) {
+    // A card under 18 (its own age or the twin's) is kept but out of matching. Explain, and offer
+    // the two ways out: fix a mistyped age (which brings the card back) or delete it.
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-6 px-5 py-24 text-center">
+        <h1 className="text-3xl font-black">{t.matches.underAgeTitle}</h1>
+        <p className="text-muted">{!ageOk(own.me.age) ? t.matches.underAgeBodyMe : t.matches.underAgeBodyTwin}</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link href="/find" className="btn-primary">
+            {t.matches.underAgeFix}
+          </Link>
+          <Link href="/delete" className="btn-ghost">
+            {t.matches.underAgeDelete}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const [candidates, mine, stats, hiddenPeople, notify] = await Promise.all([
     findCandidates(user),
     getProfiles(user.id),
@@ -96,7 +117,7 @@ async function Matches() {
   const best = candidates[0];
   const bestDots = best && matchDots(best.result);
 
-  // 16+ only (ticked 18+, or own age 16 or more). Contact exchange stays 18+.
+  // 18+ only (ticked 18+, or own age 18 or more).
   const partnerOk = partnerAgeOk(user.is_adult, mine?.me.age);
   const partner = partnerOk && equalsOn() && <PartnerEquals />;
 
