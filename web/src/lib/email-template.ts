@@ -16,6 +16,8 @@ export function matchEmail(o: {
   unconfirmed: boolean;
   signInUrl: string;
   stopUrl: string;
+  /** the card's privacy policy (lib/policy.ts): sets what the footer says about deletion and how often */
+  policy: 1 | 2;
 }) {
   const e = t.email;
   const subject = o.perfect
@@ -36,7 +38,8 @@ export function matchEmail(o: {
     lines.push(o.cousins > 1 ? fmt(e.cousinsOnly, { n: o.cousins }) : e.cousinsOnlyOne);
   }
   lines.push(o.perfect ? e.perfectUnlock : e.unlock);
-  const why = o.once ? e.whyOnce : e.whyOptIn;
+  const why = o.once ? e.whyOnce : o.policy === 2 ? e.whyOptInV2 : e.whyOptIn;
+  const deleted = o.policy === 2 ? e.deletedV2 : e.deleted;
 
   const text = [
     `${e.hi} ${lines.join(" ")}`,
@@ -46,7 +49,7 @@ export function matchEmail(o: {
     "—",
     why,
     `${e.stop}: ${o.stopUrl}`,
-    e.deleted,
+    deleted,
     e.footer,
   ].join("\n\n");
 
@@ -67,7 +70,7 @@ export function matchEmail(o: {
 </td></tr>
 <tr><td style="padding:20px 8px;font-size:12px;line-height:1.5;color:#b3b3b3">
 <p style="margin:0 0 8px">${esc(why)} <a href="${esc(o.stopUrl)}" style="color:#b3b3b3">${esc(e.stop)}</a>.</p>
-<p style="margin:0">${esc(e.deleted)} ${esc(e.footer)}</p>
+<p style="margin:0">${esc(deleted)} ${esc(e.footer)}</p>
 </td></tr></table></td></tr></table></body></html>`;
 
   return { subject, html, text };

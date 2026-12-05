@@ -37,7 +37,7 @@ async function makeUsers(people: Person[]): Promise<User[]> {
     ];
   });
   await sql`INSERT INTO profiles ${sql(profiles)}`;
-  return users.map((u) => ({ id: idOf.get(u.token_hash)!, alias: u.alias, contact: null, is_adult: false, token: u.token_hash }));
+  return users.map((u) => ({ id: idOf.get(u.token_hash)!, alias: u.alias, contact: null, is_adult: false, policy: 1 as const, token: u.token_hash }));
 }
 
 const makeUser = async (twinCity: number, meCity: number, twin?: Fields, me?: Fields) =>

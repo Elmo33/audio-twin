@@ -7,11 +7,20 @@ import { sql } from "./db";
 import { RADIUS_KM, isPerfect, scoreMatch, type MatchResult } from "./match";
 import type { Profile } from "./types";
 import { MIN_AGE, ageOk } from "./validate";
+import type { Policy } from "./policy-version";
 
 export const SESSION_COOKIE = "twin_token";
 export { SESSION_FLAG as SESSION_FLAG_COOKIE } from "./session-flag";
 
-export type User = { id: string; alias: string; contact: string | null; is_adult: boolean; token: string };
+export type User = {
+  id: string;
+  alias: string;
+  contact: string | null;
+  is_adult: boolean;
+  /** the privacy policy the card follows (lib/policy.ts) */
+  policy: Policy;
+  token: string;
+};
 
 export type Candidate = {
   id: string;
@@ -46,9 +55,9 @@ export async function currentUser(): Promise<User | null> {
 export async function userForToken(token: string) {
   const hash = hashToken(token);
   const [user] = await sql<Omit<User, "token">[]>`
-    SELECT id, alias, contact, is_adult FROM users WHERE token_hash = ${hash}
+    SELECT id, alias, contact, is_adult, policy FROM users WHERE token_hash = ${hash}
     UNION ALL
-    SELECT u.id, u.alias, u.contact, u.is_adult FROM sessions s JOIN users u ON u.id = s.user_id
+    SELECT u.id, u.alias, u.contact, u.is_adult, u.policy FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ${hash} AND (s.expires_at IS NULL OR s.expires_at > now())
     LIMIT 1`;
   return user ?? null;

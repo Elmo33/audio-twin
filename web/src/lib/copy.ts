@@ -154,7 +154,7 @@ const copy = {
       },
       {
         q: "Is it safe to use? What can other people see about me?",
-        a: "People whose cards could match yours see your nickname and the answers used for matching. Contact details stay hidden until you both confirm, and only if you're both 18 or older. There's no Spotify login, screenshots are never stored, and everything you submit is deleted after 60 days, or right away if you delete it yourself.",
+        a: "People whose cards could match yours see your nickname and the answers used for matching. Contact details stay hidden until you both confirm, and only if you're both 18 or older. There's no Spotify login, screenshots are never stored, and you can delete everything right away. Cards are also deleted automatically once they're no longer used (details in the Privacy Policy).",
       },
       {
         q: "I'm not sure which city Spotify thinks I'm in. Which one do I pick?",
@@ -620,15 +620,41 @@ const copy = {
     safeNote:
       "Only this message, the public homepage link and, if you leave it on, your twin's card (not the connection screen) are shared. Never your private link, contact or answers.",
   },
+  // "Keep looking for my twin" on the matches page: moves a card made under the original 60-day policy
+  // to the current one (lib/policy.ts keepCard). The small print is what makes the tap informed consent.
+  keep: {
+    title: "Your twin might show up weeks later.",
+    button: "Keep looking for my twin",
+    finePrint:
+      "Keeps your card past the usual 60 days, while you use Audio Twin (deleted after 2 years without a visit, or whenever you choose). Also used to improve matching.",
+    privacy: "Privacy Policy",
+    notNow: "Not now",
+    saving: "Saving…",
+    done: "Card kept",
+    undo: "Undo",
+    failed: "Couldn't save that right now. Please try again.",
+    keptLine: "Card kept while you use Audio Twin",
+    goBack: "Go back to 60 days",
+    goBackOld: "Go back to 60 days (your card is older than that, so this deletes it now)",
+  },
   // Match emails (src/lib/email-template.ts). Plain text: the template escapes it.
   notify: {
     formLabel: "Email me if someone says I'm their twin, or my perfect twin turns up",
     formHint: "Only for that. Never shown to anyone, and deleted with your card.",
+    // Cards under the current policy (lib/policy.ts). The v1 wording above stays for v1 cards.
+    formLabelV2: "Email me about my matches",
+    formHintV2: "Never shown to anyone. Stop any time.",
+    newsLabel: "Also tell me when Audio Twin adds new ways to meet people",
+    newsHint: "A few emails a year at most. Stop any time.",
+    newsOn: "Audio Twin news is on too",
+    newsTurnOn: "Turn on",
+    newsTurnOff: "Turn off",
     email: "Email for match news",
     emailPlaceholder: "you@mail.com",
     emailMissing: "add the email for match news, or untick the box",
     boxTitle: "Or let us tell you 📬",
     boxBody: "Leave an email and we'll write when someone says you're their twin or your perfect twin turns up, at most once a day and 3 times in all. It's never shown to anyone, and it's deleted with your card.",
+    boxBodyV2: "Leave an email and we'll write when someone says you're their twin or your perfect twin turns up. We keep it rare. It's never shown to anyone, and it's deleted with your card.",
     boxOn: "We'll email {email} when someone says you're their twin, or your perfect twin turns up.",
     boxOnce: "We emailed {email} once, because you left it as your contact. Turn match emails on to hear about the next ones.",
     save: "Email me",
@@ -668,10 +694,13 @@ const copy = {
     keepPrivate: "This button signs you in to your matches, so don't forward this email.",
     unconfirmed: "Someone entered this address on Audio Twin. To keep getting these emails, open your matches with the button above.",
     whyOptIn: "You're getting this because you asked to be emailed about your matches. We send at most one a day, and 3 in all.",
+    whyOptInV2: "You're getting this because you asked to be emailed about your matches. We keep these rare.",
     whyOnce:
       "You left this address as your contact for your twin. We're using it just this once so you don't miss them, and won't email you again unless you turn match emails on.",
     stop: "Stop these emails",
-    deleted: "Your card and this address are deleted automatically 60 days after you made the card.",
+    // Cards under the original policy: still deleted at 60 days, and a nudge to keep the card (lib/policy.ts).
+    deleted: "Cards are deleted after 60 days, so a twin who arrives later could miss you. Want to keep yours? Open your matches.",
+    deletedV2: "Your card stays while you use Audio Twin. Delete it any time from your matches page.",
     footer: "Audio Twin is a free fan project, not affiliated with Spotify.",
   },
 };

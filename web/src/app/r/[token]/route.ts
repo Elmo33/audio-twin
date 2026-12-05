@@ -40,7 +40,7 @@ function sameOrigin(req: Request) {
 }
 
 async function signIn(req: Request, token: string, askFirst: boolean) {
-  let session, owner;
+  let session, owner, policy;
   try {
     owner = await linkOwner(token);
     if (!owner) return NextResponse.redirect(new URL("/", req.url), { status: 307, headers: NOINDEX_HEADERS });
@@ -50,6 +50,8 @@ async function signIn(req: Request, token: string, askFirst: boolean) {
       if (me && me.id !== owner.user_id) return switchPage();
     }
     session = await sessionTokenForLink(token);
+    // For how long the cookie lasts (lib/policy.ts). Gone meanwhile: the redirect below handles it.
+    policy = session ? (await userForToken(session))?.policy : undefined;
   } catch (err) {
     // Not a redirect to /, which is what an invalid link gets: this link may well be valid, but it
     // can't be checked, so the page doesn't say either way.
@@ -59,14 +61,14 @@ async function signIn(req: Request, token: string, askFirst: boolean) {
     return errorPage(503, t.outage.linkTitle, t.outage.linkBody, { ...NOINDEX_HEADERS, "Retry-After": String(RETRY_AFTER_SECONDS) });
   }
   // Gone between the two lookups (deleted, or the email link just expired).
-  if (!session) return NextResponse.redirect(new URL("/", req.url), { status: 303, headers: NOINDEX_HEADERS });
+  if (!session || !policy) return NextResponse.redirect(new URL("/", req.url), { status: 303, headers: NOINDEX_HEADERS });
   await confirmFromEmailLink(token); // a match email's button: its address is confirmed (never throws)
   // Only a match email's button expires, so this marks the day's visit as coming from an email.
   if (owner?.expires) recordVisit(owner.user_id, "email");
 
   // 303 so the POST from the switch page lands on /matches as a GET.
   const res = NextResponse.redirect(new URL("/matches", req.url), { status: askFirst ? 307 : 303, headers: NOINDEX_HEADERS });
-  setSessionCookies(res, session);
+  setSessionCookies(res, session, policy);
   return res;
 }
 

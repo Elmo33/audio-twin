@@ -93,6 +93,10 @@ const INDEXES = {
   rate_limits_window_idx: "CREATE INDEX CONCURRENTLY IF NOT EXISTS rate_limits_window_idx ON rate_limits (window_start)",
   // The match-email job looks up the yeses each person has received (src/lib/notify.ts).
   confirmations_to_idx: "CREATE INDEX CONCURRENTLY IF NOT EXISTS confirmations_to_idx ON confirmations (to_user)",
+  // Retention (src/lib/policy.ts): each policy version's delete reads only its own cards.
+  users_v1_created_idx: "CREATE INDEX CONCURRENTLY IF NOT EXISTS users_v1_created_idx ON users (created_at) WHERE policy = 1",
+  users_v2_seen_idx:
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS users_v2_seen_idx ON users (coalesce(last_seen_at, created_at)) WHERE policy = 2",
 };
 for (const [name, create] of Object.entries(INDEXES)) {
   const [invalid] = await sql`SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(${name}) AND NOT indisvalid`;

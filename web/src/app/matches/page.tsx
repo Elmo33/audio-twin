@@ -23,7 +23,10 @@ import { getHidden } from "@/lib/pairs";
 import { ageOk } from "@/lib/validate";
 import { getNotify } from "@/lib/notify";
 import { NotifyBox } from "@/components/NotifyBox";
-import { showAgain } from "../actions";
+import { goBackTo60, showAgain } from "../actions";
+import { KeepCard } from "@/components/KeepCard";
+import { keptCard } from "@/lib/policy";
+import { cardCookieMaxAge } from "@/lib/session-flag";
 import { recordVisit } from "@/lib/visits";
 
 export const metadata: Metadata = { title: "My twin matches", robots: NOINDEX };
@@ -83,13 +86,15 @@ async function Matches() {
   }
 
   recordVisit(user.id);
-  const [candidates, mine, stats, hiddenPeople, notify] = await Promise.all([
+  const [candidates, mine, stats, hiddenPeople, notify, kept] = await Promise.all([
     findCandidates(user),
     getProfiles(user.id),
     getMatchStats(),
     getHidden(user.id),
     getNotify(user.id),
+    keptCard(user.id),
   ]);
+  const cookieAge = cardCookieMaxAge(user.policy);
   const perfect = candidates.filter((c) => c.result.perfect);
   const twins = candidates.filter((c) => c.result.strong && !c.result.perfect);
   const possible = candidates.filter((c) => !c.result.strong);
@@ -156,7 +161,7 @@ async function Matches() {
           ? fmt(t.matches.comeBackBodyCount, { n: stats.waiting.toLocaleString() })
           : t.matches.comeBackBody}
       </p>
-      <NotifyBox current={notify?.email ?? null} once={notify?.source === "contact_once"} />
+      <NotifyBox current={notify?.email ?? null} once={notify?.source === "contact_once"} policy={user.policy} news={notify?.news ?? false} />
       <p className="mt-3 max-w-xl text-sm text-muted">
         {t.matches.comeBackLinkHint} {t.matches.privateBody}
       </p>
@@ -168,11 +173,12 @@ async function Matches() {
 
   return (
     <div className="flex flex-col">
-      <HasCardFlag />
-      <PartnerFlag eligible={partnerOk} />
+      <HasCardFlag maxAge={cookieAge} />
+      <PartnerFlag eligible={partnerOk} maxAge={cookieAge} />
       {candidates.length === 0 ? (
         <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-6 pt-8 sm:px-5 sm:pt-12">
           <SaveLinkBanner path={`/r/${user.token}`} />
+          <KeepCard policy={user.policy} />
           <section className="rounded-2xl bg-gradient-to-br from-[#3b1d6e] via-[#7b2ff7] to-[#c23cc9] p-6 sm:p-8">
             <p aria-hidden className="text-4xl">✓</p>
             <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">{t.matches.savedTitle}</h1>
@@ -229,6 +235,7 @@ async function Matches() {
             </div>
           </header>
           <div className="mx-auto w-full max-w-5xl space-y-8 px-4 sm:px-10">
+            <KeepCard policy={user.policy} />
             <Spotlight t={t} c={best} />
             {musicNudge}
             <p className="rounded-lg border border-white/10 px-4 py-3 text-sm text-muted">
@@ -302,6 +309,15 @@ async function Matches() {
           {t.matches.edit}
         </Link>
         <Link href="/delete" className="rounded hover:text-danger">{t.matches.delete}</Link>
+        {/* Taking "Keep looking for my twin" back is as easy as giving it (GDPR Art. 7(3)). */}
+        {kept && (
+          <form action={goBackTo60} className="w-full text-xs sm:ml-auto sm:w-auto">
+            {t.keep.keptLine} ·{" "}
+            <button className={`rounded underline ${kept.old ? "hover:text-danger" : "hover:text-white"}`}>
+              {kept.old ? t.keep.goBackOld : t.keep.goBack}
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

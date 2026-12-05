@@ -61,4 +61,8 @@ export type Submission = {
    * and leaving it out (an older form) changes nothing.
    */
   notifyEmail?: string | null;
+  /** The privacy policy version the form showed (lib/policy.ts). Only for a new card; missing means 1. */
+  policy?: number;
+  /** Audio Twin news emails, to the match-email address. v2 cards only; leaving it out changes nothing. */
+  news?: boolean;
 };

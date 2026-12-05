@@ -6,7 +6,8 @@ import { SESSION_COOKIE, SESSION_FLAG_COOKIE, atLimit, currentUser, forgetCandid
 import { hashIp, ipBucket } from "@/lib/ip";
 import { increment } from "@/lib/analytics";
 import { normalizeCampaign } from "@/lib/campaigns";
-import { CARD_COOKIE_MAX_AGE } from "@/lib/session-flag";
+import { cardCookieMaxAge } from "@/lib/session-flag";
+import { deleteExpiredCards, policyFromForm, setNews, type Policy } from "@/lib/policy";
 import {
   ageOk,
   SUBMIT_KEY,
@@ -20,7 +21,6 @@ import {
 import { optInLimited, saveNotifyEmail } from "@/lib/notify";
 import type { Submission } from "@/lib/types";
 
-export const RETENTION_DAYS = 60;
 // New cards per network per minute. Loose enough for a group signing up on the same wifi or a
 // carrier that puts many phones behind one address; it only stops floods from one machine.
 export const SUBMIT_LIMIT = 20;
@@ -83,6 +83,10 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | S
   const submitKey = typeof input?.submitKey === "string" && SUBMIT_KEY.test(input.submitKey) ? input.submitKey : null;
   // undefined (an older form that doesn't know the field) leaves match emails as they are.
   const notifyEmail = input?.notifyEmail === undefined ? undefined : cleanEmail(input.notifyEmail);
+  // The privacy policy the form showed. Only used for a new card: an existing card keeps its own.
+  const formPolicy = policyFromForm(input?.policy);
+  // undefined (an older form) leaves news emails as they are.
+  const news = input?.news === undefined ? undefined : input.news === true;
 
   const existing = await currentUser();
   const store = await cookies();
@@ -115,11 +119,12 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | S
   // People with a session already update their card through it, so only new cards use the key.
   const keyHash = !existing && submitKey ? hashToken(submitKey) : null;
 
-  await sql`DELETE FROM users WHERE created_at < now() - make_interval(days => ${RETENTION_DAYS})`;
+  await deleteExpiredCards(sql);
   await sql`DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'`;
 
   if (Date.now() > deadline) throw new SaveTimeout();
   let savedId: string | undefined;
+  let savedPolicy: Policy = formPolicy;
   let notifyLimited = false;
   try {
     await sql.begin(async (tx) => {
@@ -132,33 +137,38 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | S
       // from a match email (the sessions table), which isn't users.token_hash. If the card was deleted
       // meanwhile, this updates nothing and the insert below makes a new one, as it always has.
       const [updated] = existing
-        ? await tx<{ id: string; inserted: boolean }[]>`
-            UPDATE users SET alias = ${alias}, contact = ${contact}, is_adult = ${isAdult}
+        ? await tx<{ id: string; inserted: boolean; policy: Policy }[]>`
+            UPDATE users SET alias = ${alias}, contact = ${contact}, is_adult = ${isAdult}, last_seen_at = now()
             WHERE id = ${existing.id}
-            RETURNING id, false AS inserted`
+            RETURNING id, false AS inserted, policy`
         : [];
       // A concurrent retry waits here on the first try's row and, once that commits, updates it.
-      const [{ id, inserted }] = updated
+      // A retry that lands on its first try's card keeps that card's policy (set by the first insert).
+      const [{ id, inserted, policy }] = updated
         ? [updated]
         : keyHash
-        ? await tx<{ id: string; inserted: boolean }[]>`
-            INSERT INTO users (token_hash, alias, contact, is_adult, campaign, submit_key_hash)
-            VALUES (${hashToken(token)}, ${alias}, ${contact}, ${isAdult}, ${campaign}, ${keyHash})
+        ? await tx<{ id: string; inserted: boolean; policy: Policy }[]>`
+            INSERT INTO users (token_hash, alias, contact, is_adult, campaign, submit_key_hash, policy, last_seen_at)
+            VALUES (${hashToken(token)}, ${alias}, ${contact}, ${isAdult}, ${campaign}, ${keyHash}, ${formPolicy}, now())
             ON CONFLICT (submit_key_hash) DO UPDATE
               SET token_hash = EXCLUDED.token_hash, alias = EXCLUDED.alias, contact = EXCLUDED.contact,
-                  is_adult = EXCLUDED.is_adult
-            RETURNING id, (xmax = 0) AS inserted`
-        : await tx<{ id: string; inserted: boolean }[]>`
-            INSERT INTO users (token_hash, alias, contact, is_adult, campaign)
-            VALUES (${hashToken(token)}, ${alias}, ${contact}, ${isAdult}, ${campaign})
+                  is_adult = EXCLUDED.is_adult, last_seen_at = now()
+            RETURNING id, (xmax = 0) AS inserted, policy`
+        : await tx<{ id: string; inserted: boolean; policy: Policy }[]>`
+            INSERT INTO users (token_hash, alias, contact, is_adult, campaign, policy, last_seen_at)
+            VALUES (${hashToken(token)}, ${alias}, ${contact}, ${isAdult}, ${campaign}, ${formPolicy}, now())
             ON CONFLICT (token_hash) DO UPDATE
-              SET alias = EXCLUDED.alias, contact = EXCLUDED.contact, is_adult = EXCLUDED.is_adult
-            RETURNING id, (xmax = 0) AS inserted`;
+              SET alias = EXCLUDED.alias, contact = EXCLUDED.contact, is_adult = EXCLUDED.is_adult, last_seen_at = now()
+            RETURNING id, (xmax = 0) AS inserted, policy`;
       savedId = id;
+      savedPolicy = policy;
       // A new or changed address counts toward its network's daily limit. Over it, the card is still
       // saved, with match emails left as they were.
       notifyLimited = !!notifyEmail && (await optInLimited(tx, id, notifyEmail, bucket));
       if (notifyEmail !== undefined && !notifyLimited) await saveNotifyEmail(tx, id, notifyEmail, campaign);
+      // News emails go to the match-email address, so they're on only alongside it (and only on v2,
+      // which setNews checks). Turning match emails off turns news off too.
+      if (!notifyLimited && (news !== undefined || notifyEmail === null)) await setNews(tx, id, !!news && !!notifyEmail);
 
       for (const [kind, p] of [["twin", twin], ["me", me]] as const) {
         const { city, ...rest } = p;
@@ -198,14 +208,14 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | S
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    maxAge: CARD_COOKIE_MAX_AGE,
+    maxAge: cardCookieMaxAge(savedPolicy),
     path: "/",
   });
   // Readable by the page (unlike the session itself), so the static /find knows to load the saved card.
   store.set(SESSION_FLAG_COOKIE, "1", {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    maxAge: CARD_COOKIE_MAX_AGE,
+    maxAge: cardCookieMaxAge(savedPolicy),
     path: "/",
   });
   if (notifyLimited) {

@@ -20,8 +20,10 @@ export const OLD_ADULT_FLAG = "twin_adult";
  */
 export const LEGACY_CHECKED = "twin_legacy_checked";
 
+const DAY = 60 * 60 * 24;
 /**
- * How long the sign-in cookie and the flags about a card last, in seconds: as long as the card itself
- * (cards are deleted 60 days after they're made), so no cookie outlives what it points to.
+ * How long the sign-in cookie and the flags about a card last, in seconds, by the card's privacy policy
+ * (users.policy, see lib/policy.ts). v1: as long as the card itself can live (60 days after it's made),
+ * so no cookie outlives what it points to. v2: a year from the last sign-in or save.
  */
-export const CARD_COOKIE_MAX_AGE = 60 * 60 * 24 * 60;
+export const cardCookieMaxAge = (policy: 1 | 2) => (policy === 2 ? 365 * DAY : 60 * DAY);

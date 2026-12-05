@@ -24,7 +24,7 @@ const { matchEmail } = await import("../src/lib/email-template.ts");
 const args = process.argv.slice(2);
 const to = args.find((a) => !a.startsWith("--"));
 if (!to || !process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
-  console.error('Usage: RESEND_API_KEY=... EMAIL_FROM="Audio Twin <matches@your-domain>" node db/send-test-email.mjs you@example.com [--once] [--perfect] [--unconfirmed]');
+  console.error('Usage: RESEND_API_KEY=... EMAIL_FROM="Audio Twin <matches@your-domain>" node db/send-test-email.mjs you@example.com [--once] [--perfect] [--unconfirmed] [--v1]');
   process.exit(1);
 }
 
@@ -37,6 +37,7 @@ const email = matchEmail({
   unconfirmed: args.includes("--unconfirmed"),
   signInUrl: `${origin}/r/test-link-does-nothing`,
   stopUrl: `${origin}/u/test-link-does-nothing`,
+  policy: args.includes("--v1") ? 1 : 2,
 });
 
 const res = await fetch("https://api.resend.com/emails", {

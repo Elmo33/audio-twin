@@ -23,6 +23,8 @@ export default async function setup() {
     CREATE INDEX IF NOT EXISTS profiles_artist_b_idx ON profiles (artist_key(artist_b)) INCLUDE (user_id, artist_b) WHERE kind = 'twin'`;
   await db`CREATE INDEX IF NOT EXISTS rate_limits_window_idx ON rate_limits (window_start)`;
   await db`CREATE INDEX IF NOT EXISTS confirmations_to_idx ON confirmations (to_user)`;
+  await db`CREATE INDEX IF NOT EXISTS users_v1_created_idx ON users (created_at) WHERE policy = 1`;
+  await db`CREATE INDEX IF NOT EXISTS users_v2_seen_idx ON users (coalesce(last_seen_at, created_at)) WHERE policy = 2`;
   await db.end();
 }
 

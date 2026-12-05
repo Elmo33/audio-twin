@@ -14,7 +14,7 @@ function intro(origin: string): string[] {
     "- No Spotify login. People copy the clues from their twin's card (city, age, star sign, listening time, join date, the \"How you're connected\" and \"From your twin's library\" screens) and add a few things about themselves.",
     "- Screenshots of the Wrapped screens can fill the form in. They're read on the person's device and never uploaded or stored.",
     "- Twins find each other only once both have added their cards. Contact details stay hidden until both confirm the match, and contact exchange is 18+ only.",
-    "- Everything people submit is deleted after 60 days, or right away when they delete it.",
+    "- People can delete everything they submitted right away, and cards are deleted automatically once they're no longer used.",
     "",
   ];
 }

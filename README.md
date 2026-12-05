@@ -43,8 +43,24 @@ See [DESIGN.md](DESIGN.md) for the original design notes.
 - A private link (`/r/<token>`) restores the session on another device.
 - Values of a candidate's fields are shown only where they match yours, so nobody can fish for answers.
 - New submissions are rate-limited per IP (the IP is stored hashed).
-- All data is deleted automatically after 60 days. Users can delete their data at any time.
+- Users can delete their data at any time. Cards are deleted automatically by the privacy policy they were made under (see below).
 - Screenshots are never stored, only the typed fields.
+
+## Privacy policy versions
+
+Each card records the policy it was made under in `users.policy` (`web/src/lib/policy.ts`):
+
+- **v1**, cards made before the 5 Dec 2026 update ([/privacy/v1](https://www.audiotwinapp.com/privacy/v1)): everything is deleted 60 days after the card was made.
+- **v2**, newer cards ([/privacy](https://www.audiotwinapp.com/privacy)): kept while used, deleted 24 months after the last visit or save (`users.last_seen_at`).
+
+A v1 card moves to v2 only when its owner taps "Keep looking for my twin" on the matches page, which writes a `keep_card` row in `consents`. "Go back to 60 days" takes it back (and deletes the card if it's already past 60 days). The form sends the version it showed, so a page loaded before a policy change saves under the old one.
+
+Rules for anything new built on the data:
+
+- Matching works across both versions: both policies cover it.
+- A v2-only use (analytics, exports, news emails, training on answers) may only touch a row if **every** card it refers to is v2. Read from the `v2.*` views in `db/schema.sql`, which apply that rule, with the read-only role from `db/analyst-role.sql`, never with the app's database user.
+- Rows shared by two cards (confirmations, pairs, dismissals) are deleted with either card, so nothing about a v1 person outlives its 60 days through someone else's history.
+- Retention runs in `purgeExpired` (`web/src/lib/retention.ts`): one indexed delete per version. Once no v1 cards are left, the v1 delete and its index can go.
 
 ## Stack
 
@@ -176,7 +192,7 @@ PRs welcome. Open an issue first for anything bigger than a small fix, so we can
 
 1. Fork, branch off `main`, and follow [Running locally](#running-locally).
 2. Before opening the PR, run `npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` in `web/`.
-3. Keep it privacy-first: no new personal data, trackers or third-party scripts without discussing it in an issue.
+3. Keep it privacy-first: no new personal data, trackers or third-party scripts without discussing it in an issue and updating the privacy policy.
 4. Sign the [Contributor License Agreement](CLA.md). A bot asks you on your first PR: reply with the sentence it gives you. You keep the copyright to your work; the agreement lets the project keep using it if it ever changes license or moves into a company.
 
 Found a security problem? Don't open a public issue. Use GitHub's private vulnerability reporting on the repo instead.

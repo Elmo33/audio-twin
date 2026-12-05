@@ -56,7 +56,8 @@ export default function Terms() {
 
       <Section title="Changes and contact">
         <p>
-          We may update these terms. The date at the top shows the latest version. Questions:{" "}
+          We may update these terms, and change or stop any part of the site. The date at the top shows the latest
+          version. If running Audio Twin is transferred to someone else, these terms go with it. Questions:{" "}
           <a href={CONTACT_URL}>{CONTACT}</a>.
         </p>
       </Section>

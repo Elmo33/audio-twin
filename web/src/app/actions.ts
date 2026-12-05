@@ -11,6 +11,8 @@ import { confirmPair, dismissPair, undismissPair, type ConfirmKind } from "@/lib
 import { optInLimited, saveNotifyEmail } from "@/lib/notify";
 import { clientNetwork } from "@/lib/submit";
 import { cleanEmail } from "@/lib/validate";
+import { goBackTo60Days, keepCard, setNews, type Policy } from "@/lib/policy";
+import { cardCookieMaxAge } from "@/lib/session-flag";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -72,6 +74,17 @@ export type NotifyState = { error?: "invalid" | "failed" | "limited" } | null;
 export async function setMatchEmails(_prev: NotifyState, form: FormData): Promise<NotifyState> {
   const user = await currentUser();
   if (!user) return { error: "failed" };
+  // Only the news emails (v2 cards), from the box once match emails are on.
+  if (form.get("newsOnly") === "1") {
+    try {
+      await setNews(sql, user.id, user.policy === 2 && form.get("news") === "1");
+    } catch (err) {
+      console.error("saving news emails failed", err);
+      return { error: "failed" };
+    }
+    refresh();
+    return null;
+  }
   const stop = form.get("stop") === "1";
   const email = stop ? null : cleanEmail(form.get("email"));
   if (!stop && !email) return { error: "invalid" };
@@ -83,6 +96,8 @@ export async function setMatchEmails(_prev: NotifyState, form: FormData): Promis
     const limited = await sql.begin(async (tx) => {
       if (email && (await optInLimited(tx, user.id, email, network))) return true;
       await saveNotifyEmail(tx, user.id, email, campaign);
+      // News emails (v2 cards only) ride on the same address; saveNotifyEmail stops them with it.
+      if (email && user.policy === 2) await setNews(tx, user.id, form.get("news") === "1");
       return false;
     });
     if (limited) {
@@ -125,6 +140,52 @@ export async function shareStory(otherId: string, _prev: StoryState, form: FormD
     return { error: "failed" };
   }
   return { saved: email };
+}
+
+/** Re-sets the sign-in cookies for how long the card's policy allows (lib/policy.ts). */
+async function resetSessionAge(token: string, policy: Policy) {
+  const store = await cookies();
+  const secure = process.env.NODE_ENV === "production";
+  const maxAge = cardCookieMaxAge(policy);
+  store.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", secure, maxAge, path: "/" });
+  store.set(SESSION_FLAG_COOKIE, "1", { sameSite: "lax", secure, maxAge, path: "/" });
+}
+
+export type KeepState = { kept?: boolean; error?: "failed" } | null;
+
+/** "Keep looking for my twin": moves a card made under the 60-day policy to the current one. */
+export async function keepMyCard(): Promise<KeepState> {
+  const user = await currentUser();
+  if (!user) return { error: "failed" };
+  try {
+    if (user.policy === 1) await keepCard(user.id);
+  } catch (err) {
+    console.error("keeping card failed", err);
+    return { error: "failed" };
+  }
+  await resetSessionAge(user.token, 2);
+  refresh();
+  return { kept: true };
+}
+
+/**
+ * "Go back to 60 days" (and the Undo right after keeping): takes back keepMyCard. A card already
+ * older than 60 days is deleted, as the 60-day policy promises, and the browser signed out.
+ */
+export async function goBackTo60() {
+  const user = await currentUser();
+  if (!user) return;
+  const result = await goBackTo60Days(user.id);
+  if (result === "deleted") {
+    const store = await cookies();
+    store.delete(SESSION_COOKIE);
+    store.delete(SESSION_FLAG_COOKIE);
+    store.delete(PARTNER_FLAG);
+    store.delete(OLD_ADULT_FLAG);
+    redirect("/");
+  }
+  if (result === "v1") await resetSessionAge(user.token, 1);
+  refresh();
 }
 
 export async function deleteMe() {

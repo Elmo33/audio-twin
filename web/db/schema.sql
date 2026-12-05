@@ -307,3 +307,54 @@ CREATE TABLE IF NOT EXISTS visits (
   PRIMARY KEY (user_id, day)
 );
 CREATE INDEX IF NOT EXISTS visits_day_idx ON visits (day);
+
+-- Which privacy policy a card was made under (src/lib/policy.ts). 1 = the original policy: everything
+-- deleted 60 days after the card was made. 2 = cards made after the policy update, or v1 cards whose
+-- owner tapped "Keep looking for my twin" (a keep_card row in consents): kept while used, deleted after
+-- 24 months without a visit. Only submit.ts (new cards) and keepCard/goBackTo60Days write it.
+-- ADD COLUMN with a constant default doesn't rewrite the table, so this is instant on a full users.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'policy') THEN
+    ALTER TABLE users ADD COLUMN policy smallint NOT NULL DEFAULT 1 CHECK (policy IN (1, 2));
+  END IF;
+  -- The last day this card's owner opened their matches or saved their card. Only v2 retention reads it.
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'last_seen_at') THEN
+    ALTER TABLE users ADD COLUMN last_seen_at timestamptz;
+  END IF;
+END $$;
+
+-- Choices a person made that need their consent, with when and under which policy version. Kept so
+-- it can be shown who agreed to what. withdrawn_at is set when they take it back; the row stays as
+-- the record until the card goes. kind: keep_card (a v1 card moved to v2), news (Audio Twin news
+-- emails, to the match-email address).
+CREATE TABLE IF NOT EXISTS consents (
+  user_id       uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind          text NOT NULL CHECK (kind IN ('keep_card', 'news')),
+  policy        smallint NOT NULL,
+  granted_at    timestamptz NOT NULL DEFAULT now(),
+  withdrawn_at  timestamptz,
+  PRIMARY KEY (user_id, kind)
+);
+
+-- Read-only views of v2 data for analytics and exports (db/analyst-role.sql gives a role access to
+-- these and nothing else). A row shows up only if every card it refers to is v2, so nothing about a
+-- v1 person can reach a v2-only use, even through someone else's history.
+CREATE SCHEMA IF NOT EXISTS v2;
+CREATE OR REPLACE VIEW v2.users WITH (security_barrier) AS
+  SELECT id, alias, is_adult, campaign, created_at, last_seen_at FROM users WHERE policy = 2;
+CREATE OR REPLACE VIEW v2.profiles WITH (security_barrier) AS
+  SELECT p.* FROM profiles p JOIN users u ON u.id = p.user_id AND u.policy = 2;
+CREATE OR REPLACE VIEW v2.visits WITH (security_barrier) AS
+  SELECT v.* FROM visits v JOIN users u ON u.id = v.user_id AND u.policy = 2;
+CREATE OR REPLACE VIEW v2.dismissals WITH (security_barrier) AS
+  SELECT d.* FROM dismissals d
+  JOIN users a ON a.id = d.from_user AND a.policy = 2
+  JOIN users b ON b.id = d.to_user AND b.policy = 2;
+CREATE OR REPLACE VIEW v2.confirmations WITH (security_barrier) AS
+  SELECT c.* FROM confirmations c
+  JOIN users a ON a.id = c.from_user AND a.policy = 2
+  JOIN users b ON b.id = c.to_user AND b.policy = 2;
+CREATE OR REPLACE VIEW v2.confirmed_pairs WITH (security_barrier) AS
+  SELECT c.* FROM confirmed_pairs c
+  JOIN users a ON a.id = c.user_a AND a.policy = 2
+  JOIN users b ON b.id = c.user_b AND b.policy = 2;

@@ -30,7 +30,18 @@ const readLimited = () => {
  * On the matches page: turn match emails on, or see where they go and stop them. `current` is the
  * saved address, and `once` is set when it came from the one-off email rather than the person.
  */
-export function NotifyBox({ current, once }: { current: string | null; once: boolean }) {
+export function NotifyBox({
+  current,
+  once,
+  policy,
+  news,
+}: {
+  current: string | null;
+  once: boolean;
+  /** the card's privacy policy (lib/policy.ts): v2 gets the news emails tick and the v2 wording */
+  policy: 1 | 2;
+  news: boolean;
+}) {
   const [state, run, pending] = useActionState<NotifyState, FormData>(setMatchEmails, null);
   const limitedOnSave = useSyncExternalStore(subscribe, readLimited, () => false);
   const n = t.notify;
@@ -59,6 +70,16 @@ export function NotifyBox({ current, once }: { current: string | null; once: boo
             {pending ? n.saving : n.stop}
           </button>
         </form>
+        {policy === 2 && (
+          <form action={action} className="mt-3 text-sm text-muted">
+            <input type="hidden" name="newsOnly" value="1" />
+            <input type="hidden" name="news" value={news ? "0" : "1"} />
+            {news ? n.newsOn : n.newsLabel} ·{" "}
+            <button className="rounded font-bold underline hover:text-white" disabled={pending}>
+              {news ? n.newsTurnOff : n.newsTurnOn}
+            </button>
+          </form>
+        )}
         {error && <p role="alert" className="mt-2 text-sm text-[#ff8a8a]">{error}</p>}
       </div>
     );
@@ -67,7 +88,9 @@ export function NotifyBox({ current, once }: { current: string | null; once: boo
   return (
     <div className="mt-4 rounded-lg bg-black/25 p-4">
       <h3 className="font-bold">{n.boxTitle}</h3>
-      <p className="mt-1 text-sm text-muted">{once && current ? fmt(n.boxOnce, { email: current }) : n.boxBody}</p>
+      <p className="mt-1 text-sm text-muted">
+        {once && current ? fmt(n.boxOnce, { email: current }) : policy === 2 ? n.boxBodyV2 : n.boxBody}
+      </p>
       <form action={action} className="mt-3 flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="notify-email">
           {n.email}
@@ -86,6 +109,15 @@ export function NotifyBox({ current, once }: { current: string | null; once: boo
         <button className="btn-primary whitespace-nowrap" disabled={pending}>
           {pending ? n.saving : once ? n.turnOn : n.save}
         </button>
+        {policy === 2 && (
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-muted sm:order-last sm:basis-full">
+            <input type="checkbox" name="news" value="1" defaultChecked={news} className="mt-1 h-4 w-4 shrink-0 accent-[#1ed760]" />
+            <span>
+              {n.newsLabel}
+              <span className="block text-xs">{n.newsHint}</span>
+            </span>
+          </label>
+        )}
       </form>
       {error && <p role="alert" className="mt-2 text-sm text-[#ff8a8a]">{error}</p>}
     </div>

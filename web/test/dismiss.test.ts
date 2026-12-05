@@ -21,7 +21,7 @@ async function makeUser(twin: Fields, me: Fields): Promise<User> {
     { ...blank, user_id: id, kind: "twin", city_id: 995002, ...twin },
     { ...blank, user_id: id, kind: "me", city_id: 995001, ...me },
   ])}`;
-  return { id, alias: "dismiss-test", contact: null, is_adult: false, token };
+  return { id, alias: "dismiss-test", contact: null, is_adult: false, policy: 1 as const, token };
 }
 
 // Each card describes the other, and they share a genre: perfect twins.

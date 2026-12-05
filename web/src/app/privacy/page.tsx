@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CONTROLLER, LegalPage, PRIVACY_CONTACT_URL, PRIVACY_EMAIL, Section } from "@/components/Legal";
+import { CONTROLLER, LEGAL_UPDATED, LegalPage, PRIVACY_CONTACT_URL, PRIVACY_EMAIL, Section } from "@/components/Legal";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -13,6 +13,10 @@ const mail = <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>;
 export default function Privacy() {
   return (
     <LegalPage title="Privacy Policy">
+      <p className="rounded-lg border border-white/10 px-4 py-3 text-sm text-muted">
+        Made your card before {LEGAL_UPDATED}? It follows the <Link href="/privacy/v1">previous version</Link>, unless
+        you chose &ldquo;Keep looking for my twin&rdquo; on your matches page.
+      </p>
       <Section title="Who runs this">
         <p>
           Audio Twin is a free, non-commercial hobby project run by {CONTROLLER}, who is responsible for your data
@@ -37,15 +41,14 @@ export default function Privacy() {
           </li>
           <li>
             <b>Your answers on matches:</b> who you said is your twin or audio cousin, and who you said isn&apos;t
-            your twin. Someone you say no to isn&apos;t told. We use the no&apos;s only in total, to check how well
-            matching works.
+            your twin. Someone you say no to isn&apos;t told. We use these answers, the no&apos;s included, to improve
+            matching.
           </li>
           <li>
             <b>Match emails (optional):</b> if you ask for them, an email address we use only to tell you when someone
             says you&apos;re their twin or audio cousin, or when we find a twin whose card and yours match both
             ways, plus when we last emailed you and which twins we&apos;ve told you about. It&apos;s kept apart from your
-            contact details and never shown to anyone. We send at most one email a day and 3 in all. Each email has a
-            link to stop them, and its sign-in button works for 7 days. So nobody can sign someone else up, an address
+            contact details and never shown to anyone. We keep these emails rare. Each email has a link to stop them, and its sign-in button works for 7 days. So nobody can sign someone else up, an address
             gets only one email until someone opens that email&apos;s button. For that we keep a one-way hash of the
             address, with when it got its first email and when it was confirmed. Unlike the rest, the hash isn&apos;t
             deleted with your card, so a deleted card can&apos;t be used to email that address again. Early on, a small number of people who had
@@ -53,13 +56,25 @@ export default function Privacy() {
             have removed those addresses from the email list.
           </li>
           <li>
+            <b>Audio Twin news (optional):</b> if you also tick it, we use your match-email address to tell you when
+            Audio Twin adds new ways to meet people, a few times a year at most. It stops when you turn it off or stop
+            match emails.
+          </li>
+          <li>
+            <b>Your choices:</b> when you turned on something that needs your consent (news emails, or keeping a
+            card made under the previous version), and when you turned it off, as a record of what you agreed to.
+            Deleted with your card.
+          </li>
+          <li>
             <b>Story sign-ups (optional, 18+):</b> if you and your twin have both confirmed and you tell us you&apos;re
             up for sharing your story, the email you leave for that and which match it&apos;s about. We use it only
             to get in touch about featuring your story, and nothing is posted without your OK.
           </li>
           <li>
-            <b>When you check your matches:</b> the days you opened your matches, and whether you came from a match
-            email. We use this only in total, to count how many people come back. It&apos;s deleted with your card.
+            <b>When you use your card:</b> the days you opened your matches, whether you came from a match email, and
+            when you last opened your matches or saved your card. We use this to know when a card is no longer used
+            (see <a href="#how-long">How long we keep it</a>) and to understand how people use Audio Twin and improve
+            it. It&apos;s deleted with your card.
           </li>
           <li>
             <b>Missing city reports:</b> if you tell us a town is missing from the search, we keep the town, country and
@@ -87,20 +102,22 @@ export default function Privacy() {
         <p>
           We don&apos;t ask for a Spotify login, we never store screenshots (the screenshot reader runs on your device),
           and we don&apos;t sell data. We may show a clearly labeled partner box; clicking it opens the partner&apos;s
-          page, and we never share anything about you with partners. We only count clicks in total.
+          page. We don&apos;t share your personal data with partners unless you ask us to (for example, by choosing
+          to connect with a partner&apos;s app). We only count partner-box clicks in total.
         </p>
       </Section>
 
       <Section title="Cookies">
         <ul>
           <li>
-            <b>Sign-in</b> (<code>twin_token</code>, 60 days): keeps you signed in to your card.
+            <b>Sign-in</b> (<code>twin_token</code>, 1 year from when you last signed in or saved your card): keeps you
+            signed in to your card.
           </li>
           <li>
-            <b>Has a card</b> (60 days): tells the pages that you have a saved card, so they load it.
+            <b>Has a card</b> (1 year): tells the pages that you have a saved card, so they load it.
           </li>
           <li>
-            <b>Partner box</b> (60 days): remembers whether your card is old enough to see the partner box.
+            <b>Partner box</b> (1 year): remembers whether your card is old enough to see the partner box.
           </li>
           <li>
             <b>Old address check</b> (1 year): remembers that we already looked for a card you saved on our old web
@@ -126,7 +143,12 @@ export default function Privacy() {
             when it matches theirs, and delete it with your card.
           </li>
           <li>
-            Match emails and story sign-ups: your consent (Art. 6(1)(a)). You can withdraw it any time, with the link in
+            Improving matching from your answers, and understanding how the site is used: our legitimate interest in
+            making Audio Twin work better (Art. 6(1)(f)). You can object at any time.
+          </li>
+          <li>
+            Match emails, Audio Twin news and story sign-ups, and keeping a card made under the previous version: your
+            consent (Art. 6(1)(a)). You can withdraw it any time, with the link in
             each email or on your matches page.
           </li>
           <li>
@@ -145,9 +167,9 @@ export default function Privacy() {
           </li>
           <li>Contact details are shown only after you and the other person both confirm the match and are both 18+.</li>
           <li>
-            Service providers that run the site for us: Vercel (hosting and Web Analytics, Frankfurt region), Neon
-            (database, Frankfurt region) and Resend (sending match emails and receiving mail to {PRIVACY_EMAIL}). They
-            may involve transfers outside the EU under standard contractual clauses.
+            Service providers that run the site for us: Vercel (hosting and Web Analytics), Neon (database) and Resend
+            (sending emails and receiving mail to {PRIVACY_EMAIL}). Your data is stored in the EU. Providers may
+            involve transfers outside it, under standard contractual clauses or an adequacy decision.
           </li>
           <li>
             Donations go through GitHub Sponsors, Ko-fi or PayPal, under their own privacy policies. We never see your
@@ -156,20 +178,35 @@ export default function Privacy() {
         </ul>
       </Section>
 
-      <Section title="How long we keep it">
+      <Section title="If Audio Twin changes hands">
         <p>
-          Everything you submit is deleted automatically 60 days after you create it, or straight away when you delete
-          it yourself. The one exception is the hash of a match-email address (see above): it&apos;s deleted 60 days
-          after we make it, even if you delete your card sooner. Problem reports are deleted after 60 days, and the link to your card goes as soon as you delete
-          your card. IP hashes are kept for up to 1 day. Missing-city reports have nothing that identifies you and are
-          kept until the town is added. Database backups can hold deleted data for up to 1 more day.
+          If Audio Twin, or running it, is transferred to someone else (for example a company), your data may pass to
+          them so they can keep running it under this policy. We&apos;ll tell you on the site beforehand, and you can
+          delete your data before it moves. That isn&apos;t selling your data.
+        </p>
+      </Section>
+
+      <Section title="How long we keep it" id="how-long">
+        <p>
+          Your card and everything that goes with it are kept while you use Audio Twin. They&apos;re deleted
+          automatically 24 months after you last opened your matches or saved your card, or straight away when you
+          delete them yourself. Your twin&apos;s card is deleted with yours. The hash of a match-email address (see
+          above) is deleted 60 days after we make it, even if you delete your card sooner. Problem reports are deleted
+          after 60 days, and the link to your card goes as soon as you delete your card. IP hashes are kept for up to 1
+          day. Missing-city reports have nothing that identifies you and are kept until the town is added. Database
+          backups can hold deleted data for up to 1 more day.
+        </p>
+        <p>
+          Statistics that can&apos;t identify anyone, such as how many cards were made or the most-matched genres by
+          city, may be kept and published after your data is deleted.
         </p>
       </Section>
 
       <Section title="Your rights">
         <p>
           You can view and edit your answers any time, and delete everything from <Link href="/matches">My matches</Link>{" "}
-          by choosing Delete my data and confirming on the next page. You can also ask us for access, a copy of your
+          by choosing Delete my data and confirming on the next page. If you kept a card made under the previous version,
+          the line next to Delete my data takes that back. You can also ask us for access, a copy of your
           data, correction or deletion, object to what we do based on legitimate interest, or withdraw consent, by
           writing to {mail} or using the <a href={PRIVACY_CONTACT_URL}>Report a problem</a> form. We answer within a
           month. Don&apos;t post personal details in GitHub issues: they are public. You have the right to complain to
@@ -181,12 +218,21 @@ export default function Privacy() {
         <p>
           If someone has your Spotify Audio Twin card, they may have typed what it shows about you (city, age, star sign,
           music) into Audio Twin to look for you. We never get your name or Spotify account, and the card is deleted
-          after 60 days. If you think a card describes you and want it removed, write to {mail}.
+          with the card of the person who added it, at the latest 24 months after they last used Audio Twin. If you
+          think a card describes you and want it removed, write to {mail}.
         </p>
       </Section>
 
       <Section title="Age">
         <p>Audio Twin is for people aged 18 and over, the same as Spotify&apos;s Audio Twin feature.</p>
+      </Section>
+
+      <Section title="Changes to this policy">
+        <p>
+          If we change this policy in a way that matters, we&apos;ll say so on the site, and by email if you have
+          match emails on, before it applies, and ask for your consent where the law requires. Earlier versions stay
+          online, like the <Link href="/privacy/v1">previous version</Link>.
+        </p>
       </Section>
     </LegalPage>
   );
