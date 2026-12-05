@@ -24,6 +24,7 @@ import { ageOk } from "@/lib/validate";
 import { getNotify } from "@/lib/notify";
 import { NotifyBox } from "@/components/NotifyBox";
 import { showAgain } from "../actions";
+import { recordVisit } from "@/lib/visits";
 
 export const metadata: Metadata = { title: "My twin matches", robots: NOINDEX };
 
@@ -81,6 +82,7 @@ async function Matches() {
     );
   }
 
+  recordVisit(user.id);
   const [candidates, mine, stats, hiddenPeople, notify] = await Promise.all([
     findCandidates(user),
     getProfiles(user.id),

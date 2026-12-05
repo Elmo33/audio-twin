@@ -296,3 +296,14 @@ CREATE TABLE IF NOT EXISTS proof_stats (
   stats        jsonb NOT NULL,
   computed_at  timestamptz NOT NULL DEFAULT now()
 );
+
+-- Which days each person opened their matches (lib/visits.ts), one row per card per UTC day, to count
+-- how many come back (db/returns.mjs). via = 'email' when that day's visit came through a match email's
+-- button, else 'site'. Only ever counted in total. Deleted with the card.
+CREATE TABLE IF NOT EXISTS visits (
+  user_id  uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day      date NOT NULL,
+  via      text NOT NULL DEFAULT 'site',
+  PRIMARY KEY (user_id, day)
+);
+CREATE INDEX IF NOT EXISTS visits_day_idx ON visits (day);

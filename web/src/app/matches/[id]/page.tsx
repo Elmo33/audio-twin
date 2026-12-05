@@ -14,6 +14,7 @@ import { birthdayOff, byDot, matchDots, type Direction, type FieldResult } from 
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
 import { ThanksLine } from "@/components/SupportCard";
+import { recordVisit } from "@/lib/visits";
 
 export const metadata: Metadata = { title: "Match", robots: NOINDEX };
 
@@ -33,6 +34,7 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await currentUser();
   if (!user) notFound();
+  recordVisit(user.id);
 
   const candidate = (await findCandidates(user)).find((c) => c.id === id);
   if (!candidate) notFound();
