@@ -34,7 +34,7 @@ export type Candidate = {
 const PROFILE_COLS = sql`
   p.age, p.star_sign, p.listens, p.joined_month, p.joined_year,
   p.artist_a, p.artist_b, p.genre, p.song, p.song_artist, p.play_threshold,
-  p.shared_artists, p.listening_age,
+  p.shared_artists, p.shared_songs, p.listening_age,
   p.gifted_song, p.gifted_artist, p.gifted_plays,
   CASE WHEN c.id IS NULL THEN NULL
        ELSE json_build_object('id', c.id, 'name', c.name, 'country', c.country, 'region', (SELECT region FROM city_regions r WHERE r.id = c.id)) END AS city

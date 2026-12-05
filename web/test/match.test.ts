@@ -323,3 +323,15 @@ describe("match dots", () => {
     expect(dotsOf(both).about.slice(0, 4)).toEqual(["ok", "ok", "ok", "ok"]);
   });
 });
+
+describe("shared top songs", () => {
+  it("counts like the shared-artist count: agrees, disagrees, or is skipped when blank", () => {
+    const card = { age: 24, star_sign: "Leo", shared_songs: 13 };
+    const field = (b: Partial<Profile>) =>
+      scoreMatch(profile(card), profile({}), profile(b), profile({}), null, null).connection.find((f) => f.key === "shared_songs");
+    expect(field({ shared_songs: 13 })?.ok).toBe(true);
+    expect(field({ shared_songs: 12 })?.ok).toBe(false);
+    expect(field({})).toBeUndefined();
+  });
+});
+

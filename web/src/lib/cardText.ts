@@ -56,9 +56,13 @@ export function ocrLines(blocks: OcrBlock[] | null | undefined): OcrLine[] {
 // "Early September" / "morning 2011". Allow up to two foreign words inside a value.
 const gapped = (phrase: string) => phrase.toLowerCase().split(" ").join(" (?:\\S+ ){0,2}");
 
-// The profile heading, "Your audio twin is close to". Not just "close to", so a now-playing "Close to
-// Me" isn't taken for it; "is" is optional because OCR can merge it into "twins".
-const HEADING = /twin\s*i?s\s*close\s*to/i;
+// The profile heading: "Your audio twin is close to" in the story, "My Audio Twin / Located close to:"
+// on the image "Share this story" makes. Not just "close to", so a now-playing "Close to Me" isn't
+// taken for it; "is" is optional because OCR can merge it into "twins".
+const HEADING = /twin\s*i?s\s*close\s*to|located\s*close\s*to/i;
+
+// "How you're connected" in the story, "How We're Connected" on the shared image.
+const CONNECTED = /how (?:you|we)'?re connected/i;
 
 /** The line where the heading's "close to" is; the heading can wrap onto two lines. */
 const headingAt = (lines: string[]) =>
@@ -84,7 +88,7 @@ export function parseCardText(text: string, sized?: OcrLine[]): CardRead {
 
   const heading = headingAt(lines);
   if (heading >= 0) return { screen: "profile", ...parseProfile(lines.slice(heading)) };
-  if (/hop from|how you'?re connected/i.test(flat)) return { screen: "connection", city: null, fields: parseConnection(flat) };
+  if (/(?:hop|jump) from/i.test(flat) || CONNECTED.test(flat)) return { screen: "connection", city: null, fields: parseConnection(flat) };
   if (/twin'?s library|played it \d/i.test(flat)) {
     return { screen: "library", city: null, fields: parseLibrary(lines, sized) };
   }
@@ -137,12 +141,18 @@ function findAge(lines: string[]): number | null {
 
 /** `lines` starts at the heading's "close to"; the name can wrap and ends where the "Age" label starts. */
 function findCity(lines: string[]): CardRead["city"] {
-  const parts = [lines[0].replace(/^.*close\s*to/i, "").trim()];
+  const parts = [lines[0].replace(/^.*close\s*to\s*:?/i, "").trim()];
   for (const line of lines.slice(1, 3)) {
     if (/\bage\b/i.test(line)) break;
     parts.push(line);
   }
-  const raw = parts.join(" ").replace(/[;:]/g, ",").replace(/[^\p{L}\p{M}\s,.'-]/gu, "").replace(/\s+/g, " ").trim();
+  const raw = parts
+    .join(" ")
+    .replace(/[;:]/g, ",")
+    .replace(/[^\p{L}\p{M}\s,.'-]/gu, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s,.]+/, "")
+    .trim();
   if (!raw) return null;
   const comma = raw.lastIndexOf(",");
   const name = (comma < 0 ? raw : raw.slice(0, comma)).trim();
@@ -153,35 +163,48 @@ function findCity(lines: string[]): CardRead["city"] {
 /**
  * The connection screen is one sentence built from parts, e.g. "You two hop from Moriarty to Miracle
  * Musical without missing a beat. Your listening ages are both in the 30s. And you share French
- * Indie Pop as a top genre." The song and shared-artists phrasings follow the site's own hints.
+ * Indie Pop as a top genre." After the artist hop it names exactly two of: listening age, top genre,
+ * top artists in common, top songs in common, a song you both played. The phrasings are from real
+ * screenshots, in both the story ("You two hop from…") and the shared image ("We both jump from…").
  */
 function parseConnection(text: string): CardRead["fields"] {
   // The now-playing bar sits above the heading: start below it, so a song like "Share the Land"
   // can't open the genre match.
-  const heading = text.search(/how you'?re connected/i);
+  const heading = text.search(CONNECTED);
   const flat = heading >= 0 ? text.slice(heading) : text;
   const fields: CardRead["fields"] = {};
-  // Ends at "without missing a beat", else at a sentence end: a period inside a name ("Mr. Oizo")
-  // isn't one when "without" follows.
+  // "You two hop from" in the story, "We both jump from" on the shared image. Ends at "without
+  // missing a beat", else at a sentence end: a period inside a name ("Mr. Oizo") isn't one when
+  // "without" follows.
   const hop =
-    flat.match(/hop from (.+?) to (.{1,80}?) without\b/i) ?? flat.match(/[Hh]op from (.+?) to (.+?)[.!](?=\s+[A-Z]|\s*$)/);
+    flat.match(/(?:hop|jump) from (.+?) to (.{1,80}?) without\b/i) ??
+    flat.match(/(?:[Hh]op|[Jj]ump) from (.+?) to (.+?)[.!](?=\s+[A-Z]|\s*$)/);
   if (hop) {
     fields.artist_a = hop[1].trim();
     fields.artist_b = hop[2].trim();
   }
   const age = flat.match(/both in (?:the|their) (\d0s)\b/i)?.[1];
   if (age && (LISTENING_AGES as readonly string[]).includes(age)) fields.listening_age = age;
-  const genre = flat.match(/share (.+?) as (?:a|your) top genre/i)?.[1];
+  // "You share Dance Pop as a top genre" / "We both have Trap Soul as a top genre". No period inside,
+  // so "share 13 top songs. … as a top genre" can't run across two sentences.
+  const genre = flat.match(/(?:share|both have) ([^.!]+?) as (?:a|your|our) top genre/i)?.[1];
   if (genre) fields.genre = genre.trim();
-  // Split at the last " by ", so a title like "Stand by Me" stays whole.
-  const song = flat.match(/played (.+) by (.+?) more than ([\d,]+) times/i);
+  // "You each played S by X more than N times", or exactly "… N times" on some cards. Split at the
+  // last " by ", so a title like "Stand by Me" stays whole.
+  const song = flat.match(/played (.+) by (.+?) (?:more than |over )?([\d,]+) times/i);
   if (song) {
     fields.song = song[1].trim();
     fields.song_artist = song[2].trim();
     fields.play_threshold = count(song[3]);
   }
-  const shared = flat.match(/(\d+) of (?:your|our) top artists/i)?.[1];
-  if (shared) fields.shared_artists = Number(shared);
+  // "5 of your top artists are the same", "18 of our top artists …", "you overlap with 12 top
+  // artists", "We overlap with 25 of the same top artists". The same shapes for top songs.
+  const shared = (what: string) =>
+    flat.match(new RegExp(`(\\d+) of (?:your|our|the same) top ${what}|overlap with (\\d+) (?:of the same )?top ${what}|share (\\d+) (?:of the same )?top ${what}`, "i"));
+  const artists = shared("artists");
+  if (artists) fields.shared_artists = Number(artists[1] ?? artists[2] ?? artists[3]);
+  const songs = shared("songs");
+  if (songs) fields.shared_songs = Number(songs[1] ?? songs[2] ?? songs[3]);
   return fields;
 }
 

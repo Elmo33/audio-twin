@@ -112,7 +112,7 @@ async function Matches() {
   const twinCard = pickTwinCard(mine?.twin);
   // No music field on my own card: a twin match can then only come through the artist hop (see
   // MUSIC_FIELDS in match.ts), so point back to the form. Not shown once any of them is filled in.
-  const noMusic = !!mine && !mine.twin.genre && !mine.twin.song && mine.twin.shared_artists == null;
+  const noMusic = !!mine && !mine.twin.genre && !mine.twin.song && mine.twin.shared_artists == null && mine.twin.shared_songs == null;
   const musicNudge = noMusic && (
     <section className="rounded-xl border border-[#facc15]/50 bg-[#facc15]/10 p-5 sm:p-6">
       <h2 className="text-lg font-bold">{t.matches.musicNudgeTitle}</h2>
