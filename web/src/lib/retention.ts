@@ -8,7 +8,7 @@ import { RETENTION_DAYS } from "./submit";
 export const RATE_LIMIT_RETENTION_HOURS = 24;
 
 /**
- * Deletes everything past the retention the privacy policy promises. Run by the stats cron every 10
+ * Deletes everything past the retention the privacy policy promises. Run by the stats cron every 30
  * minutes, so the promise holds on quiet days too. Submitting a card and sending a report still clear
  * their own tables as well. Each step is its own statement: one failing doesn't stop the rest.
  */

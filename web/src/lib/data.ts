@@ -135,7 +135,10 @@ export async function getProfiles(userId: string): Promise<{ twin: Profile; me: 
 // (forgetCandidates). Deleted cards are filtered out on every read instead (see findCandidates).
 const CANDIDATES_TAG = "candidates";
 const candidatesTag = (userId: string) => `candidates:${userId}`;
-const CANDIDATES_LIFE = { stale: 60, revalidate: 600, expire: 3600 };
+// 30 minutes: each recompute sends up to 2 × KEEP_PER_RANKING full cards out of the database, the
+// biggest share of its transfer out once launch traffic settled. New cards now arrive at around a
+// thousand an hour, so a list half an hour old misses little.
+const CANDIDATES_LIFE = { stale: 60, revalidate: 1800, expire: 7200 };
 
 /** After a person saves their card: their own list is recomputed on the next read. */
 export function forgetCandidates(userId: string) {
@@ -154,8 +157,8 @@ export function refreshCandidates(userId: string) {
 /**
  * The cached list, minus anyone who deleted their card since it was cached. Deletions used to drop
  * every cached list instead, but they come every few seconds at launch traffic, which kept the cache
- * empty and re-ran the search on nearly every page view. Checking up to 2 × KEEP_PER_RANKING ids
- * against the users primary key costs a few kilobytes.
+ * empty and re-ran the search on nearly every page view. The check runs on every page view, so only
+ * the deleted ids come back (usually none), not every id that's still there.
  */
 export async function findCandidates(user: User): Promise<Candidate[]> {
   return withoutDeleted(await candidatesFor(user.id));
@@ -163,10 +166,12 @@ export async function findCandidates(user: User): Promise<Candidate[]> {
 
 export async function withoutDeleted(list: Candidate[]): Promise<Candidate[]> {
   if (list.length === 0) return list;
-  const live = await sql<{ id: string }[]>`SELECT id FROM users WHERE id IN ${sql(list.map((c) => c.id))}`;
-  if (live.length === list.length) return list;
-  const ids = new Set(live.map((r) => r.id));
-  return list.filter((c) => ids.has(c.id));
+  const gone = await sql<{ id: string }[]>`
+    SELECT x.id FROM unnest(${list.map((c) => c.id)}::uuid[]) AS x(id)
+    WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = x.id)`;
+  if (gone.length === 0) return list;
+  const ids = new Set(gone.map((r) => r.id));
+  return list.filter((c) => !ids.has(c.id));
 }
 
 async function candidatesFor(userId: string): Promise<Candidate[]> {
