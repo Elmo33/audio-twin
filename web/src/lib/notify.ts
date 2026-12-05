@@ -43,6 +43,8 @@ type Db = postgres.Sql | postgres.TransactionSql;
 /** Turns match emails on (or changes the address) for a card, or off with null. */
 export async function saveNotifyEmail(db: Db, userId: string, email: string | null, campaign: string) {
   if (email == null) {
+    // News emails go to this address too (lib/policy.ts), so they stop with it.
+    await db`UPDATE consents SET withdrawn_at = now() WHERE user_id = ${userId} AND kind = 'news' AND withdrawn_at IS NULL`;
     const removed = await db`DELETE FROM notify_emails WHERE user_id = ${userId} RETURNING 1`;
     if (removed.length) await increment(db, "notify_stopped", campaign);
     return;
@@ -70,8 +72,10 @@ export async function optInLimited(db: Db, userId: string, email: string, networ
 }
 
 export async function getNotify(userId: string) {
-  const [row] = await sql<{ email: string; source: "opt_in" | "contact_once" }[]>`
-    SELECT email, source FROM notify_emails WHERE user_id = ${userId}`;
+  const [row] = await sql<{ email: string; source: "opt_in" | "contact_once"; news: boolean }[]>`
+    SELECT n.email, n.source,
+      EXISTS (SELECT 1 FROM consents c WHERE c.user_id = n.user_id AND c.kind = 'news' AND c.withdrawn_at IS NULL) AS news
+    FROM notify_emails n WHERE n.user_id = ${userId}`;
   return row ?? null;
 }
 
@@ -165,8 +169,8 @@ export async function runNotify(send: Sender, limit: number) {
   for (const c of claimed) {
     const links = newEmailLinks();
     try {
-      const [info] = await sql<{ campaign: string; twins: number; cousins: number }[]>`
-        SELECT u.campaign,
+      const [info] = await sql<{ campaign: string; policy: 1 | 2; twins: number; cousins: number }[]>`
+        SELECT u.campaign, u.policy,
           (SELECT count(*)::int FROM (${waitingOn(sql`u.id`, sql`AND c.kind = 'twin'`)}) w) AS twins,
           (SELECT count(*)::int FROM (${waitingOn(sql`u.id`, sql`AND c.kind = 'cousin'`)}) w) AS cousins
         FROM users u WHERE u.id = ${c.user_id}`;
@@ -188,6 +192,7 @@ export async function runNotify(send: Sender, limit: number) {
           unconfirmed: !c.confirmed,
           signInUrl: `${PUBLIC_ORIGIN}/r/${links.signIn}`,
           stopUrl: unsubscribeUrl,
+          policy: info.policy,
         }),
       });
       result.sent++;
@@ -254,7 +259,7 @@ export async function runPerfect(send: Sender, limit: number, pairs: PerfectPair
     if (!c) continue;
     const links = newEmailLinks();
     try {
-      const [info] = await sql<{ campaign: string }[]>`SELECT campaign FROM users WHERE id = ${c.user_id}`;
+      const [info] = await sql<{ campaign: string; policy: 1 | 2 }[]>`SELECT campaign, policy FROM users WHERE id = ${c.user_id}`;
       if (!info) {
         await unmarkFirst(c);
         continue;
@@ -272,6 +277,7 @@ export async function runPerfect(send: Sender, limit: number, pairs: PerfectPair
           unconfirmed: !c.confirmed,
           signInUrl: `${PUBLIC_ORIGIN}/r/${links.signIn}`,
           stopUrl: unsubscribeUrl,
+          policy: info.policy,
         }),
       });
       await sql`INSERT INTO perfect_notified (user_id, other_id) VALUES (${c.user_id}, ${d.other_id}) ON CONFLICT DO NOTHING`;
@@ -386,6 +392,11 @@ export async function stopByToken(token: string) {
       DELETE FROM notify_emails n USING owner o
       WHERE n.user_id = o.user_id
       RETURNING n.user_id
+    ),
+    -- News emails go to the same address, so stopping match emails stops those too (lib/policy.ts).
+    news AS (
+      UPDATE consents c SET withdrawn_at = now() FROM owner o
+      WHERE c.user_id = o.user_id AND c.kind = 'news' AND c.withdrawn_at IS NULL
     )
     SELECT u.campaign FROM gone JOIN users u ON u.id = gone.user_id`;
   if (row) await increment(sql, "notify_stopped", row.campaign).catch(() => {});

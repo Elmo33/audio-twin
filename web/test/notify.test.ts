@@ -345,7 +345,7 @@ describe("match emails", () => {
   it("greets without the card's nickname, and escapes what it puts in", async () => {
     const e = matchEmail({
       twins: 2, cousins: 1, once: false, perfect: false, unconfirmed: false,
-      signInUrl: "https://s/r/t?a=1&b=<2>", stopUrl: "https://s/u/t",
+      signInUrl: "https://s/r/t?a=1&b=<2>", stopUrl: "https://s/u/t", policy: 1,
     });
     expect(e.subject).toBe("2 people think you could be their audio twin 🎧");
     expect(e.text).toMatch(/^Hi there, 2 people/);

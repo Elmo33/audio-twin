@@ -65,6 +65,7 @@ async function onNewHost(req: NextRequest) {
 
   const token = await redeemHandoff(code);
   const res = redirect(matches);
-  if (token) setSessionCookies(res, token);
+  const user = token ? await userForToken(token) : null;
+  if (token && user) setSessionCookies(res, token, user.policy);
   return res;
 }

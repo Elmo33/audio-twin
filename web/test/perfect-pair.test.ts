@@ -21,7 +21,7 @@ async function makeUser(twinCity: number, meCity: number, twin: Fields, me: Fiel
     { ...blank, user_id: id, kind: "twin", city_id: twinCity, ...twin },
     { ...blank, user_id: id, kind: "me", city_id: meCity, ...me },
   ])}`;
-  return { id, alias: "perfect-test", contact: null, is_adult: false, token };
+  return { id, alias: "perfect-test", contact: null, is_adult: false, policy: 1 as const, token };
 }
 
 // A's card describes B and B's card describes A; both cards share the connection screen.

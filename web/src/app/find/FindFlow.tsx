@@ -9,6 +9,7 @@ import { ScreenshotFill, useScreenshotFill } from "@/components/ScreenshotFill";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { DRAFT_VERSION, parseDraft, type Draft } from "@/lib/draft";
 import { RETRY_AFTER_SECONDS, jitter, retryAfterSeconds } from "@/lib/retry";
+import { CURRENT_POLICY } from "@/lib/policy-version";
 import { LISTENING_AGES, LISTEN_TIMES, STAR_SIGNS, emptyProfile, type Profile, type Submission } from "@/lib/types";
 import { ME_MIN, TWIN_REQUIRED, ageOk, cleanEmail, meFilledCount, type SubmitError } from "@/lib/validate";
 
@@ -80,6 +81,10 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
   // Match emails: separate from the contact, which only a confirmed twin sees. Open to everyone 18+.
   const [notify, setNotify] = useState(!!initial?.notifyEmail);
   const [notifyEmail, setNotifyEmail] = useState(initial?.notifyEmail ?? "");
+  // The privacy policy this card follows: its own when editing, the current one for a new card. Only
+  // v2 cards get news emails (lib/policy.ts), and the match-email wording follows the card's policy.
+  const cardPolicy = initial?.policy === 2 || !initial ? CURRENT_POLICY : 1;
+  const [news, setNews] = useState(initial?.news ?? false);
   // -1 is the intro; editing an existing card skips it
   const [step, setStep] = useState(initial ? 0 : -1);
   const [musicPrompt, setMusicPrompt] = useState(false);
@@ -337,9 +342,9 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
               className="mt-1 h-4 w-4 shrink-0 accent-[#1ed760]"
             />
             <span className="text-sm">
-              {t.notify.formLabel}
+              {cardPolicy === 2 ? t.notify.formLabelV2 : t.notify.formLabel}
               <span className="ml-1 text-white/70">({t.find.optional})</span>
-              <span className="mt-1 block text-white/70">{t.notify.formHint}</span>
+              <span className="mt-1 block text-white/70">{cardPolicy === 2 ? t.notify.formHintV2 : t.notify.formHint}</span>
             </span>
           </label>
           {notify && (
@@ -354,6 +359,21 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
                 onChange={(e) => setNotifyEmail(e.target.value)}
               />
             </Field>
+          )}
+          {notify && cardPolicy === 2 && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-md bg-black/30 p-3">
+              <input
+                type="checkbox"
+                checked={news}
+                onChange={(e) => setNews(e.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-[#1ed760]"
+              />
+              <span className="text-sm">
+                {t.notify.newsLabel}
+                <span className="ml-1 text-white/70">({t.find.optional})</span>
+                <span className="mt-1 block text-white/70">{t.notify.newsHint}</span>
+              </span>
+            </label>
           )}
           <label className="flex cursor-pointer items-start gap-3 rounded-md bg-black/30 p-3">
             <input
@@ -450,6 +470,9 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
         const notifyField = notify ? notifyEmail : initial?.notifyEmail ? null : undefined;
         const body: Submission = {
           twin, me, alias, contact: contact || null, isAdult, consent, submitKey: key, notifyEmail: notifyField,
+          // A new card is saved under the policy this page showed; v1 cards keep theirs (the server checks).
+          policy: cardPolicy,
+          ...(cardPolicy === 2 ? { news: notify && news } : {}),
           campaign: new URLSearchParams(location.search).get("ref"),
         };
         const res = await fetch("/api/submit", {

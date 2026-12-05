@@ -18,8 +18,9 @@ export async function GET() {
     if (!user || !profiles) return Response.json(null, { headers: NO_STORE });
     // The one-off email (source contact_once) isn't something they ticked, so the box starts unticked.
     const notifyEmail = notify?.source === "opt_in" ? notify.email : null;
+    const news = !!notifyEmail && !!notify?.news;
     return Response.json(
-      { ...profiles, alias: user.alias, contact: user.contact, isAdult: user.is_adult, notifyEmail },
+      { ...profiles, alias: user.alias, contact: user.contact, isAdult: user.is_adult, notifyEmail, policy: user.policy, news },
       { headers: NO_STORE },
     );
   } catch (err) {
