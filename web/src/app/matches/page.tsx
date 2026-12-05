@@ -17,7 +17,7 @@ import { SaveLinkBanner } from "@/components/SaveLinkBanner";
 import { ShareSearch } from "@/components/ShareSearch";
 import { SupportCard } from "@/components/SupportCard";
 import { pickTwinCard } from "@/lib/share";
-import { currentUser, findCandidates, getProfiles, hiddenForAge, type Candidate } from "@/lib/data";
+import { currentUser, findCandidates, getProfiles, hiddenForAge, waitingOnMe, type Candidate } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { getHidden } from "@/lib/pairs";
 import { ageOk } from "@/lib/validate";
@@ -86,13 +86,14 @@ async function Matches() {
   }
 
   recordVisit(user.id);
-  const [candidates, mine, stats, hiddenPeople, notify, kept] = await Promise.all([
+  const [candidates, mine, stats, hiddenPeople, notify, kept, waiting] = await Promise.all([
     findCandidates(user),
     getProfiles(user.id),
     getMatchStats(),
     getHidden(user.id),
     getNotify(user.id),
     keptCard(user.id),
+    waitingOnMe(user),
   ]);
   const cookieAge = cardCookieMaxAge(user.policy);
   const perfect = candidates.filter((c) => c.result.perfect);
@@ -127,6 +128,35 @@ async function Matches() {
   // 18+ only (ticked 18+, or own age 18 or more).
   const partnerOk = partnerAgeOk(user.is_adult, mine?.me.age);
   const partner = partnerOk && equalsOn() && <PartnerEquals />;
+
+  // People who said yes to this user and wait on their answer. A match email sends them here, and most
+  // of these picked them from their own list (one-way), so they may be in no section below: list them first.
+  const waitingList = waiting.length > 0 && (
+    <section className="rounded-xl border border-accent/40 bg-elevated p-5 sm:p-6">
+      <h2 className="text-lg font-bold">{t.matches.waitingTitle}</h2>
+      <p className="mt-1 max-w-2xl text-sm text-muted">{t.matches.waitingSub}</p>
+      <ul className="mt-3 divide-y divide-white/5">
+        {waiting.map((w) => (
+          <li key={w.id}>
+            <Link
+              href={`/matches/${w.id}`}
+              prefetch={false}
+              className="flex items-center justify-between gap-4 rounded py-3 hover:bg-white/5"
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <Avatar name={w.alias} size={40} />
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{w.alias}</span>
+                  <span className="block text-sm text-muted">{w.kind === "cousin" ? t.matches.waitingCousin : t.matches.waitingTwin}</span>
+                </span>
+              </span>
+              <span className="shrink-0 text-sm font-bold text-accent">{t.matches.waitingOpen} ›</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 
   // People this user said aren't their twin, with an undo. Folded away: it's a safety net, not a list.
   const hidden = hiddenPeople.length > 0 && (
@@ -183,6 +213,7 @@ async function Matches() {
         <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-6 pt-8 sm:px-5 sm:pt-12">
           <SaveLinkBanner path={`/r/${user.token}`} />
           <KeepCard policy={user.policy} />
+          {waitingList}
           <section className="rounded-2xl bg-gradient-to-br from-[#3b1d6e] via-[#7b2ff7] to-[#c23cc9] p-6 sm:p-8">
             <p aria-hidden className="text-4xl">✓</p>
             <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">{t.matches.savedTitle}</h1>
@@ -240,6 +271,7 @@ async function Matches() {
           </header>
           <div className="mx-auto w-full max-w-5xl space-y-8 px-4 sm:px-10">
             <KeepCard policy={user.policy} />
+            {waitingList}
             <Spotlight t={t} c={best} share={<ShareSearch twinCard={twinCard} variant="ghost" />} />
             {musicNudge}
             {/* A found twin's spotlight carries no share button, so it stays here for them. */}

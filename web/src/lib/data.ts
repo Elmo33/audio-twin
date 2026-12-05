@@ -8,6 +8,7 @@ import { RADIUS_KM, isPerfect, scoreMatch, type MatchResult } from "./match";
 import type { Profile } from "./types";
 import { MIN_AGE, ageOk } from "./validate";
 import type { Policy } from "./policy-version";
+import type { ConfirmKind } from "./pairs";
 
 export const SESSION_COOKIE = "twin_token";
 export { SESSION_FLAG as SESSION_FLAG_COOKIE } from "./session-flag";
@@ -387,6 +388,50 @@ export async function isPerfectMatch(user: User, otherId: string): Promise<boole
     console.error("perfect match check failed", err);
     return false;
   }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * People who said yes to this person (as twin or cousin) and are still waiting on their answer: the
+ * same people a match email counts (waitingOn in notify.ts), so the email's button always lands on a
+ * page that shows them. Matching is mostly one-way, so they're often not in this person's own list.
+ * Cards under the age minimum stay out, as in the search. Newest first.
+ */
+export async function waitingOnMe(user: User): Promise<{ id: string; alias: string; kind: ConfirmKind }[]> {
+  return sql<{ id: string; alias: string; kind: ConfirmKind }[]>`
+    SELECT u.id, u.alias, c.kind
+    FROM confirmations c JOIN users u ON u.id = c.from_user
+    WHERE c.to_user = ${user.id}
+      AND NOT EXISTS (SELECT 1 FROM confirmations r WHERE r.from_user = c.to_user AND r.to_user = c.from_user)
+      AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.from_user = c.to_user AND d.to_user = c.from_user)
+      AND NOT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = u.id AND p.age < ${MIN_AGE})
+    ORDER BY c.created_at DESC
+    LIMIT 50`;
+}
+
+/**
+ * One match for the match page: from this person's list, or, when they aren't in it, anyone who has
+ * said yes to them or been said yes to by them. Without that second case, someone who picked you
+ * from their own list (most matches are one-way) led to a 404, and so did the button in the email
+ * telling you about them. Scored from fresh data with scorePair. Null for anyone else, for someone
+ * this person hid, and for cards under the age minimum.
+ */
+export async function candidateFor(user: User, otherId: string): Promise<Candidate | null> {
+  if (!UUID.test(otherId) || otherId === user.id) return null;
+  const listed = (await findCandidates(user)).find((c) => c.id === otherId);
+  if (listed) return listed;
+  const [{ iConfirmed, theyConfirmed }, [hid], mine, theirs, other] = await Promise.all([
+    getConfirmations(user.id, otherId),
+    sql`SELECT 1 FROM dismissals WHERE from_user = ${user.id} AND to_user = ${otherId}`,
+    getProfiles(user.id),
+    getProfiles(otherId),
+    getUserById(otherId),
+  ]);
+  if (!(iConfirmed || theyConfirmed) || hid || !mine || !theirs || !other) return null;
+  if (hiddenForAge(mine) || hiddenForAge(theirs)) return null;
+  const result = await scorePair(user.id, otherId);
+  return result && { id: otherId, alias: other.alias, twin: theirs.twin, me: theirs.me, result };
 }
 
 /** Who has said yes to whom, and how: "twin" or "cousin" (see confirmPair). Null where nobody has. */
