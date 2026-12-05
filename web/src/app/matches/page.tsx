@@ -210,9 +210,11 @@ async function Matches() {
               {/* The best score leads, not the count: people come to find one twin, and a small list reads as an empty site. */}
               {/* Dots, not a percentage: three agreeing fields read as three green dots out of twelve, not 100%. */}
               {/* Count beside the dots, not under them: keeps the tile about as tall as the title next to it. */}
-              <div
-                className={`flex w-fit shrink-0 gap-4 rounded-xl bg-elevated p-4 shadow-2xl ring-2 ${
-                  best.result.strong ? "ring-accent" : "ring-white/15"
+              {/* Opens the match it scores, like the spotlight below does. */}
+              <Link
+                href={`/matches/${best.id}`}
+                className={`flex w-fit shrink-0 gap-4 rounded-xl bg-elevated p-4 shadow-2xl ring-2 transition hover:bg-white/10 ${
+                  best.result.strong ? "ring-accent" : "ring-white/15 hover:ring-white/40"
                 }`}
               >
                 <Dots dots={bestDots} size="lg" labelled stacked />
@@ -228,7 +230,7 @@ async function Matches() {
                     {t.matches.bestLabel}
                   </span>
                 </span>
-              </div>
+              </Link>
               <div className="min-w-0">
                 <h1 className="my-2 text-5xl font-black tracking-tight sm:text-7xl">{t.matches.title}</h1>
                 <p className="text-sm text-muted">
