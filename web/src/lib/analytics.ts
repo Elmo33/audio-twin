@@ -26,6 +26,8 @@ export const EVENTS = [
   "match_dismissed",
   // a click on the Equals partner box (src/lib/partners.ts); nothing about the visitor goes to Equals
   "partner_equals_click",
+  // a click on the 1soul partner line (src/lib/partners.ts); nothing about the visitor goes to 1soul
+  "partner_1soul_click",
   // a click on the "share your story" banner shown after both confirmed (src/components/ShareStory.tsx)
   "story_instagram_click",
   "story_x_click",
@@ -42,7 +44,7 @@ export const EVENTS = [
 export type AnalyticsEvent = (typeof EVENTS)[number];
 
 /** Events the browser may report. Submissions and confirmations are counted server-side only. */
-export const CLIENT_EVENTS = ["share_native", "share_copy", "share_download", "partner_equals_click", "story_instagram_click", "story_x_click"] as const;
+export const CLIENT_EVENTS = ["share_native", "share_copy", "share_download", "partner_equals_click", "partner_1soul_click", "story_instagram_click", "story_x_click"] as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[number];
 
 export const isClientEvent = (v: unknown): v is ClientEvent => (CLIENT_EVENTS as readonly unknown[]).includes(v);

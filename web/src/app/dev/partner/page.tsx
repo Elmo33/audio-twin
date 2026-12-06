@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PartnerEquals } from "@/components/PartnerEquals";
+import { Partner1soul } from "@/components/Partner1soul";
 
 export const metadata: Metadata = { title: "Partner box preview", robots: { index: false } };
 
@@ -19,6 +20,10 @@ export default function PartnerPreview() {
       <div className="max-w-xl space-y-3">
         <h2 className="text-lg font-bold">Matches page width (no matches yet)</h2>
         <PartnerEquals />
+      </div>
+      <div className="max-w-xl space-y-3">
+        <h2 className="text-lg font-bold">1soul line (bottom of the matches page)</h2>
+        <Partner1soul />
       </div>
     </div>
   );

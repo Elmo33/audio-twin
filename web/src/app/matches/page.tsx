@@ -13,7 +13,8 @@ import { HasCardFlag } from "@/components/HasCardFlag";
 import { LegacyCardHop } from "@/components/LegacyCardHop";
 import { PartnerFlag } from "@/components/PartnerFlag";
 import { PartnerEquals } from "@/components/PartnerEquals";
-import { equalsOn, partnerAgeOk } from "@/lib/partners";
+import { Partner1soul } from "@/components/Partner1soul";
+import { equalsOn, onesoulOn, partnerAgeOk } from "@/lib/partners";
 import { SaveLinkBanner } from "@/components/SaveLinkBanner";
 import { ShareSearch } from "@/components/ShareSearch";
 import { SupportCard } from "@/components/SupportCard";
@@ -129,6 +130,8 @@ async function Matches() {
   // 18+ only (ticked 18+, or own age 18 or more).
   const partnerOk = partnerAgeOk(user.is_adult, mine?.me.age);
   const partner = partnerOk && equalsOn() && <PartnerEquals />;
+  // Last thing on the page, always below the Equals box (its position is part of that deal).
+  const partner1soul = partnerOk && onesoulOn() && <Partner1soul />;
 
   // People who said yes to this user and wait on their answer. A match email sends them here, and most
   // of these picked them from their own list (one-way), so they may be in no section below: list them first.
@@ -229,6 +232,7 @@ async function Matches() {
           {privateLink}
           {partner}
           <SupportCard twins={0} />
+          {partner1soul}
         </div>
       ) : (
         <>
@@ -346,6 +350,7 @@ async function Matches() {
                 </a>
               </p>
             )}
+            {partner1soul}
           </div>
         </>
       )}

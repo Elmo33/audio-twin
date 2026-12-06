@@ -605,6 +605,13 @@ const copy = {
     ctaBefore: "download",
     note: "Opens Equals in a new tab. We don't share anything about you with Equals.",
   },
+  // A no-money swap like Equals. No soulmate or match promises: we can't vouch for their matching.
+  partner1soul: {
+    label: "Partner · Audio Soul by 1soul",
+    title: "Want more music-taste matches?",
+    body: "Audio Soul is a separate app by 1soul, with its own sign-up. Nothing from your card goes with you.",
+    cta: "Open Audio Soul",
+  },
   share: {
     cta: "Share my twin search",
     title: "Share your twin search",
