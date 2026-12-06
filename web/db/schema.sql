@@ -248,6 +248,18 @@ CREATE TABLE IF NOT EXISTS perfect_notified (
 -- "We're up for sharing our story": a confirmed twin (18+) leaves an email so the site's owner can
 -- ask about featuring them. Given for that purpose only, never shown to anyone else, and deleted with
 -- either card. perfect = the pair matched both ways when they opted in. List with db/story-optins.mjs.
+-- The music check (lib/music-check.ts): the person a card describes picked, blind, its two artists
+-- and its gifted song from decoys. One try per card; deleted with either card.
+CREATE TABLE IF NOT EXISTS music_checks (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  card_user   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  artists_ok  boolean NOT NULL,
+  song_ok     boolean,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, card_user)
+);
+CREATE INDEX IF NOT EXISTS music_checks_card_idx ON music_checks (card_user);
+
 CREATE TABLE IF NOT EXISTS story_optins (
   user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   other_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

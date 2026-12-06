@@ -4,7 +4,11 @@ import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
-import { SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, findCandidates, isPerfectMatch, refreshCandidates } from "@/lib/data";
+import {
+  SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, findCandidates, getConfirmations, getProfiles, getUserById,
+  isPerfectMatch, refreshCandidates,
+} from "@/lib/data";
+import { buildCheck, grade, passed, saveCheck } from "@/lib/music-check";
 import { OLD_ADULT_FLAG, PARTNER_FLAG } from "@/lib/session-flag";
 import { increment, isClientEvent } from "@/lib/analytics";
 import { confirmPair, dismissPair, undismissPair, type ConfirmKind } from "@/lib/pairs";
@@ -41,6 +45,29 @@ async function confirmMatch(otherId: string, kind: ConfirmKind) {
   const perfect = kind === "twin" && (await isPerfectMatch(user, otherId));
   await confirmPair(user.id, otherId, row?.campaign ?? "direct", { kind, perfect });
   refresh();
+}
+
+export type MusicCheckState = { error?: "pick" | "closed" } | null;
+
+/**
+ * The music check (lib/music-check.ts): one try at picking, blind, the two artists and the gifted song
+ * on the other person's card. Only after saying "that's my twin", and only when both cards are v2.
+ */
+export async function submitMusicCheck(otherId: string, _prev: MusicCheckState, form: FormData): Promise<MusicCheckState> {
+  const user = await currentUser();
+  if (!user || user.id === otherId || !UUID.test(otherId)) return { error: "closed" };
+  const [other, theirs, { mine }] = await Promise.all([getUserById(otherId), getProfiles(otherId), getConfirmations(user.id, otherId)]);
+  if (user.policy !== 2 || other?.policy !== 2 || !theirs || mine !== "twin") return { error: "closed" };
+  const check = await buildCheck(otherId, user.id, theirs.twin);
+  if (!check) return { error: "closed" };
+  const song = form.get("song");
+  const result = grade(theirs.twin, check, form.getAll("artist").map(String), typeof song === "string" ? song : null);
+  if (!result) return { error: "pick" };
+  if (await saveCheck(user.id, otherId, result)) {
+    await increment(sql, passed(result) ? "music_check_passed" : "music_check_failed", await currentCampaign());
+  }
+  refresh();
+  return null;
 }
 
 /** "No, that's not my twin": hides them from my matches (they aren't told) and goes back to the list. */

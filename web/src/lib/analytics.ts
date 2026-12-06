@@ -38,6 +38,9 @@ export const EVENTS = [
   "notify_rate_limited",
   // "we're up for sharing our story" on a confirmed match (src/components/ShareStory.tsx)
   "story_optin",
+  // the music check (src/lib/music-check.ts): someone picked a card's artists and song blind, and got them right or not
+  "music_check_passed",
+  "music_check_failed",
 ] as const;
 export type AnalyticsEvent = (typeof EVENTS)[number];
 

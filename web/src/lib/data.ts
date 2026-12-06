@@ -468,8 +468,8 @@ export async function countWaiting(user: User): Promise<number> {
 }
 
 export async function getUserById(id: string) {
-  const [u] = await sql<{ id: string; alias: string; contact: string | null; is_adult: boolean }[]>`
-    SELECT id, alias, contact, is_adult FROM users WHERE id = ${id}`;
+  const [u] = await sql<{ id: string; alias: string; contact: string | null; is_adult: boolean; policy: Policy }[]>`
+    SELECT id, alias, contact, is_adult, policy FROM users WHERE id = ${id}`;
   return u ?? null;
 }
 
