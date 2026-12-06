@@ -3,12 +3,13 @@ import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import type postgres from "postgres";
 import { sql } from "./db";
-import { RADIUS_KM } from "./match";
+import { MADE_TOGETHER_SEC, RADIUS_KM } from "./match";
 import { longClient } from "./stats";
 
 /**
  * The home page's answer to "is it real?". Every twin card is compared with every listener it could
- * describe (same city, age and star sign), and we count how many things agree: those 3, plus
+ * describe (within RADIUS_KM of the card's city, age within a year, same star sign: the matcher's own
+ * rule), and we count how many things agree: those 3, plus
  * listening time, joined month and joined year (card vs. that person's own answers), and the artist
  * hop, shared song and genre on the two "How you're connected" screens (card vs. that person's own
  * twin card). 9 at most.
@@ -20,11 +21,8 @@ import { longClient } from "./stats";
  * A card only counts when its city is in another country than its owner's own: Spotify only pairs
  * people in different countries, so any other card can't be a real twin card.
  *
- * A pair whose two cards were saved within SAME_SESSION_MIN of each other doesn't count either: on
- * 6 Dec 2026, 6 of the 8 pairs at 9 had cards saved 3 to 36 minutes apart, far more than chance
- * allows for two strangers. Those are one person or two friends filling in both sides, or twins who
- * found each other elsewhere and signed up together: either way, not something the cards prove. At
- * the launch peak, two real twins would land this close by chance less than 1 time in 10.
+ * A pair whose two cards were saved within MADE_TOGETHER_SEC of each other doesn't count either
+ * (see match.ts): made together, not found.
  *
  * The control: the same check with every card's star sign flipped to the opposite one. Those pairs
  * only line up by coincidence, so they show what chance alone gets you. Pairs at 8 or 9 come from
@@ -59,11 +57,8 @@ export type ProofStats = {
 /** The top row of the home page: this many agreements or more. */
 export const PROOF_TOP = 9;
 
-/** Two cards saved this close together count as made together, not found (see above). */
-const SAME_SESSION_MIN = 60;
-
 /** Bump when what's counted changes, so stored numbers are recomputed within the hour of a deploy. */
-const PROOF_VERSION = 3;
+const PROOF_VERSION = 4;
 
 /** How long the proof query may run. The cron's function may run for 300 s. */
 export const PROOF_TIMEOUT_SEC = 240;
@@ -95,12 +90,25 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
       JOIN profiles own ON own.user_id = p.user_id AND own.kind = 'me'
       JOIN cities oc ON oc.id = own.city_id
       WHERE p.kind = 'twin' AND pc.country <> oc.country),
+    -- The matcher's own reach: anyone living within RADIUS_KM of the card's city ("close to"), age
+    -- within a year. Worked out once per card city, and only for cities where someone lives.
+    lived AS (SELECT DISTINCT city_id FROM profiles WHERE kind = 'me'),
+    near AS MATERIALIZED (
+      SELECT c.id AS card_city, n.id AS near_city
+      FROM (SELECT DISTINCT city_id FROM t) tc
+      JOIN cities c ON c.id = tc.city_id
+      JOIN cities n ON ST_DWithin(n.geog, c.geog, ${RADIUS_KM * 1000})
+      JOIN lived ON lived.city_id = n.id),
     cand AS (
-      SELECT false AS decoy, t.user_id AS a, m.user_id AS b FROM t JOIN profiles m
-        ON m.kind = 'me' AND m.city_id = t.city_id AND m.age = t.age AND m.star_sign = t.star_sign AND m.user_id <> t.user_id
+      SELECT false AS decoy, t.user_id AS a, m.user_id AS b
+      FROM t JOIN near ON near.card_city = t.city_id JOIN profiles m
+        ON m.kind = 'me' AND m.city_id = near.near_city AND m.age BETWEEN t.age - 1 AND t.age + 1
+        AND m.star_sign = t.star_sign AND m.user_id <> t.user_id
       UNION ALL
-      SELECT true, t.user_id, m.user_id FROM t JOIN profiles m
-        ON m.kind = 'me' AND m.city_id = t.city_id AND m.age = t.age AND m.star_sign = t.flipped AND m.user_id <> t.user_id),
+      SELECT true, t.user_id, m.user_id
+      FROM t JOIN near ON near.card_city = t.city_id JOIN profiles m
+        ON m.kind = 'me' AND m.city_id = near.near_city AND m.age BETWEEN t.age - 1 AND t.age + 1
+        AND m.star_sign = t.flipped AND m.user_id <> t.user_id),
     sc AS (
       SELECT c.decoy, c.a, c.b, 3
         + coalesce(ta.listens = mb.listens, false)::int
@@ -136,7 +144,7 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
         coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
         coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky
       FROM tagged tg JOIN users ux ON ux.id = tg.x JOIN users uy ON uy.id = tg.y
-      WHERE abs(extract(epoch FROM ux.created_at - uy.created_at)) >= ${SAME_SESSION_MIN * 60}),
+      WHERE abs(extract(epoch FROM ux.created_at - uy.created_at)) >= ${MADE_TOGETHER_SEC}),
     people AS (
       SELECT least(kx, ky), greatest(kx, ky), max(n) AS n, bool_or(mutual) AS mutual
       FROM keyed WHERE kx <> ky GROUP BY 1, 2),
@@ -151,7 +159,7 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
         coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
         coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky) k
       WHERE sc.decoy AND sc.n >= 8 AND k.kx <> k.ky
-        AND abs(extract(epoch FROM ux.created_at - uy.created_at)) >= ${SAME_SESSION_MIN * 60})
+        AND abs(extract(epoch FROM ux.created_at - uy.created_at)) >= ${MADE_TOGETHER_SEC})
     SELECT
       (SELECT count(*) FROM people WHERE n >= ${PROOF_TOP}) AS pairs9,
       (SELECT count(*) FROM people WHERE n = 8) AS pairs8,

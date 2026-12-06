@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "@/lib/db";
+import { dropOwnCountryCities, ownCountryCity } from "./own-country";
 import { scoreMatch, isPerfect } from "@/lib/match";
 import { getProfiles } from "@/lib/data";
 import { confirmPair } from "@/lib/pairs";
@@ -20,7 +21,7 @@ async function makeUser(twin: Fields, me: Fields, meCity = 994001): Promise<stri
   const blank = Object.fromEntries([...Object.keys(twin), ...Object.keys(me)].map((k) => [k, null]));
   await sql`INSERT INTO profiles ${sql([
     { ...blank, user_id: id, kind: "twin", city_id: 994002, ...twin },
-    { ...blank, user_id: id, kind: "me", city_id: meCity, ...me },
+    { ...blank, user_id: id, kind: "me", city_id: await ownCountryCity(sql, meCity), ...me },
   ])}`;
   return id;
 }
@@ -38,6 +39,7 @@ describe("perfect pairs across the site", () => {
   });
   afterAll(async () => {
     await sql`DELETE FROM users WHERE alias = 'stats-test'`;
+    await dropOwnCountryCities(sql);
     await sql`DELETE FROM cities WHERE id = ANY(${CITIES.map((c) => c.id)})`;
     await sql.end();
   });

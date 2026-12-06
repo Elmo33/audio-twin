@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { countCousinPairs, countNewCards, countPerfectPairs, countSearchers } from "./data";
 import postgres from "postgres";
 import { DB_OPTIONS, sql } from "./db";
-import { RADIUS_KM, isPerfect, scoreMatch } from "./match";
+import { MADE_TOGETHER_SEC, RADIUS_KM, isPerfect, scoreMatch } from "./match";
 import type { Profile } from "./types";
 
 export type MatchStats = {
@@ -49,7 +49,7 @@ const ARTIST = (col: string) => `
 export async function findPerfectPairs(
   db: postgres.Sql = sql,
   timeoutSec = 20,
-): Promise<{ a: string; b: string; aKey: string; bKey: string; met: boolean; twoWay: boolean }[]> {
+): Promise<{ a: string; b: string; aKey: string; bKey: string; met: boolean; twoWay: boolean; madeTogether: boolean }[]> {
   const rows = await db.begin(async (tx) => {
     await tx`SELECT set_config('statement_timeout', ${`${timeoutSec}s`}, true)`;
     return tx<
@@ -65,6 +65,7 @@ export async function findPerfectPairs(
         d_mine: number;
         d_theirs: number;
         met: boolean;
+        made_together: boolean;
       }[]
     >`
       WITH twin AS MATERIALIZED (
@@ -83,10 +84,14 @@ export async function findPerfectPairs(
         coalesce(lower(nullif(trim(ub.contact), '')), pr.b::text) AS b_key,
         jsonb_strip_nulls(to_jsonb(at) - 'user_id' - 'kind' - 'city_id') AS a_twin,
         jsonb_strip_nulls(to_jsonb(bt) - 'user_id' - 'kind' - 'city_id') AS b_twin,
-        jsonb_strip_nulls(to_jsonb(am) - 'user_id' - 'kind' - 'city_id') AS a_me,
-        jsonb_strip_nulls(to_jsonb(bm) - 'user_id' - 'kind' - 'city_id') AS b_me,
+        -- where each person lives, for Spotify's different-country rule in scoreMatch
+        jsonb_strip_nulls(to_jsonb(am) - 'user_id' - 'kind' - 'city_id')
+          || jsonb_build_object('city', jsonb_build_object('id', c_am.id, 'name', c_am.name, 'country', c_am.country)) AS a_me,
+        jsonb_strip_nulls(to_jsonb(bm) - 'user_id' - 'kind' - 'city_id')
+          || jsonb_build_object('city', jsonb_build_object('id', c_bm.id, 'name', c_bm.name, 'country', c_bm.country)) AS b_me,
         d.mine AS d_mine, d.theirs AS d_theirs,
-        EXISTS (SELECT 1 FROM confirmed_pairs cp WHERE cp.user_a = pr.a AND cp.user_b = pr.b) AS met
+        EXISTS (SELECT 1 FROM confirmed_pairs cp WHERE cp.user_a = pr.a AND cp.user_b = pr.b) AS met,
+        abs(extract(epoch FROM ua.created_at - ub.created_at)) < ${MADE_TOGETHER_SEC} AS made_together
       FROM pairs pr
       JOIN users ua ON ua.id = pr.a
       JOIN users ub ON ub.id = pr.b
@@ -114,7 +119,9 @@ export async function findPerfectPairs(
   return rows
     .map((r) => ({ r, result: scoreMatch(r.a_twin, r.a_me, r.b_twin, r.b_me, r.d_mine, r.d_theirs) }))
     .filter(({ result }) => isPerfect(result))
-    .map(({ r, result }) => ({ a: r.a, b: r.b, aKey: r.a_key, bKey: r.b_key, met: r.met, twoWay: result.perfect }));
+    .map(({ r, result }) => ({
+      a: r.a, b: r.b, aKey: r.a_key, bKey: r.b_key, met: r.met, twoWay: result.perfect, madeTogether: r.made_together,
+    }));
 }
 
 /**
@@ -142,7 +149,9 @@ export async function computeMatchStats(db: postgres.Sql = sql, timeoutSec = 20)
     countNewCards(),
     findPerfectPairs(db, timeoutSec),
   ]);
-  const pairs = pairsOfPeople(rawPairs);
+  // Public counts leave out pairs made together (MADE_TOGETHER_SEC in match.ts). The notify cron
+  // still emails them: they may be real twins who found each other elsewhere.
+  const pairs = pairsOfPeople(rawPairs.filter((p) => !p.madeTogether));
   return {
     searchers,
     met,

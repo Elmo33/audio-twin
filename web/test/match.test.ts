@@ -340,3 +340,28 @@ describe("shared top songs", () => {
   });
 });
 
+
+describe("Spotify's different-country rule", () => {
+  const vienna = { id: 1, name: "Vienna", country: "AT" };
+  const graz = { id: 2, name: "Graz", country: "AT" };
+  const lisbon = { id: 3, name: "Lisbon", country: "PT" };
+  const card = { city: vienna, age: 24, star_sign: "Leo", genre: "Indie pop" };
+  const them = profile({ city: vienna, age: 24, star_sign: "Leo" });
+
+  it("never calls two people in the same country twins", () => {
+    const r = scoreMatch(profile(card), profile({ city: graz }), profile({ genre: "indie pop" }), them, 0, null);
+    expect(r.way).toBe("mine");
+    expect(r.strong).toBe(false);
+    expect(r.perfect).toBe(false);
+  });
+
+  it("still finds twins across countries", () => {
+    const r = scoreMatch(profile(card), profile({ city: lisbon }), profile({ genre: "indie pop" }), them, 0, null);
+    expect(r.strong).toBe(true);
+  });
+
+  it("doesn't block anyone whose country is unknown", () => {
+    const r = scoreMatch(profile(card), profile({}), profile({ genre: "indie pop" }), them, 0, null);
+    expect(r.strong).toBe(true);
+  });
+});

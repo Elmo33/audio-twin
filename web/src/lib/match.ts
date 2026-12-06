@@ -84,7 +84,8 @@ export type MatchResult = {
   matched: number;
   /**
    * A twin match (shown to people as "Twin"): a card describes the other person, nothing that counts
-   * on the connection screen disagrees, and at least one music field (MUSIC_FIELDS) agrees.
+   * on the connection screen disagrees, at least one music field (MUSIC_FIELDS) agrees, and the two
+   * live in different countries (Spotify never pairs people in the same country).
    */
   strong: boolean;
   /** at least one music field (MUSIC_FIELDS) agrees */
@@ -317,6 +318,19 @@ export function birthdayOff(r: MatchResult): boolean {
   });
 }
 
+/**
+ * Two cards saved this close together were made together (one person filling in both sides, friends
+ * testing, or twins who found each other elsewhere and signed up side by side), not found by the
+ * site. They still see each other, but public counts leave them out. On 6 Dec 2026, 6 of the 8
+ * pairs matching on all 9 clues were saved 3 to 36 minutes apart; two strangers would land within an
+ * hour less than 1 time in 10, even at the launch peak.
+ */
+export const MADE_TOGETHER_SEC = 3_600;
+
+/** Both people say where they live, and it's the same country. Unknown counts as different. */
+export const sameCountryOf = (a: Profile, b: Profile) =>
+  !!a.city?.country && !!b.city?.country && a.city.country === b.city.country;
+
 export function scoreMatch(
   myTwin: Profile,
   myMe: Profile,
@@ -352,7 +366,10 @@ export function scoreMatch(
   const counted = all.filter(counts);
   const total = tally(all);
   const music = connection.some((f) => f.ok && MUSIC_FIELDS.includes(f.key));
-  const strong = way !== null && music && connection.every((f) => f.ok || f.bonus);
+  // Spotify only pairs people in different countries, so two people living in the same country can't
+  // be each other's twins, whatever their cards say. They can still be audio cousins.
+  const sameCountry = sameCountryOf(myMe, theirMe);
+  const strong = way !== null && music && !sameCountry && connection.every((f) => f.ok || f.bonus);
 
   return {
     connection,
