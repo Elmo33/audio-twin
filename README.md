@@ -208,7 +208,7 @@ Vercel Cron (`web/vercel.json`), each called with `Authorization: Bearer $CRON_S
 
 | Route | When | What |
 |---|---|---|
-| `/api/cron/stats` | every 30 min | deletes everything past its retention (`purgeExpired`), then recomputes and stores the home page's match numbers |
+| `/api/cron/stats` | every 2 hours | deletes everything past its retention (`purgeExpired`), then recomputes and stores the home page's match numbers |
 | `/api/cron/notify` | hourly, :17 | perfect-twin emails, then match emails (see above) |
 | `/api/cron/proof` | hourly, :41 | recomputes the "is it real?" numbers when they're over a day old (the query may run up to 4 minutes) |
 

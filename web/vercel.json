@@ -2,7 +2,7 @@
   "regions": ["fra1"],
   "crons": [
     { "path": "/api/cron/notify", "schedule": "17 * * * *" },
-    { "path": "/api/cron/stats", "schedule": "*/30 * * * *" },
+    { "path": "/api/cron/stats", "schedule": "7 */2 * * *" },
     { "path": "/api/cron/proof", "schedule": "41 * * * *" },
     { "path": "/api/cron/alert", "schedule": "23 * * * *" }
   ]

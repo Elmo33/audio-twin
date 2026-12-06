@@ -145,10 +145,11 @@ export async function getProfiles(userId: string): Promise<{ twin: Profile; me: 
 // (forgetCandidates). Deleted cards are filtered out on every read instead (see findCandidates).
 const CANDIDATES_TAG = "candidates";
 const candidatesTag = (userId: string) => `candidates:${userId}`;
-// 30 minutes: each recompute sends up to 2 × KEEP_PER_RANKING full cards out of the database, the
-// biggest share of its transfer out once launch traffic settled. New cards now arrive at around a
-// thousand an hour, so a list half an hour old misses little.
-const CANDIDATES_LIFE = { stale: 60, revalidate: 1800, expire: 7200 };
+// 2 hours: each recompute sends up to 2 × KEEP_PER_RANKING full cards out of the database (about
+// 85 KB), the biggest share of its transfer out once launch traffic settled, and transfer out is what
+// the database bill is made of. New cards now arrive at under a thousand an hour, so a list two hours
+// old misses little; match emails don't read this cache.
+const CANDIDATES_LIFE = { stale: 60, revalidate: 7200, expire: 28800 };
 
 /** After a person saves their card: their own list is recomputed on the next read. */
 export function forgetCandidates(userId: string) {
