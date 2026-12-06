@@ -63,6 +63,11 @@ const copy = {
     proofPairsOne: "pair",
     proofRowLabel: "{n} things match",
     proofRowFake: "fake cards: {n}",
+    proofChangeTitle: "These numbers can go down as well as up.",
+    proofChangeBody:
+      "They move every day as cards come and go. And whenever we find a new way to catch fake or copied pairs, we apply it to every card, old ones too, so a row can drop overnight.",
+    proofChangeLast: "Last change, {date}: {d}",
+    proofChangeLink: "See every change",
     proofDecoy: "Same check with fake cards (real cards with the star sign flipped to the opposite one, so any match is pure chance): they reached 8 or more {n} times in over {tries} tries.",
     proofDecoyZero: "Same check with fake cards (real cards with the star sign flipped to the opposite one, so any match is pure chance): they reached 8 or more not once, in over {tries} tries.",
     proofUpdated: "Updated daily, from every card on the site.",
@@ -132,6 +137,24 @@ const copy = {
       ],
       dataFoot:
         "Under the old rules, which assumed twins point at each other, 0.4% of confirmed twins counted as a match. Under these rules about 10% count as twins, and of random people near a card, none did. The rest are still shown as possible twins, ranked by how much agrees.",
+    },
+    // The home page's "is it real?" count (lib/proof.ts). Newest first; the first entry is also shown on
+    // the home page. Add one whenever PROOF_VERSION changes what's counted.
+    counting: {
+      title: "How the count has changed",
+      lede: "Every change to how the home page counts pairs, newest first. Each one applies to every card on the site, old ones included, so the numbers can drop on the day it ships. That's on purpose: a count that only ever went up would be easier to fake.",
+      changes: [
+        {
+          date: "6 Dec 2026",
+          short: "pairs where both people said yes to the same third person no longer count.",
+          d: "Pairs where both people said “that's my twin” to the same third person no longer count. Spotify's twins live in different countries, so one listener hardly ever fits both their cards: it means one person was running both accounts. Contacts written two ways (“instagram: anna” and “@anna”) now count as one person. The 9 row went from 1 pair to none.",
+        },
+        {
+          date: "6 Dec 2026",
+          short: "copied cards, “not my twin” pairs and repeat accounts no longer count.",
+          d: "Three kinds of pair no longer count: pairs whose two cards show the same gifted song with the same play count (that song comes from the other person's library, so on two real cards it differs), pairs where either person said “not my twin”, and the same person counted twice through two accounts. Each row now also shows how many fake cards reached it. The 9 row went from 2 pairs to 1, the 8 row from 10 to 6.",
+        },
+      ],
     },
     cta: "Find my twin",
     faqTitle: "FAQ",

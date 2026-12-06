@@ -138,6 +138,7 @@ async function Proof({ t }: { t: Dict }) {
   // Numbers stored before the both-ways split have no both*: show the rows without it until the cron
   // refills them (within the hour).
   const split = typeof p.both9 === "number";
+  const latestChange = t.how.counting.changes[0];
   // Numbers stored before the per-row fake counts have none: the rows show without them until the cron
   // refills them.
   const perRow = typeof p.decoy7 === "number";
@@ -163,6 +164,18 @@ async function Proof({ t }: { t: Dict }) {
         {t.landing.proofTitle}
       </h2>
       <p className="mt-2 max-w-2xl text-muted">{t.landing.proofBody}</p>
+      {/* Said up front, not in small print: when a stricter rule ships, rows drop, and people who saw the
+          old numbers should see why straight away. */}
+      <div className="mt-5 rounded-xl border-l-4 border-white bg-white/10 px-4 py-3">
+        <p className="font-bold text-white">{t.landing.proofChangeTitle}</p>
+        <p className="mt-1 text-sm text-white/90">{t.landing.proofChangeBody}</p>
+        <p className="mt-2 text-sm text-white/90">
+          {fmt(t.landing.proofChangeLast, { date: latestChange.date, d: latestChange.short })}{" "}
+          <Link href="/how-it-works#counting" className="whitespace-nowrap font-bold text-white underline">
+            {t.landing.proofChangeLink}
+          </Link>
+        </p>
+      </div>
       <ul className="mt-5 space-y-2.5">
         {rows.map(({ score, n, both, fake }) => (
           <li
