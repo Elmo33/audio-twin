@@ -6,6 +6,8 @@ import { confirmCousin, confirmTwin, notMyTwin } from "../../actions";
 import { Avatar } from "@/components/Avatar";
 import { Dots } from "@/components/Dots";
 import { ShareStory } from "@/components/ShareStory";
+import { MusicCheck } from "@/components/MusicCheck";
+import { buildCheck, getCheck, passed } from "@/lib/music-check";
 import { candidateFor, currentUser, getConfirmations, getUserById } from "@/lib/data";
 import { sql } from "@/lib/db";
 import { fieldDetail } from "@/lib/format";
@@ -54,6 +56,13 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   const offerCousin = r.music || theirs === "cousin";
   const tw = candidate.twin;
   const dots = matchDots(r);
+  // The music check stands in for the open "real test" box on v2 cards (only the v2 policy covers
+  // showing a card's artists and song among decoys), and needs both cards to be v2. Their card has to describe me, and I
+  // take it after saying "that's my twin". One try: afterwards the result shows instead.
+  const bothV2 = user.policy === 2 && other?.policy === 2;
+  const checkable = bothV2 && (r.way === "theirs" || r.way === "both");
+  const checked = checkable ? await getCheck(user.id, id) : null;
+  const check = checkable && !checked && mine === "twin" ? await buildCheck(id, user.id, tw) : null;
 
   return (
     <div className="flex flex-col">
@@ -86,7 +95,15 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
         {/* The decision comes first: it is what people open this page for. The gifted song sits just
             above it because it is the quickest proof; the field-by-field checks follow for anyone who
             wants the detail. */}
-        {tw.gifted_song && (
+        {checked && (
+          <section className={`rounded-xl p-6 ${passed(checked) ? "bg-gradient-to-br from-[#14532d] to-[#1ed760]/70" : "bg-elevated"}`}>
+            <p className="text-xl font-black">{passed(checked) ? t.detail.musicCheck.passedTitle : t.detail.musicCheck.failedTitle}</p>
+            <p className="mt-2 text-white/90">{passed(checked) ? t.detail.musicCheck.passedBody : t.detail.musicCheck.failedBody}</p>
+          </section>
+        )}
+        {check && <MusicCheck otherId={id} check={check} />}
+        {/* A v2 card's song is only ever shown inside the check (see /privacy). v1 cards keep the box. */}
+        {tw.gifted_song && other?.policy !== 2 && (
           <section className="rounded-xl bg-gradient-to-br from-[#9a3412] to-[#ea580c] p-6">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/85">{t.detail.realTest}</p>
             <p className="mt-2 text-lg">

@@ -11,6 +11,9 @@ import type { Profile } from "./types";
  * real twin knows them in seconds; a stranger who only fits the city, age and sign guesses both right
  * about 1 time in 60 (1 in 15 for the artists, 1 in 4 for the song).
  *
+ * Only for v2 cards on both sides (the v2 privacy policy says cards' artists and songs may be shown
+ * this way; v1 promises a value is shown only when it matches). The server action checks that.
+ *
  * Nothing on the card is revealed: the right answers sit among decoys taken from other cards. The
  * options are the same every time for the same two people, so reloading can't be used to narrow them
  * down, and each person gets one try (music_checks' primary key).
@@ -77,7 +80,8 @@ export function buildFromRows(card: Profile, rows: DecoyRow[], seed: Buffer): Mu
   if (card.gifted_song) {
     const seen = new Set([norm(card.gifted_song)]);
     const decoys: Song[] = [];
-    for (const r of rows) {
+    // From the other end of the rows than the artists, so a decoy song's artist isn't also a decoy artist.
+    for (const r of [...rows].reverse()) {
       if (!r.gifted_song || decoys.length >= DECOY_SONGS) continue;
       const k = norm(r.gifted_song);
       if (!k || seen.has(k)) continue;
@@ -98,11 +102,13 @@ export function buildFromRows(card: Profile, rows: DecoyRow[], seed: Buffer): Mu
 export async function buildCheck(cardUser: string, checker: string, card: Profile): Promise<MusicCheck | null> {
   const seed = seedFor(cardUser, checker);
   const start = startFor(seed);
+  // Decoys come from v2 cards only (the v2.* views), and never from an under-18 card.
   const fetch = (after: string) => sql<DecoyRow[]>`
-    SELECT artist_a, artist_b, gifted_song, gifted_artist FROM profiles
-    WHERE kind = 'twin' AND user_id > ${after}::uuid AND user_id NOT IN (${cardUser}, ${checker})
-    ORDER BY user_id LIMIT 40`;
-  let rows = await fetch(start);
+    SELECT p.artist_a, p.artist_b, p.gifted_song, p.gifted_artist FROM v2.profiles p
+    WHERE p.kind = 'twin' AND p.user_id > ${after}::uuid AND p.user_id NOT IN (${cardUser}, ${checker})
+      AND NOT EXISTS (SELECT 1 FROM profiles q WHERE q.user_id = p.user_id AND q.age < 18)
+    ORDER BY p.user_id LIMIT 40`;
+  let rows: DecoyRow[] = await fetch(start);
   // Near the end of the id space: wrap around.
   if (rows.length < 40) rows = [...rows, ...(await fetch("00000000-0000-0000-0000-000000000000"))];
   return buildFromRows(card, rows, seed);
@@ -142,7 +148,7 @@ export async function saveCheck(checker: string, cardUser: string, g: Grade): Pr
 /**
  * Twins confirmed by their own music, as pairs of people (accounts with the same contact are one
  * person), for the home page. Cards made together don't count (MADE_TOGETHER_SEC): one person with
- * two cards knows both answers. Under-18 cards are left out.
+ * two cards knows both answers. Under-18 cards are left out, and so is anyone back on v1.
  */
 export async function countMusicConfirmed(): Promise<number> {
   const [{ n }] = await sql<{ n: number }[]>`
@@ -151,8 +157,8 @@ export async function countMusicConfirmed(): Promise<number> {
         coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
         coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky
       FROM music_checks m
-      JOIN users ux ON ux.id = m.user_id
-      JOIN users uy ON uy.id = m.card_user
+      JOIN users ux ON ux.id = m.user_id AND ux.policy = 2
+      JOIN users uy ON uy.id = m.card_user AND uy.policy = 2
       WHERE m.artists_ok AND m.song_ok IS NOT FALSE
         AND abs(extract(epoch FROM ux.created_at - uy.created_at)) >= ${MADE_TOGETHER_SEC}
         AND NOT EXISTS (SELECT 1 FROM profiles q WHERE q.user_id IN (m.user_id, m.card_user) AND q.age < 18)

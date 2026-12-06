@@ -234,7 +234,12 @@ async function MatchStatsLines({ t }: { t: Dict }) {
           )}
         </StatLine>
       )}
-      {found >= STATS_MIN_SHOWN && stats.perfectTwins > 0 && (
+      {/* Twins checked by their own music, one-way or both: once there are enough, they replace the
+          "on each other's cards" line, which only covers the rare both-ways pairs. */}
+      {(stats.musicConfirmed ?? 0) >= STATS_MIN_SHOWN && (
+        <StatLine icon="🎵">{fmt(t.landing.statsMusic, { n: stats.musicConfirmed!.toLocaleString() })}</StatLine>
+      )}
+      {found >= STATS_MIN_SHOWN && stats.perfectTwins > 0 && (stats.musicConfirmed ?? 0) < STATS_MIN_SHOWN && (
         <StatLine icon="💯">
           {stats.perfectTwins === 1
             ? t.landing.statsPerfectOne

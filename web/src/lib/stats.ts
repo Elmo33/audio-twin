@@ -6,6 +6,7 @@ import postgres from "postgres";
 import { DB_OPTIONS, sql } from "./db";
 import { MADE_TOGETHER_SEC, RADIUS_KM, isPerfect, scoreMatch } from "./match";
 import type { Profile } from "./types";
+import { countMusicConfirmed } from "./music-check";
 
 export type MatchStats = {
   /** people with a card right now */
@@ -20,6 +21,8 @@ export type MatchStats = {
   perfectTwins: number;
   /** pairs who became audio cousins, ever */
   cousins: number;
+  /** pairs where someone picked the card's artists and song blind (lib/music-check.ts); absent in older stored stats */
+  musicConfirmed?: number;
   /** cards saved in the last hour, as of when the stats were computed */
   newLastHour: number;
 };
@@ -142,11 +145,12 @@ export function pairsOfPeople<T extends { aKey: string; bKey: string; met: boole
 }
 
 export async function computeMatchStats(db: postgres.Sql = sql, timeoutSec = 20): Promise<MatchStats> {
-  const [searchers, met, cousins, newLastHour, rawPairs] = await Promise.all([
+  const [searchers, met, cousins, newLastHour, musicConfirmed, rawPairs] = await Promise.all([
     countSearchers(),
     countPerfectPairs(),
     countCousinPairs(),
     countNewCards(),
+    countMusicConfirmed(),
     findPerfectPairs(db, timeoutSec),
   ]);
   // Public counts leave out pairs made together (MADE_TOGETHER_SEC in match.ts). The notify cron
@@ -159,6 +163,7 @@ export async function computeMatchStats(db: postgres.Sql = sql, timeoutSec = 20)
     perfectNow: pairs.length,
     perfectTwins: pairs.filter((p) => p.twoWay).length,
     cousins,
+    musicConfirmed,
     newLastHour,
   };
 }

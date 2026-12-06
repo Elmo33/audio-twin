@@ -66,6 +66,11 @@ export default function Privacy() {
             Deleted with your card.
           </li>
           <li>
+            <b>The music check:</b> after you say someone is your twin, we may ask you to pick the two artists and the
+            song on their card from a short list, without showing you which ones are theirs. We keep whether your
+            picks matched, not the picks. It&apos;s deleted with your card or theirs.
+          </li>
+          <li>
             <b>Story sign-ups (optional, 18+):</b> if you&apos;ve said a match is your twin (you don&apos;t have to
             wait for their yes) and you tell us you&apos;re up for sharing your story, the email you leave for that
             and which match it&apos;s about. Until they say yes too, we won&apos;t share anything that identifies
@@ -142,7 +147,8 @@ export default function Privacy() {
           <li>
             Your twin&apos;s card: it describes someone else, so we rely on our legitimate interest in letting people
             find each other (Art. 6(1)(f)). We keep only what&apos;s needed for matching, show other users a value only
-            when it matches theirs, and delete it with your card.
+            when it matches theirs (with one exception, the music check, described under Who can see your data), and
+            delete it with your card.
           </li>
           <li>
             Improving matching from your answers, and understanding how the site is used: our legitimate interest in
@@ -166,6 +172,12 @@ export default function Privacy() {
           <li>
             Other users whose cards could match yours see your nickname and the answers used for matching. They
             don&apos;t see your contact details.
+          </li>
+          <li>
+            For the music check, the two artists and the gifted song on your twin&apos;s card may be shown to someone
+            that card could describe, mixed in with artists and songs from other people&apos;s cards, so they can show
+            they&apos;re the person on it. They aren&apos;t told which ones are from your card, or whose cards the
+            others are from. The song on your card is no longer shown on its own.
           </li>
           <li>Contact details are shown only after you and the other person both confirm the match and are both 18+.</li>
           <li>
