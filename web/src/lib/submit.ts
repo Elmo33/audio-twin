@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { sql } from "@/lib/db";
-import { SESSION_COOKIE, SESSION_FLAG_COOKIE, atLimit, currentUser, forgetCandidates, hashToken, rateLimited } from "@/lib/data";
+import { SESSION_COOKIE, SESSION_FLAG_COOKIE, atLimit, currentUser, hashToken, rateLimited } from "@/lib/data";
 import { hashIp, ipBucket } from "@/lib/ip";
 import { increment } from "@/lib/analytics";
 import { normalizeCampaign } from "@/lib/campaigns";
@@ -123,7 +123,6 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | S
   await sql`DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'`;
 
   if (Date.now() > deadline) throw new SaveTimeout();
-  let savedId: string | undefined;
   let savedPolicy: Policy = formPolicy;
   let notifyLimited = false;
   try {
@@ -160,7 +159,6 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | S
             ON CONFLICT (token_hash) DO UPDATE
               SET alias = EXCLUDED.alias, contact = EXCLUDED.contact, is_adult = EXCLUDED.is_adult, last_seen_at = now()
             RETURNING id, (xmax = 0) AS inserted, policy`;
-      savedId = id;
       savedPolicy = policy;
       // A new or changed address counts toward its network's daily limit. Over it, the card is still
       // saved, with match emails left as they were.
@@ -200,9 +198,6 @@ export async function submitProfiles(input: Submission): Promise<SubmitError | S
     if (err instanceof OverLimit) return limited();
     throw err;
   }
-
-  // The saved card changes who this person matches, so their cached match list is dropped now.
-  if (savedId) forgetCandidates(savedId);
 
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,

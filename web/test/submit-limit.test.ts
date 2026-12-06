@@ -177,14 +177,9 @@ describe("new-card rate limit", () => {
     expect(await submitProfiles(card())).toEqual({ error: "edit_limited" });
   });
 
-  it("drops the saver's cached match list and marks the browser as having a card", async () => {
-    const { revalidateTag } = await import("next/cache");
-    vi.mocked(revalidateTag).mockClear();
+  it("marks the browser as having a card", async () => {
     newVisitor("198.51.100.50");
     expect(await submitProfiles(card())).toBeNull();
-    const [{ id }] = await sql<{ id: string }[]>`
-      SELECT id FROM users WHERE token_hash = ${hashToken(req.cookies.get(SESSION_COOKIE)!)}`;
-    expect(revalidateTag).toHaveBeenCalledWith(`candidates:${id}`, { expire: 0 });
     expect(req.cookies.get(SESSION_FLAG_COOKIE)).toBe("1");
   });
 

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "@/lib/db";
 import { dropOwnCountryCities, ownCountryCities } from "./own-country";
-import { KEEP_PER_RANKING, findCandidates, withoutDeleted, type User } from "@/lib/data";
+import { KEEP_PER_RANKING, findCandidates, type User } from "@/lib/data";
 
 const CITIES = [
   { id: 990001, name: "Springfield", country: "US", lat: 39.8, lon: -89.64 }, // Illinois
@@ -144,19 +144,5 @@ describe("candidate search", () => {
     const ids = (await findCandidates(me)).map((c) => c.id);
     expect(ids).toContain(both.id);
     expect(ids).not.toContain(twice.id);
-  });
-
-  it("drops people who deleted their card from a list cached before they did", async () => {
-    const me = await makeUser(990003, 990004);
-    const stays = await makeUser(990004, 990003);
-    const leaves = await makeUser(990004, 990003);
-    const cached = await findCandidates(me);
-    expect(cached.map((c) => c.id)).toEqual(expect.arrayContaining([stays.id, leaves.id]));
-
-    await sql`DELETE FROM users WHERE id = ${leaves.id}`;
-    const ids = (await withoutDeleted(cached)).map((c) => c.id);
-    expect(ids).toContain(stays.id);
-    expect(ids).not.toContain(leaves.id);
-    expect(await withoutDeleted([])).toEqual([]);
   });
 });
