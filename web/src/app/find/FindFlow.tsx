@@ -420,6 +420,12 @@ export function FindFlow({ initial }: { initial?: Omit<Submission, "consent"> })
             </Link>
           </p>
           <p className="mt-4 text-sm text-white/85">{t.find.intro.quick}</p>
+          <p className="mt-2 text-sm text-white/85">
+            {t.find.intro.data}{" "}
+            <Link href="/privacy" target="_blank" prefetch={false} className="font-bold underline">
+              {t.common.privacy}
+            </Link>
+          </p>
         </section>
         <div className="mt-6 flex justify-end">
           <button

@@ -256,6 +256,14 @@ async function MatchStatsLines({ t }: { t: Dict }) {
           {fmt(t.landing.statsNew, { n: stats.newLastHour.toLocaleString() })}
         </StatLine>
       )}
+      {found >= STATS_MIN_SHOWN && (
+        <p className="pl-7 text-xs font-normal text-white/75">
+          {t.landing.statsNote}{" "}
+          <Link href="/how-it-works" prefetch={false} className="rounded underline decoration-white/50 underline-offset-2 hover:decoration-white">
+            {t.landing.statsNoteLink}
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

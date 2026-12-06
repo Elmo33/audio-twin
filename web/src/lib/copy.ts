@@ -31,6 +31,8 @@ const copy = {
     statsMusic: "{n} twins confirmed by their own music.",
     statsWaiting: "{n} are waiting for the other person's yes.",
     statsCheck: "Is one of them you?",
+    statsNote: "A possible twin pair: one card describes the other person and the two share some music. Waiting means they haven't both said yes yet. Updated every 2 hours.",
+    statsNoteLink: "How matching works",
     statsNew: "{n} new cards in the last hour. Your twin could be next.",
     statsCousins: "{n} pairs weren't twins but became audio cousins",
     statsCousinsOne: "{n} pair wasn't twins but became audio cousins",
@@ -48,8 +50,8 @@ const copy = {
     ],
     cousinTitle: "Don't think you'll find your twin? Find your audio cousin 🎧",
     cousinBody:
-      "Your twin has to find this site too, and that can take a while. Meanwhile, you'll also see listeners who match a lot of your Wrapped: the same artists, genre or song. If you both say “let's be audio cousins”, you swap contacts.",
-    cousinCta: "Find my twin (or cousin)",
+      "Your twin has to find this site too, and that can take a while. Meanwhile, next to your twin results, you'll also see listeners who match a lot of your Wrapped: the same artists, genre or song. If you both say “let's be audio cousins”, you swap contacts.",
+    cousinCta: "Find my twin",
     trollTitle: "How you'll know it's really them",
     trollBody:
       "Your card names the two artists Spotify matched you on, and gifts you a song from your twin's library with how many times they played it. A stranger can't guess those, and only your real twin can check that song in their own Spotify.",
@@ -60,8 +62,8 @@ const copy = {
     proofPairs: "pairs",
     proofPairsOne: "pair",
     proofRowLabel: "{n} things match",
-    proofDecoy: "Same check with fake cards: random strangers reached 8 or more {n} times in over {tries} tries.",
-    proofDecoyZero: "Same check with fake cards: random strangers reached 8 or more not once, in over {tries} tries.",
+    proofDecoy: "Same check with fake cards (real cards with the star sign flipped to the opposite one, so any match is pure chance): they reached 8 or more {n} times in over {tries} tries.",
+    proofDecoyZero: "Same check with fake cards (real cards with the star sign flipped to the opposite one, so any match is pure chance): they reached 8 or more not once, in over {tries} tries.",
     proofUpdated: "Updated daily, from every card on the site.",
   },
   how: {
@@ -208,6 +210,7 @@ const copy = {
       body: "You'll copy what your Audio Twin card shows, then add a few things about you.",
       both: "Your twin has to do the same here. You can only find each other once you've both submitted — so it can take a while, and sharing the site helps.",
       quick: "No Spotify login. About two minutes.",
+      data: "We store only what you type, never screenshots. Your contact details stay hidden until you both say yes. You can edit or delete your card any time from My matches.",
       close:
         "It doesn't have to be perfect. Matching works on a score, so if most of your answers are right, you'll still find each other.",
       start: "Start",
