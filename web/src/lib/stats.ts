@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { countCousinPairs, countNewCards, countPerfectPairs, countSearchers } from "./data";
 import postgres from "postgres";
 import { DB_OPTIONS, sql } from "./db";
-import { MADE_TOGETHER_SEC, RADIUS_KM, isPerfect, scoreMatch } from "./match";
+import { MADE_TOGETHER_SEC, MIN_FIT_FIELDS, RADIUS_KM, isPerfect, scoreMatch } from "./match";
 import type { Profile } from "./types";
 import { countMusicConfirmed } from "./music-check";
 
@@ -33,6 +33,17 @@ export type MatchStats = {
 const ARTIST = (col: string) => `
   regexp_replace(regexp_replace(lower(unaccent(regexp_replace(p.${col}, '\\(.*?\\)|\\[.*?\\]', '', 'g'))),
     '\\m(feat|ft|featuring)\\M.*$', ''), '[[:space:][:punct:]]+', '', 'g')`;
+
+/** compareProfile's `fits` (match.ts) for card `c` against person `s`, without the distance: see findPerfectPairs. */
+const FITS = (c: string, s: string) => `(
+  (${c}.age IS NULL OR ${s}.age IS NULL OR abs(${c}.age - ${s}.age) <= 1)
+  AND (${c}.star_sign IS NULL OR ${s}.star_sign IS NULL OR ${c}.star_sign = ${s}.star_sign)
+  AND (${c}.joined_year IS NULL OR ${s}.joined_year IS NULL OR ${c}.joined_year = ${s}.joined_year)
+  AND (${c}.joined_month IS NULL OR ${s}.joined_month IS NULL OR ${c}.joined_month = ${s}.joined_month)
+  AND (${c}.age IS NOT NULL AND ${s}.age IS NOT NULL)::int + (${c}.star_sign IS NOT NULL AND ${s}.star_sign IS NOT NULL)::int
+    + (${c}.joined_year IS NOT NULL AND ${s}.joined_year IS NOT NULL)::int
+    + (${c}.joined_month IS NOT NULL AND ${s}.joined_month IS NOT NULL)::int >= ${MIN_FIT_FIELDS}
+)`;
 
 /**
  * Pairs on the site that are twins right now (see isPerfect), with whether each has
@@ -113,7 +124,15 @@ export async function findPerfectPairs(
         CASE WHEN lower(c_bt.name) = lower(c_am.name) AND c_bt.country = c_am.country THEN 0
              ELSE ST_Distance(c_bt.geog, c_am.geog) / 1000 END AS theirs
       ) d
-      WHERE (d.mine <= ${RADIUS_KM} OR d.theirs <= ${RADIUS_KM})
+      -- Only pairs where a card can "fit" the other person are sent to the app: the same test as
+      -- compareProfile's fits in match.ts (in range, at least MIN_FIT_FIELDS of age, star sign, joined
+      -- year and month compared, none of them disagreeing). isPerfect needs a fit, so nothing it would
+      -- keep is dropped; it just stops four full cards per non-fitting pair leaving the database on
+      -- every run (half the rows and bytes, 6 Dec 2026).
+      WHERE (
+        (d.mine <= ${RADIUS_KM} AND ${tx.unsafe(FITS("at", "bm"))})
+        OR (d.theirs <= ${RADIUS_KM} AND ${tx.unsafe(FITS("bt", "am"))})
+      )
         -- a pair where either said "no, that's not my twin" isn't twins waiting on a yes
         AND NOT EXISTS (
           SELECT 1 FROM dismissals ds
@@ -185,8 +204,8 @@ export const STATS_TIMEOUT_SEC = 180;
 
 /**
  * Recomputes the stats and stores them (site_stats), then has the pages pick them up. Run by the
- * stats cron every 30 minutes, so a page view never waits on findPerfectPairs. Each run sends about
- * 28 MB of card pairs out of the database (Dec 2026), so it runs no more often than that.
+ * stats cron every 2 hours, so a page view never waits on findPerfectPairs. Each run sent about
+ * 48 MB of card pairs out of the database (6 Dec 2026) before findPerfectPairs filtered in SQL.
  */
 export async function saveMatchStats(): Promise<MatchStats> {
   const db = longClient(STATS_TIMEOUT_SEC);

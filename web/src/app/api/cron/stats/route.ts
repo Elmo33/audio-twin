@@ -8,7 +8,7 @@ export const maxDuration = 240;
 /**
  * Deletes data past its retention (lib/retention.ts), then recomputes the site's match numbers and
  * stores them for the pages (lib/stats.ts saveMatchStats).
- * Called every 30 minutes by Vercel Cron (vercel.json) with `Authorization: Bearer $CRON_SECRET`.
+ * Called every 2 hours by Vercel Cron (vercel.json) with `Authorization: Bearer $CRON_SECRET`.
  */
 export async function GET(req: Request) {
   await connection();
