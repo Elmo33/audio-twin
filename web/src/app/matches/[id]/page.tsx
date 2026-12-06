@@ -103,8 +103,11 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
         )}
         {check && <MusicCheck otherId={id} check={check} />}
         {/* A v2 card's song is only ever shown inside the check (see /privacy). A v1 card's song is shown
-            once both have said yes: before that, v1 promises a value is shown only when it matches. */}
-        {tw.gifted_song && other?.policy !== 2 && both && (
+            once both have said yes: before that, v1 promises a value is shown only when it matches.
+            And only when their card describes me: otherwise the song is from someone else's library, and
+            "if you're their twin, this song is in your library" reads as proof when it isn't (Viral songs
+            sit on hundreds of cards, so a play-count coincidence is easy). */}
+        {tw.gifted_song && other?.policy !== 2 && both && (r.way === "theirs" || r.way === "both") && (
           <section className="rounded-xl bg-gradient-to-br from-[#9a3412] to-[#ea580c] p-6">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/85">{t.detail.realTest}</p>
             <p className="mt-2 text-lg">
