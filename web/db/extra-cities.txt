@@ -218,3 +218,125 @@ Marathon | CA | Ontario | 48.7200, -86.3800
 Put-in-Bay | US | Ohio | 41.6500, -82.8100
 Dunkerton | US | Iowa | 42.5700, -92.1600
 Ekron | US | Kentucky | 37.9300, -86.1800
+
+# Added from city reports, Dec 2026 (monitor triage; coordinates town-level, a few marked approximate in triage)
+Abbeytown | GB | England | 54.8458, -3.2878 | 700
+Adena | US | Ohio | 40.2172, -80.8744 | 646
+Alamor | EC | Loja | -4.0333, -80.0333 | 5981
+Alanson | US | Michigan | 45.4436, -84.7864 | 680
+Albrightsville | US | Pennsylvania | 41.0144, -75.6008 | 138
+Aldie | US | Virginia | 38.9756, -77.6414 | 70
+Angelburg | DE | Hessen | 50.8167, 8.4333 | 3392
+Armagh | US | Pennsylvania | 40.4594, -79.0306 | 102
+Avinger | US | Texas | 32.8981, -94.5533 | 371
+Azay-sur-Thouet | FR | Nouvelle-Aquitaine | 46.6237, -0.3510 | 1111
+Beacon Falls | US | Connecticut | 41.4389, -73.0567 | 6000
+Bergdietikon | CH | Aargau | 47.3833, 8.3833 | 2997
+Bethel Springs | US | Tennessee | 35.2342, -88.6067 | 718
+Bonaire | US | Georgia | 32.5436, -83.5958
+Bonnieville | US | Kentucky | 37.3747, -85.9033 | 269
+Boring | US | Oregon | 45.4301, -122.3748 | 8000
+Brant Lake | US | New York | 43.6740, -73.7210 | 400
+Brookport | US | Illinois | 37.1250, -88.6278 | 725
+Caerwys | GB | Wales | 53.2461, -3.3072 | 1243
+Camilo Ponce Enríquez | EC | Azuay | -3.0500, -79.7330 | 10015
+Carleton | US | Nebraska | 40.3033, -97.6836 | 94
+Colby | IM | Arbory | 54.0950, -4.7020
+Coles Bay | AU | Tasmania | -42.1229, 148.2840 | 350
+Conifer | US | Colorado | 39.5211, -105.3053
+Cornillé-les-Caves | FR | Pays de la Loire | 47.5003, -0.3003 | 484
+Cummington | US | Massachusetts | 42.4617, -72.8944 | 829
+Dartmouth | US | Massachusetts | 41.5799, -70.9768 | 30665
+Dauphin | US | Pennsylvania | 40.3667, -76.9312 | 795
+Deckerville | US | Michigan | 43.5267, -82.7344 | 800
+Dillon | CA | Saskatchewan | 55.9286, -108.9372 | 764
+Dutton | CA | Ontario | 42.6639, -81.5014
+Enathu | IN | Kerala | 9.0908, 76.7553 | 20540
+Eustace | US | Texas | 32.3054, -96.0114 | 1000
+Filfila | DZ | Skikda | 36.8826, 7.0825 | 28996
+Fordland | US | Missouri | 37.1575, -92.9408 | 778
+Freigericht | DE | Hesse | 50.1442, 9.1170 | 14600
+Föckelberg | DE | Rheinland-Pfalz | 49.5244, 7.4900 | 344
+Gaindakot | NP | Gandaki | 27.7300, 84.3900 | 79349
+Gore | US | Oklahoma | 35.5287, -95.1166 | 900
+Goyave | GP | Guadeloupe | 16.1333, -61.5667 | 7600
+Grand Junction | US | Tennessee | 35.0480, -89.1902 | 338
+Grand Rapids | CA | Manitoba | 53.2083, -99.3000 | 213
+Granisle | CA | British Columbia | 54.8869, -126.2069 | 337
+Gray Court | US | South Carolina | 34.6086, -82.1217 | 763
+Gray | US | Maine | 43.8822, -70.3553 | 8269
+Hager City | US | Wisconsin | 44.6017, -92.5383 | 357
+Hankinson | US | North Dakota | 46.0733, -96.8917 | 921
+Hanscom AFB | US | Massachusetts | 42.4590, -71.2760 | 2000
+Hazerswoude-Rijndijk | NL | South Holland | 52.1286, 4.5914 | 5000
+Holopaw | US | Florida | 28.1358, -81.0761
+Hopedale | CA | Newfoundland and Labrador | 55.4500, -60.2167 | 574
+Hopewell Junction | US | New York | 41.5823, -73.8040 | 376
+Iszkaszentgyörgy | HU | Fejér | 47.2389, 18.2958 | 1900
+Juliette | US | Georgia | 33.1069, -83.8000 | 290
+Kaluk | IN | Sikkim | 27.2319, 88.2516
+Kanditheemu | MV | Shaviyani Atoll | 6.4389, 72.9167 | 1094
+Kempton | US | Pennsylvania | 40.6250, -75.8533 | 159
+Kleblach-Lind | AT | Kärnten | 46.7667, 13.3500 | 1150
+L'Aigle | FR | Normandy | 48.7622, 0.6275 | 7700
+La Valle | US | Wisconsin | 43.5814, -90.1308 | 367
+Laforce | CA | Quebec | 47.5333, -78.7333 | 266
+Lage Zwaluwe | NL | Noord-Brabant | 51.7083, 4.7056 | 4000
+Lake Bronson | US | Minnesota | 48.7325, -96.6628 | 178
+Lake George | US | New York | 43.4258, -73.7119 | 1008
+Lesperon | FR | Nouvelle-Aquitaine | 43.9711, -1.0922 | 1043
+Lovund | NO | Nordland | 66.3641, 12.3372 | 512
+Mackay | US | Idaho | 43.9113, -113.6128 | 420
+Marmora | US | New Jersey | 39.2667, -74.6450 | 2413
+Matura | TT | Sangre Grande | 10.6636, -61.0745
+McKean | US | Pennsylvania | 41.9989, -80.1455 | 476
+Meluri | IN | Nagaland | 25.6837, 94.6260 | 5191
+Monkton | US | Maryland | 39.5786, -76.6156 | 4856
+Monroe Township | US | New Jersey | 40.3290, -74.4285 | 48000
+Montour | US | Iowa | 41.9803, -92.7150 | 203
+Moss Landing | US | California | 36.8044, -121.7869 | 237
+Nathrop | US | Colorado | 38.7514, -106.0775 | 288
+Natoma | US | Kansas | 39.1886, -99.0242 | 302
+Navidad | CL | O'Higgins | -33.9500, -71.8333
+Neer | NL | Limburg | 51.2583, 5.9917 | 2700
+Neptune Township | US | New Jersey | 40.2138, -74.0537 | 28061
+Nestor Falls | CA | Ontario | 49.1104, -93.9262 | 304
+Newfoundland | US | Pennsylvania | 41.3072, -75.2867
+North Woodstock | US | New Hampshire | 44.0309, -71.6862 | 528
+Norwich | CA | Ontario | 42.9873, -80.5998 | 3000
+Oberlahr | DE | Rheinland-Pfalz | 50.6236, 7.5175 | 800
+Olanta | US | South Carolina | 33.9358, -79.9319 | 550
+Opatovec | CZ | Pardubice | 49.8053, 16.4803 | 727
+Orefield | US | Pennsylvania | 40.6347, -75.5844
+Parlin | US | New Jersey | 40.4619, -74.3383 | 24284
+Pawleys Island | US | South Carolina | 33.4217, -79.1278 | 130
+Piliyandala | LK | Western | 6.8018, 79.9227 | 30000
+Pompton Plains | US | New Jersey | 40.9681, -74.2958 | 11144
+Puls | DE | Schleswig-Holstein | 54.0842, 9.5197 | 546
+Pusarnitz | AT | Kärnten | 46.8333, 13.4000 | 487
+Pylesville | US | Maryland | 39.6894, -76.3733 | 933
+Rangsit | TH | Pathum Thani | 13.9833, 100.6167 | 79319
+Remshalden | DE | Baden-Württemberg | 48.8167, 9.4333 | 14000
+Rib Lake | US | Wisconsin | 45.3144, -90.1981 | 935
+Round Hill | US | Virginia | 39.1326, -77.7694 | 743
+Salt Point | US | New York | 41.8061, -73.7947 | 202
+San Ignacio | PY | Misiones | -26.8867, -57.0283 | 38489
+San Juan | TT | San Juan-Laventille | 10.6486, -61.4509 | 53588
+Satungal | NP | Bagmati | 27.6833, 85.2500 | 5834
+Sawahlunto | ID | West Sumatra | -0.6667, 100.7833 | 65138
+Snowville | US | Utah | 41.9728, -112.7164 | 163
+Spier | NL | Drenthe | 52.8183, 6.4675 | 129
+Sunrise Beach | US | Missouri | 38.1797, -92.7725 | 431
+Tamparuli | MY | Sabah | 6.1333, 116.2667 | 40502
+Tijeras | US | New Mexico | 35.0950, -106.3700 | 465
+Trøgstad | NO | Østfold | 59.6514, 11.3397 | 4953
+Union Hall | BB | Saint Philip | 13.1193, -59.4442
+Waitsfield | US | Vermont | 44.1925, -72.7644 | 1844
+Wallace | AU | Victoria | -37.5500, 144.0500 | 227
+Weir | US | Texas | 30.6735, -97.5900 | 900
+West Chester Township | US | Ohio | 39.3529, -84.3647 | 65242
+Wheatfield | US | Indiana | 41.1911, -87.0531 | 904
+Wilderville | US | Oregon | 42.3822, -123.4669
+Williamsfield | US | Ohio | 41.5333, -80.5706
+Xinzhuang | TW | New Taipei | 25.0333, 121.4500 | 421248
+Évry-Grégy-sur-Yerre | FR | Île-de-France | 48.6516, 2.6316 | 3321
