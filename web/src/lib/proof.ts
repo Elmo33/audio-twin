@@ -9,18 +9,26 @@ import { longClient } from "./stats";
 /**
  * The home page's answer to "is it real?". Every twin card is compared with every listener it could
  * describe (same city, age and star sign), and we count how many things agree: those 3, plus
- * listening time, joined month and joined year (card vs. that person's own answers), and the music on
- * the two "How you're connected" screens (card vs. that person's own twin card): the artist hop, then
- * the shared song, genre, top-artist count, top-song count and listening age.
+ * listening time, joined month and joined year (card vs. that person's own answers), and the artist
+ * hop, shared song and genre on the two "How you're connected" screens (card vs. that person's own
+ * twin card). 9 at most.
  *
- * There's no "out of": Spotify's connection screen shows the hop and just two of those other five,
- * and people leave fields blank, so pairs differ in how much can be compared. Only agreements are
- * counted, so in practice 9 is as high as a pair gets (6 about the person, the hop, 2 music clues).
+ * The top-artist count, top-song count and listening age are left out on purpose (tried in v2, 6 Dec
+ * 2026): they're small numbers strangers share by luck, so they lifted the top row from 10 to 36 and
+ * let fake cards reach 8. Matching still uses them; the proof doesn't.
+ *
+ * A card only counts when its city is in another country than its owner's own: Spotify only pairs
+ * people in different countries, so any other card can't be a real twin card.
+ *
+ * A pair whose two cards were saved within SAME_SESSION_MIN of each other doesn't count either: on
+ * 6 Dec 2026, 6 of the 8 pairs at 9 had cards saved 3 to 36 minutes apart, far more than chance
+ * allows for two strangers. Those are one person or two friends filling in both sides, or twins who
+ * found each other elsewhere and signed up together: either way, not something the cards prove. At
+ * the launch peak, two real twins would land this close by chance less than 1 time in 10.
  *
  * The control: the same check with every card's star sign flipped to the opposite one. Those pairs
- * only line up by coincidence, so they show what chance alone gets you. Pairs at 8 or more come from
- * real cards and (as of Dec 2026, when only the hop, song and genre were counted) never from the
- * flipped ones.
+ * only line up by coincidence, so they show what chance alone gets you. Pairs at 8 or 9 come from
+ * real cards and (as of Dec 2026) never from the flipped ones.
  *
  * Each pair is also split by way: "both ways" when each card describes the other person (city, age,
  * star sign, by the site's rule), else one-way (B is on A's card, but B's card shows someone else).
@@ -51,8 +59,11 @@ export type ProofStats = {
 /** The top row of the home page: this many agreements or more. */
 export const PROOF_TOP = 9;
 
+/** Two cards saved this close together count as made together, not found (see above). */
+const SAME_SESSION_MIN = 60;
+
 /** Bump when what's counted changes, so stored numbers are recomputed within the hour of a deploy. */
-const PROOF_VERSION = 2;
+const PROOF_VERSION = 3;
 
 /** How long the proof query may run. The cron's function may run for 300 s. */
 export const PROOF_TIMEOUT_SEC = 240;
@@ -79,7 +90,11 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
     t AS (
       SELECT p.user_id, p.city_id, p.age, p.star_sign, o.s AS flipped
       FROM profiles p JOIN signs si ON si.s = p.star_sign JOIN signs o ON o.i = (si.i + 6) % 12
-      WHERE p.kind = 'twin'),
+      -- Spotify's twins live in another country: a card naming a city in its owner's own country is no twin card
+      JOIN cities pc ON pc.id = p.city_id
+      JOIN profiles own ON own.user_id = p.user_id AND own.kind = 'me'
+      JOIN cities oc ON oc.id = own.city_id
+      WHERE p.kind = 'twin' AND pc.country <> oc.country),
     cand AS (
       SELECT false AS decoy, t.user_id AS a, m.user_id AS b FROM t JOIN profiles m
         ON m.kind = 'me' AND m.city_id = t.city_id AND m.age = t.age AND m.star_sign = t.star_sign AND m.user_id <> t.user_id
@@ -93,10 +108,7 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
         + coalesce(ta.joined_year = mb.joined_year, false)::int
         + coalesce(artist_key(ta.artist_a) = artist_key(tb.artist_a) AND artist_key(ta.artist_b) = artist_key(tb.artist_b), false)::int
         + coalesce(artist_key(ta.song) = artist_key(tb.song), false)::int
-        + coalesce(artist_key(ta.genre) = artist_key(tb.genre), false)::int
-        + coalesce(ta.shared_artists = tb.shared_artists, false)::int
-        + coalesce(ta.shared_songs = tb.shared_songs, false)::int
-        + coalesce(ta.listening_age = tb.listening_age, false)::int AS n
+        + coalesce(artist_key(ta.genre) = artist_key(tb.genre), false)::int AS n
       FROM cand c
       JOIN profiles ta ON ta.user_id = c.a AND ta.kind = 'twin'
       JOIN profiles tb ON tb.user_id = c.b AND tb.kind = 'twin'
@@ -123,7 +135,8 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
       SELECT tg.n, tg.mutual,
         coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
         coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky
-      FROM tagged tg JOIN users ux ON ux.id = tg.x JOIN users uy ON uy.id = tg.y),
+      FROM tagged tg JOIN users ux ON ux.id = tg.x JOIN users uy ON uy.id = tg.y
+      WHERE abs(extract(epoch FROM ux.created_at - uy.created_at)) >= ${SAME_SESSION_MIN * 60}),
     people AS (
       SELECT least(kx, ky), greatest(kx, ky), max(n) AS n, bool_or(mutual) AS mutual
       FROM keyed WHERE kx <> ky GROUP BY 1, 2),
@@ -137,7 +150,8 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
       CROSS JOIN LATERAL (SELECT
         coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
         coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky) k
-      WHERE sc.decoy AND sc.n >= 8 AND k.kx <> k.ky)
+      WHERE sc.decoy AND sc.n >= 8 AND k.kx <> k.ky
+        AND abs(extract(epoch FROM ux.created_at - uy.created_at)) >= ${SAME_SESSION_MIN * 60})
     SELECT
       (SELECT count(*) FROM people WHERE n >= ${PROOF_TOP}) AS pairs9,
       (SELECT count(*) FROM people WHERE n = 8) AS pairs8,
