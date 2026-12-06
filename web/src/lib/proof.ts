@@ -8,14 +8,19 @@ import { longClient } from "./stats";
 
 /**
  * The home page's answer to "is it real?". Every twin card is compared with every listener it could
- * describe (same city, age and star sign), and we count how many of 9 things agree: those 3, plus
- * listening time, joined month and joined year (card vs. that person's own answers), and the artist
- * hop, shared song and genre (card vs. that person's own twin card, since twins see the same
- * "How you're connected" screen).
+ * describe (same city, age and star sign), and we count how many things agree: those 3, plus
+ * listening time, joined month and joined year (card vs. that person's own answers), and the music on
+ * the two "How you're connected" screens (card vs. that person's own twin card): the artist hop, then
+ * the shared song, genre, top-artist count, top-song count and listening age.
+ *
+ * There's no "out of": Spotify's connection screen shows the hop and just two of those other five,
+ * and people leave fields blank, so pairs differ in how much can be compared. Only agreements are
+ * counted, so in practice 9 is as high as a pair gets (6 about the person, the hop, 2 music clues).
  *
  * The control: the same check with every card's star sign flipped to the opposite one. Those pairs
- * only line up by coincidence, so they show what chance alone gets you. Pairs at 8 or 9 out of 9
- * come from real cards and (as of Dec 2026) never from the flipped ones.
+ * only line up by coincidence, so they show what chance alone gets you. Pairs at 8 or more come from
+ * real cards and (as of Dec 2026, when only the hop, song and genre were counted) never from the
+ * flipped ones.
  *
  * Each pair is also split by way: "both ways" when each card describes the other person (city, age,
  * star sign, by the site's rule), else one-way (B is on A's card, but B's card shows someone else).
@@ -28,7 +33,7 @@ import { longClient } from "./stats";
  * 6 of 6, in ~1.2 million tries each), so it would prove nothing.
  */
 export type ProofStats = {
-  /** distinct pairs of people (accounts sharing a contact are one person) whose best score is 9, 8 and 7 out of 9 */
+  /** distinct pairs of people (accounts sharing a contact are one person) whose best score is 9 or more, 8 and 7 */
   pairs9: number;
   pairs8: number;
   pairs7: number;
@@ -39,9 +44,15 @@ export type ProofStats = {
   /** flipped-sign comparisons made, and how many of them reached 8 or 9 */
   decoyTries: number;
   decoy8plus: number;
+  /** PROOF_VERSION when stored; older numbers are recomputed by the next cron */
+  version?: number;
 };
 
-export const PROOF_FIELDS = 9;
+/** The top row of the home page: this many agreements or more. */
+export const PROOF_TOP = 9;
+
+/** Bump when what's counted changes, so stored numbers are recomputed within the hour of a deploy. */
+const PROOF_VERSION = 2;
 
 /** How long the proof query may run. The cron's function may run for 300 s. */
 export const PROOF_TIMEOUT_SEC = 240;
@@ -82,7 +93,10 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
         + coalesce(ta.joined_year = mb.joined_year, false)::int
         + coalesce(artist_key(ta.artist_a) = artist_key(tb.artist_a) AND artist_key(ta.artist_b) = artist_key(tb.artist_b), false)::int
         + coalesce(artist_key(ta.song) = artist_key(tb.song), false)::int
-        + coalesce(artist_key(ta.genre) = artist_key(tb.genre), false)::int AS n
+        + coalesce(artist_key(ta.genre) = artist_key(tb.genre), false)::int
+        + coalesce(ta.shared_artists = tb.shared_artists, false)::int
+        + coalesce(ta.shared_songs = tb.shared_songs, false)::int
+        + coalesce(ta.listening_age = tb.listening_age, false)::int AS n
       FROM cand c
       JOIN profiles ta ON ta.user_id = c.a AND ta.kind = 'twin'
       JOIN profiles tb ON tb.user_id = c.b AND tb.kind = 'twin'
@@ -125,10 +139,10 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
         coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky) k
       WHERE sc.decoy AND sc.n >= 8 AND k.kx <> k.ky)
     SELECT
-      (SELECT count(*) FROM people WHERE n = 9) AS pairs9,
+      (SELECT count(*) FROM people WHERE n >= ${PROOF_TOP}) AS pairs9,
       (SELECT count(*) FROM people WHERE n = 8) AS pairs8,
       (SELECT count(*) FROM people WHERE n = 7) AS pairs7,
-      (SELECT count(*) FROM people WHERE n = 9 AND mutual) AS both9,
+      (SELECT count(*) FROM people WHERE n >= ${PROOF_TOP} AND mutual) AS both9,
       (SELECT count(*) FROM people WHERE n = 8 AND mutual) AS both8,
       (SELECT count(*) FROM people WHERE n = 7 AND mutual) AS both7,
       decoys.tries AS decoy_tries,
@@ -143,6 +157,7 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
     both7: Number(row.both7),
     decoyTries: Number(row.decoy_tries),
     decoy8plus: Number(row.decoy8plus),
+    version: PROOF_VERSION,
   };
 }
 
@@ -152,10 +167,10 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
  * the hour after a deploy and then refresh about once a day.
  */
 export async function saveProofIfStale(): Promise<ProofStats | null> {
-  // Numbers stored before the both-ways split count as stale, so a deploy fills it in within the hour.
+  // Numbers counted the old way count as stale, so a deploy replaces them within the hour.
   const [fresh] = await sql`
     SELECT 1 FROM proof_stats
-    WHERE id = 1 AND computed_at > now() - ${PROOF_MAX_AGE}::interval AND stats ? 'both9'`;
+    WHERE id = 1 AND computed_at > now() - ${PROOF_MAX_AGE}::interval AND stats->>'version' = ${String(PROOF_VERSION)}`;
   if (fresh) return null;
   const db = longClient(PROOF_TIMEOUT_SEC);
   try {
