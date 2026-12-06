@@ -61,19 +61,6 @@ export default function HowItWorks() {
         </div>
       </section>
 
-      <section id="counting" className="mt-14 scroll-mt-20">
-        <h2 className="text-2xl font-black tracking-tight">{t.how.counting.title}</h2>
-        <p className="mt-2 text-white/90">{t.how.counting.lede}</p>
-        <ol className="mt-6 space-y-3">
-          {t.how.counting.changes.map((c, i) => (
-            <li key={i} className="rounded-xl bg-elevated p-5">
-              <p className="text-sm font-bold text-accent">{c.date}</p>
-              <p className="mt-1 text-muted">{c.d}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
       <h2 id="faq" className="mt-14 text-2xl font-black tracking-tight">
         {t.how.faqTitle}
       </h2>
