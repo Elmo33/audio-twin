@@ -141,11 +141,14 @@ async function Proof({ t }: { t: Dict }) {
   // Numbers stored before the per-row fake counts have none: the rows show without them until the cron
   // refills them.
   const perRow = typeof p.decoy7 === "number";
-  const rows = [
+  const all = [
     { score: PROOF_TOP, n: p.pairs9, both: p.both9, fake: p.decoy9 },
     { score: PROOF_TOP - 1, n: p.pairs8, both: p.both8, fake: p.decoy8 },
     { score: PROOF_TOP - 2, n: p.pairs7, both: p.both7, fake: p.decoy7 },
   ];
+  // Start at the highest row real pairs reach: a highlighted "0 pairs" on top reads as a broken counter.
+  const rows = all.slice(all.findIndex((r) => r.n > 0));
+  const top = rows[0].score;
   return (
     <section
       className="rounded-2xl bg-elevated p-5 sm:p-8"
@@ -165,7 +168,7 @@ async function Proof({ t }: { t: Dict }) {
           <li
             key={score}
             className={`flex items-center gap-3 rounded-xl px-4 py-3 sm:gap-5 sm:px-5 ${
-              score === PROOF_TOP ? "bg-accent/10 ring-2 ring-accent" : "bg-white/5"
+              score === top ? "bg-accent/10 ring-2 ring-accent" : "bg-white/5"
             }`}
           >
             <span className="w-10 shrink-0 text-xl font-black sm:w-12 sm:text-2xl">

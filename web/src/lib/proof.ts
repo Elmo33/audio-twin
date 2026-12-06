@@ -24,13 +24,15 @@ import { longClient } from "./stats";
  * A pair whose two cards were saved within MADE_TOGETHER_SEC of each other doesn't count either
  * (see match.ts): made together, not found.
  *
- * Three more things keep a pair out, on both sides of the comparison (real and fake):
+ * Four more things keep a pair out, on both sides of the comparison (real and fake):
  * - Both cards show the same gifted song with the same play count. That song comes from the other
  *   person's own library, so on two real cards it differs; the same one twice means one card was copied
  *   from the other (Dec 2026: 6 of 11,140 twin yeses).
  * - Either person said "No, that's not my twin" to the other.
  * - People are counted once: accounts with the same contact are one person, and so are accounts with no
  *   contact whose two cards are identical (someone who filled in the same card twice).
+ * - Both people said yes to the same third person: one listener hardly ever fits two twins' cards in
+ *   different countries, so it means one person ran both accounts.
  *
  * The control: the same check with every card's star sign flipped to the opposite one. Those pairs
  * only line up by coincidence, so they show what chance alone gets you. Each row shows its own fake
@@ -147,11 +149,14 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
           WHERE (d.from_user = sc.a AND d.to_user = sc.b) OR (d.from_user = sc.b AND d.to_user = sc.a))),
     -- Count people, not accounts: accounts with the same contact are one person (people re-submit, and
     -- some fill in both sides of a pair), and so are accounts with no contact whose two cards are
-    -- identical. A pair of one person's own accounts is dropped. Accounts sharing a typed nickname
-    -- aren't merged: many are just first names.
+    -- identical. A contact is compared without a leading "instagram:", "ig:", "@" and the like, and
+    -- without spaces, so "instagram: anna" and "@anna" are one person. A pair of one person's own
+    -- accounts is dropped. Accounts sharing a typed nickname aren't merged: many are just first names.
     who AS (
       SELECT u.id, u.created_at, coalesce(
-        lower(nullif(trim(u.contact), '')),
+        nullif(regexp_replace(
+          regexp_replace(lower(trim(u.contact)), '^(instagram|insta|ig|discord|tiktok|snapchat|snap|twitter|x)\\s*[:-]\\s*', ''),
+          '^@+|\\s+', '', 'g'), ''),
         'card:' || md5(concat_ws('|', m.city_id, m.age, m.star_sign, m.listens, m.joined_month, m.joined_year,
           w.city_id, w.age, w.star_sign, artist_key(w.artist_a), artist_key(w.artist_b), artist_key(w.genre),
           artist_key(w.song), artist_key(w.gifted_song), w.gifted_plays))) AS k
@@ -177,8 +182,21 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
       FROM keyed k),
     -- A pair can be found from either person's card and from several accounts: count it once, at its
     -- best score.
+    -- Both people said "that's my twin" (or cousin) to the same third person. Spotify's twins live in
+    -- different countries, so one listener hardly ever fits both their cards: it means one person was
+    -- browsing with both accounts (Dec 2026: the "TWIN WHERE ARE U" account confirmed a Helsinki
+    -- listener only the other side's card could have shown it).
+    shared_yes AS (
+      SELECT DISTINCT least(wa.k, wb.k) AS kx, greatest(wa.k, wb.k) AS ky
+      FROM who wa
+      JOIN confirmations x ON x.from_user = wa.id
+      JOIN confirmations y ON y.to_user = x.to_user
+      JOIN who wb ON wb.id = y.from_user AND wb.k <> wa.k
+      WHERE x.to_user NOT IN (SELECT w.id FROM who w WHERE w.k IN (wa.k, wb.k))),
     people AS (
-      SELECT decoy, kx, ky, max(n) AS n, bool_or(mutual) AS mutual FROM tagged GROUP BY 1, 2, 3),
+      SELECT decoy, kx, ky, max(n) AS n, bool_or(mutual) AS mutual FROM tagged
+      WHERE (kx, ky) NOT IN (SELECT kx, ky FROM shared_yes)
+      GROUP BY 1, 2, 3),
     decoys AS (
       SELECT count(*) AS tries FROM sc WHERE decoy)
     SELECT
