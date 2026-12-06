@@ -186,8 +186,9 @@ export default function Privacy() {
             involve transfers outside it, under standard contractual clauses or an adequacy decision.
           </li>
           <li>
-            Donations go through GitHub Sponsors, Ko-fi or PayPal, under their own privacy policies. We never see your
-            payment details, only what they show us, such as your name, the amount and any message.
+            Audio Twin no longer takes donations. Earlier ones went through GitHub Sponsors, Ko-fi or PayPal, under
+            their own privacy policies. We never saw payment details, only what they showed us, such as a name, the
+            amount and any message.
           </li>
         </ul>
       </Section>

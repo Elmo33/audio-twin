@@ -264,7 +264,7 @@ Built and run by [Saba Momtselidze](https://github.com/Elmo33), with help from:
 
 ## Supporting the project
 
-The site is free and has no ads. If you'd like to chip in: [GitHub Sponsors](https://github.com/sponsors/Elmo33), [Ko-fi](https://ko-fi.com/sabamom) or [PayPal](https://paypal.me/sabamom).
+The site is free and has no ads. It doesn't take donations.
 
 ## Contributing
 
