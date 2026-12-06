@@ -273,7 +273,7 @@ const copy = {
       song: "Song",
       by: "By",
       moreThan: "Play count (the N in “N times”)",
-      giftedIntro: "Optional, but powerful: your twin will see this song and know it's theirs.",
+      giftedIntro: "Optional, but powerful: only your real twin can tell this song is theirs.",
       giftedSong: "Gifted song",
       giftedPlays: "Twin's play count",
       meIntro: "Your city is required. Then fill at least 2 of: age, star sign, listening time, year you joined. Blanks never count against you.",
