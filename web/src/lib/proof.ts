@@ -72,10 +72,7 @@ export type ProofStats = {
 /** The top row of the home page: this many agreements or more. */
 export const PROOF_TOP = 9;
 
-/**
- * Bump when what's counted changes, so stored numbers are recomputed within the hour of a deploy, and
- * add a line to `t.how.counting.changes` (lib/copy.ts) saying what changed: the home page shows it.
- */
+/** Bump when what's counted changes, so stored numbers are recomputed within the hour of a deploy. */
 const PROOF_VERSION = 5;
 
 /** How long the proof query may run. The cron's function may run for 300 s. */
