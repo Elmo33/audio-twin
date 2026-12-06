@@ -123,7 +123,7 @@ function roughly(n: number) {
 }
 
 /**
- * "Is it real?": how many pairs of people agree on 9 or more, 8 and 7 things, next to what fake cards
+ * "Is it real?": how many pairs of people agree on 9, 8 and 7 things, next to what fake cards
  * get by chance (lib/proof.ts), each split into pairs that are on each other's cards and one-way pairs
  * (most of Spotify's twins). Green dots only, no "out of": cards show different things, so there's no
  * one maximum. Only the top of the scale: below 7, real and fake cards look the same, which is the
@@ -164,13 +164,8 @@ async function Proof({ t }: { t: Dict }) {
             }`}
           >
             <span className="w-10 shrink-0 text-xl font-black sm:w-12 sm:text-2xl">
-              <span className="sr-only">
-                {fmt(score === PROOF_TOP ? t.landing.proofRowLabelTop : t.landing.proofRowLabel, { n: score })}
-              </span>
-              <span aria-hidden>
-                {score}
-                {score === PROOF_TOP && "+"}
-              </span>
+              <span className="sr-only">{fmt(t.landing.proofRowLabel, { n: score })}</span>
+              <span aria-hidden>{score}</span>
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span aria-hidden className="flex gap-1 sm:gap-1.5">
