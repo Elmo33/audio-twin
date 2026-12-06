@@ -1,8 +1,6 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { t } from "@/lib/copy";
 import { INSTAGRAM_URL, REPO_URL, X_URL } from "@/lib/site";
-import { FooterSupport } from "@/components/SupportCard";
 import { MatchesNavLink } from "@/components/MatchesNavLink";
 
 export function Header() {
@@ -25,9 +23,6 @@ export function Header() {
 export function Footer() {
   return (
     <footer data-sticky-mobile-cta-stop className="px-5 py-8 text-center text-xs text-muted">
-      <Suspense>
-        <FooterSupport />
-      </Suspense>
       <p>{t.common.footer}</p>
       <nav className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2">
         <Link href="/how-it-works#faq" prefetch={false} className="rounded underline hover:text-white">

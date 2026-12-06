@@ -15,7 +15,6 @@ import { fmt, t, type Dict } from "@/lib/copy";
 import { birthdayOff, byDot, matchDots, type Direction, type FieldResult } from "@/lib/match";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
-import { ThanksLine } from "@/components/SupportCard";
 import { recordVisit } from "@/lib/visits";
 import { storyOpen } from "@/lib/policy";
 
@@ -190,8 +189,6 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
           note={t.detail.otherCardTheirs}
         />
         {birthdayOff(r) && <p className="text-sm text-muted">{t.detail.birthdayHint}</p>}
-
-        {both && <ThanksLine />}
 
         {storyOpen(user.policy, mine, both) && (
           <ShareStory

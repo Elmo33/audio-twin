@@ -15,18 +15,6 @@ const copy = {
     followOnInstagram: "Follow on Instagram",
     reportProblem: "Report a problem",
     cityData: "City data:",
-    supportTitle: "Run by one person, paid for out of pocket",
-    supportBody:
-      "Audio Twin has no company or funding behind it: I build it in my spare time (and a few days off work), and the hosting bill grows with every visitor. No ads, no trackers, no selling your answers. If it helped you, any amount helps keep it online.",
-    // After someone says "that's me" on a match: one quiet line, at the moment the site just helped.
-    thanksLine: "Glad you found each other. Audio Twin is run by one person, paid for out of pocket.",
-    thanksLink: "Help keep it online",
-    donate: {
-      kofi: { label: "Buy me a coffee on Ko-fi ☕", url: "https://ko-fi.com/sabamom" },
-      paypal: { label: "Donate with PayPal", url: "https://paypal.me/sabamom" },
-      github: { label: "or sponsor on GitHub", url: "https://github.com/sponsors/Elmo33" },
-    },
-    dismiss: "Dismiss",
     footer: "Not affiliated with Spotify. We store only the fields you type — never screenshots.",
   },
   landing: {

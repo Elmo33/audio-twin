@@ -16,7 +16,6 @@ import { PartnerEquals } from "@/components/PartnerEquals";
 import { equalsOn, partnerAgeOk } from "@/lib/partners";
 import { SaveLinkBanner } from "@/components/SaveLinkBanner";
 import { ShareSearch } from "@/components/ShareSearch";
-import { SupportCard } from "@/components/SupportCard";
 import { pickTwinCard } from "@/lib/share";
 import { currentUser, findCandidates, getProfiles, hiddenForAge, waitingOnMe, type Candidate } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
@@ -228,7 +227,6 @@ async function Matches() {
           {hidden}
           {privateLink}
           {partner}
-          <SupportCard twins={0} />
         </div>
       ) : (
         <>
@@ -336,7 +334,6 @@ async function Matches() {
             {hidden}
             {privateLink}
             {partner}
-            <SupportCard twins={perfect.length + twins.length} />
             {/* A public call for stories: links out to Instagram DMs, so the site stores nothing new. */}
             {INSTAGRAM_URL && (
               <p className="text-center text-sm text-muted">
