@@ -65,8 +65,8 @@ const copy = {
     proofRowFake: "fake cards: {n}",
     proofChangeTitle: "These numbers can go down as well as up.",
     proofChangeBody: "Every new check for fake pairs runs on every card, old ones too.",
-    proofDecoy: "Fake cards (star sign flipped, so any match is chance) reached 8 or more {n} times in {tries} tries.",
-    proofDecoyZero: "Fake cards (star sign flipped, so any match is chance) never reached 8, in {tries} tries.",
+    proofDecoy: "Fake cards (star sign flipped, so any match is chance) reached 8 or more {n} times in over {tries} tries.",
+    proofDecoyZero: "Fake cards (star sign flipped, so any match is chance) never reached 8, in over {tries} tries.",
     proofUpdated: "Updated daily.",
   },
   how: {
