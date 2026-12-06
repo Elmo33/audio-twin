@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import type postgres from "postgres";
 import { sql } from "./db";
@@ -139,58 +139,17 @@ export async function getProfiles(userId: string): Promise<{ twin: Profile; me: 
   return twin && me ? { twin, me } : null;
 }
 
-// Match lists are cached per user in Vercel's Runtime Cache, shared across function instances, so
-// /matches and every /matches/[id] don't each re-run the PostGIS search. Someone else's new or edited
-// card shows up within CANDIDATES_LIFE.revalidate; a person's own save drops their entry at once
-// (forgetCandidates). Deleted cards are filtered out on every read instead (see findCandidates).
-const CANDIDATES_TAG = "candidates";
-const candidatesTag = (userId: string) => `candidates:${userId}`;
-// 2 hours: each recompute sends up to 2 × KEEP_PER_RANKING full cards out of the database (about
-// 85 KB), the biggest share of its transfer out once launch traffic settled, and transfer out is what
-// the database bill is made of. New cards now arrive at under a thousand an hour, so a list two hours
-// old misses little; match emails don't read this cache.
-const CANDIDATES_LIFE = { stale: 60, revalidate: 7200, expire: 28800 };
-
-/** After a person saves their card: their own list is recomputed on the next read. */
-export function forgetCandidates(userId: string) {
-  revalidateTag(candidatesTag(userId), { expire: 0 });
-}
-
-/**
- * From a server action, after a change the person should see on the very next page (hiding someone,
- * or bringing them back): unlike revalidateTag, the next read waits for the fresh list instead of
- * serving the cached one once more. Server actions only.
- */
-export function refreshCandidates(userId: string) {
-  updateTag(candidatesTag(userId));
-}
-
-/**
- * The cached list, minus anyone who deleted their card since it was cached. Deletions used to drop
- * every cached list instead, but they come every few seconds at launch traffic, which kept the cache
- * empty and re-ran the search on nearly every page view. The check runs on every page view, so only
- * the deleted ids come back (usually none), not every id that's still there.
- */
+// Match lists are not kept in Vercel's Runtime Cache any more (6 Dec 2026). Each saved list cost
+// about eight times what it saved in database transfer: around $10 a day in cache writes at 50,000
+// lists a day, against under $2 of transfer. The search now runs on each page view, once per
+// request (React's cache), so a list is always fresh: a new card, a saved card, a hidden person and a
+// deleted card all show at once, with nothing to invalidate. If traffic ever outgrows the database
+// again, bring back a "use cache: remote" wrapper here with a per-user tag.
 export async function findCandidates(user: User): Promise<Candidate[]> {
-  return withoutDeleted(await candidatesFor(user.id));
+  return candidatesFor(user.id);
 }
 
-export async function withoutDeleted(list: Candidate[]): Promise<Candidate[]> {
-  if (list.length === 0) return list;
-  const gone = await sql<{ id: string }[]>`
-    SELECT x.id FROM unnest(${list.map((c) => c.id)}::uuid[]) AS x(id)
-    WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = x.id)`;
-  if (gone.length === 0) return list;
-  const ids = new Set(gone.map((r) => r.id));
-  return list.filter((c) => !ids.has(c.id));
-}
-
-async function candidatesFor(userId: string): Promise<Candidate[]> {
-  "use cache: remote";
-  cacheTag(CANDIDATES_TAG, candidatesTag(userId));
-  cacheLife(CANDIDATES_LIFE);
-  return computeCandidates(userId);
-}
+const candidatesFor = cache((userId: string) => computeCandidates(userId));
 
 /**
  * How many people each of the search's two rankings keeps (see the query in computeCandidates), so a
@@ -200,9 +159,7 @@ async function candidatesFor(userId: string): Promise<Candidate[]> {
 export const KEEP_PER_RANKING = 150;
 
 /**
- * The live search, never cached. Anything that is counted or can't be undone (the perfect-match
- * counter) must use this, not findCandidates: the cached list can be minutes old, and the other
- * person's edits don't clear it.
+ * The live search. findCandidates runs it once per request.
  */
 export async function computeCandidates(userId: string): Promise<Candidate[]> {
   const mine = await getProfiles(userId);
@@ -375,7 +332,7 @@ export async function scorePair(userId: string, otherId: string): Promise<MatchR
 /**
  * Whether `otherId` is a perfect match for `user` (see isPerfect in match.ts): every field both sides
  * filled in agrees in both directions, and the connection screen is strong enough to count. Scores
- * just this pair from fresh data, not the cached list. It used to re-run the whole candidate search,
+ * just this pair. It used to re-run the whole candidate search,
  * which could fail under load or leave the pair out of a crowded city's capped list, and either way
  * the pair was silently counted as not perfect.
  * Best effort: if scoring fails the pair isn't counted as perfect, and confirming still works. The
@@ -453,8 +410,9 @@ export async function getConfirmations(me: string, other: string) {
 
 /**
  * How many of this person's matches are waiting on their "yes": strong matches they haven't confirmed,
- * and anyone in their list who confirmed them first. Reads the cached list (findCandidates) plus one
- * lookup on the confirmations primary key, so it's cheap enough for the header badge.
+ * and anyone in their list who confirmed them first. Runs the search (about 15 ms in the database,
+ * Dec 2026) plus one lookup on the confirmations primary key; the badge asks at most every few
+ * minutes per tab.
  */
 export async function countWaiting(user: User): Promise<number> {
   const list = await findCandidates(user);

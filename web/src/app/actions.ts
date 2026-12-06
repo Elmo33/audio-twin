@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
 import {
   SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, findCandidates, getConfirmations, getProfiles, getUserById,
-  isPerfectMatch, refreshCandidates,
+  isPerfectMatch,
 } from "@/lib/data";
 import { buildCheck, grade, passed, saveCheck } from "@/lib/music-check";
 import { OLD_ADULT_FLAG, PARTNER_FLAG } from "@/lib/session-flag";
@@ -78,8 +78,6 @@ export async function notMyTwin(otherId: string) {
     const [row] = await sql<{ campaign: string }[]>`SELECT campaign FROM users WHERE id = ${user.id}`;
     await increment(sql, "match_dismissed", row?.campaign ?? "direct");
   }
-  // The list is cached: recompute it so they're gone now and someone else can take their place.
-  refreshCandidates(user.id);
   redirect("/matches");
 }
 
@@ -88,7 +86,6 @@ export async function showAgain(otherId: string) {
   const user = await currentUser();
   if (!user || !UUID.test(otherId)) return;
   await undismissPair(user.id, otherId);
-  refreshCandidates(user.id);
   refresh();
 }
 
@@ -217,7 +214,6 @@ export async function goBackTo60() {
 export async function deleteMe() {
   const user = await currentUser();
   if (user) {
-    // Other people's cached match lists may still hold this card; findCandidates drops it on read.
     await sql`DELETE FROM users WHERE id = ${user.id}`;
   }
   const store = await cookies();
