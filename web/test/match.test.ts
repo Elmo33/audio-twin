@@ -205,6 +205,32 @@ describe("one-way matches", () => {
     expect(r.perfect).toBe(false);
   });
 
+  it("offers cousins only on shared taste: a genre, an artist or the song, not the same top-artist count", () => {
+    const bare = { ...card, artist_a: "Mitski", artist_b: "Lorde" };
+    const other = { artist_a: "Phoebe Bridgers", artist_b: "Clairo" };
+    const counts = scoreMatch(
+      profile({ ...bare, shared_artists: 8, shared_songs: 3, listening_age: "20s" }),
+      me,
+      profile({ ...other, shared_artists: 8, shared_songs: 3, listening_age: "20s" }),
+      them,
+      null,
+      null,
+    );
+    expect(counts.music).toBe(true); // still counts toward a twin match
+    expect(counts.taste).toBe(false);
+    for (const shared of [{ genre: "Indie Pop" }, { artist_a: "Lorde" }, { song: "Ribs" }]) {
+      const r = scoreMatch(
+        profile({ ...bare, genre: "Indie Pop", song: "Ribs" }),
+        me,
+        profile({ ...other, genre: "Metal", song: "Other", ...shared }),
+        them,
+        null,
+        null,
+      );
+      expect(r.taste).toBe(true);
+    }
+  });
+
   it("isn't a twin on age, sign and city alone: the cards must share something musical", () => {
     const lookalike = scoreMatch(profile({ ...mine, genre: null }), me, profile({ ...theirs, genre: null }), them, 0, null);
     expect(lookalike.way).toBe("mine");

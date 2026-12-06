@@ -18,8 +18,17 @@ export const MIN_FIT_FIELDS = 2;
 export const MUSIC_FIELDS = ["genre", "song", "artists", "shared_artists", "shared_songs"];
 
 /**
+ * The music fields that show the two people's own taste overlaps, for audio cousins. The top-artist
+ * and top-song counts aren't here: "8 of your top artists are the same" is how much a person shares
+ * with their own twin, so two cards showing the same number say nothing about each other's taste.
+ * (For twins they do count: both sides of a real pair see the same number.) Dec 2026: 45% of cousin
+ * pairs shared only that number, against 49% sharing a genre, an artist or the song.
+ */
+export const TASTE_FIELDS = ["genre", "song", "artists"];
+
+/**
  * Possible twins from this score up are listed openly; below it they sit behind the "weaker matches"
- * toggle. (Audio cousins are offered on shared music instead: see `music` and the match page.)
+ * toggle. (Audio cousins are offered on shared taste instead: see `taste` and the match page.)
  */
 export const COUSIN_MIN_RATIO = 0.5;
 
@@ -90,6 +99,8 @@ export type MatchResult = {
   strong: boolean;
   /** at least one music field (MUSIC_FIELDS) agrees */
   music: boolean;
+  /** the two cards share a genre, an artist or the song (TASTE_FIELDS): what audio cousins need */
+  taste: boolean;
   /**
    * A perfect twin: a twin match where each card describes the other, both ways. Spotify's twins are
    * usually one-way, so this is rare (fewer than 1 in 100 confirmed twins) and pointed out.
@@ -366,6 +377,7 @@ export function scoreMatch(
   const counted = all.filter(counts);
   const total = tally(all);
   const music = connection.some((f) => f.ok && MUSIC_FIELDS.includes(f.key));
+  const taste = connection.some((f) => f.ok && TASTE_FIELDS.includes(f.key));
   // Spotify only pairs people in different countries, so two people living in the same country can't
   // be each other's twins, whatever their cards say. They can still be audio cousins.
   const sameCountry = sameCountryOf(myMe, theirMe);
@@ -383,6 +395,7 @@ export function scoreMatch(
     matched: counted.filter((f) => f.ok).length,
     strong,
     music,
+    taste,
     perfect: strong && way === "both",
   };
 }

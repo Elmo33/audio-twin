@@ -50,9 +50,10 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   const r = candidate.result;
   const both = iConfirmed && theyConfirmed;
   const cousins = both && (mine === "cousin" || theirs === "cousin");
-  // Cousins means "not twins, but you share music", so it's only offered when a music field agrees
-  // (or they already asked). Age and star sign alone aren't shared taste.
-  const offerCousin = r.music || theirs === "cousin";
+  // Cousins means "not twins, but you share music", so it's only offered when the two cards share a
+  // genre, an artist or the song (or they already asked). Age and star sign alone aren't shared taste,
+  // and neither is the same top-artist count (see TASTE_FIELDS).
+  const offerCousin = r.taste || theirs === "cousin";
   const tw = candidate.twin;
   const dots = matchDots(r);
   // The music check stands in for the open "real test" box on v2 cards (only the v2 policy covers
