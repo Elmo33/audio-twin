@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "@/lib/db";
+import { dropOwnCountryCities, ownCountryCities } from "./own-country";
 import { KEEP_PER_RANKING, findCandidates, withoutDeleted, type User } from "@/lib/data";
 
 const CITIES = [
@@ -17,7 +18,8 @@ const CITIES = [
 ];
 
 type Fields = Record<string, string | number | null>;
-type Person = { twinCity: number; meCity: number; twin?: Fields; me?: Fields };
+/** `realHome`: live in the fixture city itself, not a copy in a country of their own (see own-country.ts). */
+type Person = { twinCity: number; meCity: number; twin?: Fields; me?: Fields; realHome?: boolean };
 
 /** Inserts everyone in a few statements, so a test can fill a city with hundreds of people. */
 async function makeUsers(people: Person[]): Promise<User[]> {
@@ -29,19 +31,21 @@ async function makeUsers(people: Person[]): Promise<User[]> {
     age: null, star_sign: null, listens: null, joined_month: null, joined_year: null,
     artist_a: null, artist_b: null, shared_artists: null,
   };
+  const copies = await ownCountryCities(sql, people.filter((p) => !p.realHome).map((p) => p.meCity));
+  const homes = people.map((p) => (p.realHome ? p.meCity : copies.shift()!));
   const profiles = people.flatMap((p, i) => {
     const user_id = idOf.get(users[i].token_hash)!;
     return [
       { ...blank, user_id, kind: "twin", city_id: p.twinCity, ...(p.twin ?? { age: 25, joined_year: 2015 }) },
-      { ...blank, user_id, kind: "me", city_id: p.meCity, ...(p.me ?? { age: 25, joined_year: 2015 }) },
+      { ...blank, user_id, kind: "me", city_id: homes[i], ...(p.me ?? { age: 25, joined_year: 2015 }) },
     ];
   });
   await sql`INSERT INTO profiles ${sql(profiles)}`;
   return users.map((u) => ({ id: idOf.get(u.token_hash)!, alias: u.alias, contact: null, is_adult: false, policy: 1 as const, token: u.token_hash }));
 }
 
-const makeUser = async (twinCity: number, meCity: number, twin?: Fields, me?: Fields) =>
-  (await makeUsers([{ twinCity, meCity, twin, me }]))[0];
+const makeUser = async (twinCity: number, meCity: number, twin?: Fields, me?: Fields, realHome = false) =>
+  (await makeUsers([{ twinCity, meCity, twin, me, realHome }]))[0];
 
 describe("candidate search", () => {
   beforeAll(async () => {
@@ -54,6 +58,7 @@ describe("candidate search", () => {
   });
   afterAll(async () => {
     await sql`DELETE FROM users WHERE alias = 'cand-test'`;
+    await dropOwnCountryCities(sql);
     await sql`DELETE FROM cities WHERE id = ANY(${CITIES.map((c) => c.id)})`;
     await sql.end();
   });
@@ -79,7 +84,8 @@ describe("candidate search", () => {
 
   it("treats a same-named city on the card as a hit, even if it's the wrong Springfield", async () => {
     const me = await makeUser(990002, 990003); // card says Springfield MO, I live in Seattle
-    const twin = await makeUser(990004, 990001); // lives in Springfield IL
+    // the city's own name and country matter here, so the real Springfield IL, not a copy
+    const twin = await makeUser(990004, 990001, undefined, undefined, true); // lives in Springfield IL
     const stranger = await makeUser(990004, 990005); // lives in Chicago
 
     const ids = (await findCandidates(me)).map((c) => c.id);

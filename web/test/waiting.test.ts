@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "@/lib/db";
+import { dropOwnCountryCities, ownCountryCity } from "./own-country";
 import { countWaiting, type User } from "@/lib/data";
 import { confirmPair } from "@/lib/pairs";
 
@@ -18,7 +19,7 @@ async function makeUser(twin: Fields, me: Fields): Promise<User> {
   const blank = Object.fromEntries([...Object.keys(twin), ...Object.keys(me)].map((k) => [k, null]));
   await sql`INSERT INTO profiles ${sql([
     { ...blank, user_id: id, kind: "twin", city_id: 992002, ...twin },
-    { ...blank, user_id: id, kind: "me", city_id: 992001, ...me },
+    { ...blank, user_id: id, kind: "me", city_id: await ownCountryCity(sql, 992001), ...me },
   ])}`;
   return { id, alias: "waiting-test", contact: null, is_adult: false, policy: 1 as const, token };
 }
@@ -39,6 +40,7 @@ describe("matches waiting on a person's yes", () => {
   });
   afterAll(async () => {
     await sql`DELETE FROM users WHERE alias = 'waiting-test'`;
+    await dropOwnCountryCities(sql);
     await sql`DELETE FROM cities WHERE id = ANY(${CITIES.map((c) => c.id)})`;
     await sql.end();
   });

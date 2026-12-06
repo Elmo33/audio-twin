@@ -4,7 +4,7 @@ import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import type postgres from "postgres";
 import { sql } from "./db";
-import { RADIUS_KM, isPerfect, scoreMatch, type MatchResult } from "./match";
+import { MADE_TOGETHER_SEC, RADIUS_KM, isPerfect, scoreMatch, type MatchResult } from "./match";
 import type { Profile } from "./types";
 import { MIN_AGE, ageOk } from "./validate";
 import type { Policy } from "./policy-version";
@@ -382,8 +382,14 @@ export async function scorePair(userId: string, otherId: string): Promise<MatchR
  */
 export async function isPerfectMatch(user: User, otherId: string): Promise<boolean> {
   try {
-    const result = await scorePair(user.id, otherId);
-    return result ? isPerfect(result) : false;
+    const [result, [gap]] = await Promise.all([
+      scorePair(user.id, otherId),
+      sql<{ together: boolean }[]>`
+        SELECT abs(extract(epoch FROM a.created_at - b.created_at)) < ${MADE_TOGETHER_SEC} AS together
+        FROM users a, users b WHERE a.id = ${user.id} AND b.id = ${otherId}`,
+    ]);
+    // Cards made together aren't counted as a pair the site found (MADE_TOGETHER_SEC in match.ts).
+    return result && !gap?.together ? isPerfect(result) : false;
   } catch (err) {
     console.error("perfect match check failed", err);
     return false;

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "@/lib/db";
+import { dropOwnCountryCities, ownCountryCity } from "./own-country";
 import { computeCandidates, isPerfectMatch, scorePair, type User } from "@/lib/data";
 
 const CITIES = [
@@ -11,15 +12,21 @@ const CITIES = [
 
 type Fields = Record<string, string | number | null>;
 
-async function makeUser(twinCity: number, meCity: number, twin: Fields, me: Fields): Promise<User> {
+// Each card is saved a few hours after the last, so no pair counts as made together (match.ts).
+let hoursAgo = 0;
+
+async function makeUser(twinCity: number, meCity: number, twin: Fields, me: Fields, made?: string): Promise<User> {
   const token = randomUUID();
+  hoursAgo += 3;
   const [{ id }] = await sql<{ id: string }[]>`
-    INSERT INTO users (token_hash, alias) VALUES (${token}, 'perfect-test') RETURNING id`;
+    INSERT INTO users (token_hash, alias, created_at)
+    VALUES (${token}, 'perfect-test', coalesce(${made ?? null}::timestamptz, now() - make_interval(hours => ${hoursAgo})))
+    RETURNING id`;
   // A multi-row insert needs the same columns on every row.
   const blank = Object.fromEntries([...Object.keys(twin), ...Object.keys(me)].map((k) => [k, null]));
   await sql`INSERT INTO profiles ${sql([
     { ...blank, user_id: id, kind: "twin", city_id: twinCity, ...twin },
-    { ...blank, user_id: id, kind: "me", city_id: meCity, ...me },
+    { ...blank, user_id: id, kind: "me", city_id: await ownCountryCity(sql, meCity), ...me },
   ])}`;
   return { id, alias: "perfect-test", contact: null, is_adult: false, policy: 1 as const, token };
 }
@@ -40,6 +47,7 @@ describe("perfect pair check on confirm", () => {
   });
   afterAll(async () => {
     await sql`DELETE FROM users WHERE alias = 'perfect-test'`;
+    await dropOwnCountryCities(sql);
     await sql`DELETE FROM cities WHERE id = ANY(${CITIES.map((c) => c.id)})`;
     await sql.end();
   });
@@ -49,6 +57,14 @@ describe("perfect pair check on confirm", () => {
     const b = await makeUser(991001, 991002, { ...connection, ...aSelf }, bSelf);
     expect(await isPerfectMatch(a, b.id)).toBe(true);
     expect(await isPerfectMatch(b, a.id)).toBe(true);
+  });
+
+  it("doesn't count a pair whose cards were made within an hour of each other", async () => {
+    const at = "2026-12-03T10:00:00Z";
+    const a = await makeUser(991002, 991001, { ...connection, ...bSelf }, aSelf, at);
+    const b = await makeUser(991001, 991002, { ...connection, ...aSelf }, bSelf, "2026-12-03T10:12:00Z");
+    expect((await scorePair(a.id, b.id))?.perfect).toBe(true); // they still see each other as twins
+    expect(await isPerfectMatch(a, b.id)).toBe(false); // but it isn't counted as one the site found
   });
 
   it("scores a pair exactly as the full search does", async () => {
