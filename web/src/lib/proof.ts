@@ -24,9 +24,19 @@ import { longClient } from "./stats";
  * A pair whose two cards were saved within MADE_TOGETHER_SEC of each other doesn't count either
  * (see match.ts): made together, not found.
  *
+ * Four more things keep a pair out, on both sides of the comparison (real and fake):
+ * - Both cards show the same gifted song with the same play count. That song comes from the other
+ *   person's own library, so on two real cards it differs; the same one twice means one card was copied
+ *   from the other (Dec 2026: 6 of 11,140 twin yeses).
+ * - Either person said "No, that's not my twin" to the other.
+ * - People are counted once: accounts with the same contact are one person, and so are accounts with no
+ *   contact whose two cards are identical (someone who filled in the same card twice).
+ * - Both people said yes to the same third person: one listener hardly ever fits two twins' cards in
+ *   different countries, so it means one person ran both accounts.
+ *
  * The control: the same check with every card's star sign flipped to the opposite one. Those pairs
- * only line up by coincidence, so they show what chance alone gets you. Pairs at 8 or 9 come from
- * real cards and (as of Dec 2026) never from the flipped ones.
+ * only line up by coincidence, so they show what chance alone gets you. Each row shows its own fake
+ * count: as of Dec 2026, fake cards reach 7 about half as often as real ones, and 8 or 9 never.
  *
  * Each pair is also split by way: "both ways" when each card describes the other person (city, age,
  * star sign, by the site's rule), else one-way (B is on A's card, but B's card shows someone else).
@@ -39,7 +49,7 @@ import { longClient } from "./stats";
  * 6 of 6, in ~1.2 million tries each), so it would prove nothing.
  */
 export type ProofStats = {
-  /** distinct pairs of people (accounts sharing a contact are one person) whose best score is 9 or more, 8 and 7 */
+  /** distinct pairs of people whose best score is 9 or more, 8 and 7 */
   pairs9: number;
   pairs8: number;
   pairs7: number;
@@ -47,8 +57,13 @@ export type ProofStats = {
   both9: number;
   both8: number;
   both7: number;
-  /** flipped-sign comparisons made, and how many of them reached 8 or 9 */
+  /** flipped-sign comparisons made */
   decoyTries: number;
+  /** fake pairs of people (same rules as the real ones) whose best score is 9 or more, 8 and 7 */
+  decoy9: number;
+  decoy8: number;
+  decoy7: number;
+  /** decoy9 + decoy8, kept for numbers stored before the per-row split */
   decoy8plus: number;
   /** PROOF_VERSION when stored; older numbers are recomputed by the next cron */
   version?: number;
@@ -58,7 +73,7 @@ export type ProofStats = {
 export const PROOF_TOP = 9;
 
 /** Bump when what's counted changes, so stored numbers are recomputed within the hour of a deploy. */
-const PROOF_VERSION = 4;
+const PROOF_VERSION = 5;
 
 /** How long the proof query may run. The cron's function may run for 300 s. */
 export const PROOF_TIMEOUT_SEC = 240;
@@ -77,7 +92,9 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
       both8: string;
       both7: string;
       decoy_tries: string;
-      decoy8plus: string;
+      decoy9: string;
+      decoy8: string;
+      decoy7: string;
     }[]
   >`
     WITH signs(s, i) AS (VALUES ('Aries',0),('Taurus',1),('Gemini',2),('Cancer',3),('Leo',4),('Virgo',5),
@@ -120,56 +137,82 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
       FROM cand c
       JOIN profiles ta ON ta.user_id = c.a AND ta.kind = 'twin'
       JOIN profiles tb ON tb.user_id = c.b AND tb.kind = 'twin'
-      JOIN profiles mb ON mb.user_id = c.b AND mb.kind = 'me'),
-    -- A pair can be found from either person's card: count it once, at its better score.
-    best AS (
-      SELECT least(a, b) AS x, greatest(a, b) AS y, max(n) AS n FROM sc WHERE NOT decoy AND n >= 7 GROUP BY 1, 2),
+      JOIN profiles mb ON mb.user_id = c.b AND mb.kind = 'me'
+      -- the same gifted song and play count on both cards: one card was copied from the other (plays
+      -- first, so the song names are only normalised for the few pairs where they agree)
+      WHERE NOT coalesce(ta.gifted_plays = tb.gifted_plays AND artist_key(ta.gifted_song) = artist_key(tb.gifted_song), false)),
+    -- Only the top of the scale from here on: few rows, so the per-pair checks below are cheap.
+    top AS (
+      SELECT sc.* FROM sc
+      WHERE sc.n >= 7
+        AND NOT EXISTS (SELECT 1 FROM dismissals d
+          WHERE (d.from_user = sc.a AND d.to_user = sc.b) OR (d.from_user = sc.b AND d.to_user = sc.a))),
+    -- Count people, not accounts: accounts with the same contact are one person (people re-submit, and
+    -- some fill in both sides of a pair), and so are accounts with no contact whose two cards are
+    -- identical. A contact is compared without a leading "instagram:", "ig:", "@" and the like, and
+    -- without spaces, so "instagram: anna" and "@anna" are one person. A pair of one person's own
+    -- accounts is dropped. Accounts sharing a typed nickname aren't merged: many are just first names.
+    who AS (
+      SELECT u.id, u.created_at, coalesce(
+        nullif(regexp_replace(
+          regexp_replace(lower(trim(u.contact)), '^(instagram|insta|ig|discord|tiktok|snapchat|snap|twitter|x)\\s*[:-]\\s*', ''),
+          '^@+|\\s+', '', 'g'), ''),
+        'card:' || md5(concat_ws('|', m.city_id, m.age, m.star_sign, m.listens, m.joined_month, m.joined_year,
+          w.city_id, w.age, w.star_sign, artist_key(w.artist_a), artist_key(w.artist_b), artist_key(w.genre),
+          artist_key(w.song), artist_key(w.gifted_song), w.gifted_plays))) AS k
+      FROM users u
+      JOIN profiles m ON m.user_id = u.id AND m.kind = 'me'
+      JOIN profiles w ON w.user_id = u.id AND w.kind = 'twin'
+      WHERE u.id IN (SELECT a FROM top UNION SELECT b FROM top)),
+    keyed AS (
+      SELECT top.decoy, top.a, top.b, top.n, least(wa.k, wb.k) AS kx, greatest(wa.k, wb.k) AS ky
+      FROM top JOIN who wa ON wa.id = top.a JOIN who wb ON wb.id = top.b
+      WHERE wa.k <> wb.k AND abs(extract(epoch FROM wa.created_at - wb.created_at)) >= ${MADE_TOGETHER_SEC}),
     -- Both ways: each card describes the other person by the site's own rule (lib/match.ts): within
-    -- RADIUS_KM, age within a year, same star sign, blanks skipped. Only run on the few pairs left.
+    -- RADIUS_KM, age within a year, same star sign, blanks skipped. Only for real pairs.
     tagged AS (
-      SELECT b.x, b.y, b.n, (
+      SELECT k.*, NOT k.decoy AND (
         SELECT bool_and(coalesce(ST_DWithin(cc.geog, cs.geog, ${RADIUS_KM * 1000}::float8), false)
           AND coalesce(abs(c.age - s.age) <= 1, true) AND coalesce(c.star_sign = s.star_sign, true))
-        FROM (VALUES (b.x, b.y), (b.y, b.x)) v(card_of, self_of)
+        FROM (VALUES (k.a, k.b), (k.b, k.a)) v(card_of, self_of)
         JOIN profiles c ON c.user_id = v.card_of AND c.kind = 'twin'
         JOIN profiles s ON s.user_id = v.self_of AND s.kind = 'me'
         LEFT JOIN cities cc ON cc.id = c.city_id
         LEFT JOIN cities cs ON cs.id = s.city_id) AS mutual
-      FROM best b),
-    -- Count people, not accounts: accounts with the same contact are one person (people re-submit, and
-    -- some fill in both sides of a pair), and a pair of one person's own accounts is dropped. No contact
-    -- = the account alone. Accounts sharing a typed nickname aren't merged: many are just first names.
-    keyed AS (
-      SELECT tg.n, tg.mutual,
-        coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
-        coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky
-      FROM tagged tg JOIN users ux ON ux.id = tg.x JOIN users uy ON uy.id = tg.y
-      WHERE abs(extract(epoch FROM ux.created_at - uy.created_at)) >= ${MADE_TOGETHER_SEC}),
+      FROM keyed k),
+    -- A pair can be found from either person's card and from several accounts: count it once, at its
+    -- best score.
+    -- Both people said "that's my twin" (or cousin) to the same third person. Spotify's twins live in
+    -- different countries, so one listener hardly ever fits both their cards: it means one person was
+    -- browsing with both accounts (Dec 2026: the "TWIN WHERE ARE U" account confirmed a Helsinki
+    -- listener only the other side's card could have shown it).
+    shared_yes AS (
+      SELECT DISTINCT least(wa.k, wb.k) AS kx, greatest(wa.k, wb.k) AS ky
+      FROM who wa
+      JOIN confirmations x ON x.from_user = wa.id
+      JOIN confirmations y ON y.to_user = x.to_user
+      JOIN who wb ON wb.id = y.from_user AND wb.k <> wa.k
+      WHERE x.to_user NOT IN (SELECT w.id FROM who w WHERE w.k IN (wa.k, wb.k))),
     people AS (
-      SELECT least(kx, ky), greatest(kx, ky), max(n) AS n, bool_or(mutual) AS mutual
-      FROM keyed WHERE kx <> ky GROUP BY 1, 2),
+      SELECT decoy, kx, ky, max(n) AS n, bool_or(mutual) AS mutual FROM tagged
+      WHERE (kx, ky) NOT IN (SELECT kx, ky FROM shared_yes)
+      GROUP BY 1, 2, 3),
     decoys AS (
-      SELECT count(*) AS tries FROM sc WHERE decoy),
-    -- The fake cards get the same people rule, so the two sides stay comparable.
-    decoy_hi AS (
-      SELECT count(DISTINCT (least(k.kx, k.ky), greatest(k.kx, k.ky))) AS hi
-      FROM sc
-      JOIN users ux ON ux.id = sc.a JOIN users uy ON uy.id = sc.b
-      CROSS JOIN LATERAL (SELECT
-        coalesce(lower(nullif(trim(ux.contact), '')), ux.id::text) AS kx,
-        coalesce(lower(nullif(trim(uy.contact), '')), uy.id::text) AS ky) k
-      WHERE sc.decoy AND sc.n >= 8 AND k.kx <> k.ky
-        AND abs(extract(epoch FROM ux.created_at - uy.created_at)) >= ${MADE_TOGETHER_SEC})
+      SELECT count(*) AS tries FROM sc WHERE decoy)
     SELECT
-      (SELECT count(*) FROM people WHERE n >= ${PROOF_TOP}) AS pairs9,
-      (SELECT count(*) FROM people WHERE n = 8) AS pairs8,
-      (SELECT count(*) FROM people WHERE n = 7) AS pairs7,
-      (SELECT count(*) FROM people WHERE n >= ${PROOF_TOP} AND mutual) AS both9,
-      (SELECT count(*) FROM people WHERE n = 8 AND mutual) AS both8,
-      (SELECT count(*) FROM people WHERE n = 7 AND mutual) AS both7,
-      decoys.tries AS decoy_tries,
-      decoy_hi.hi AS decoy8plus
-    FROM decoys, decoy_hi`;
+      count(*) FILTER (WHERE NOT decoy AND n >= ${PROOF_TOP}) AS pairs9,
+      count(*) FILTER (WHERE NOT decoy AND n = 8) AS pairs8,
+      count(*) FILTER (WHERE NOT decoy AND n = 7) AS pairs7,
+      count(*) FILTER (WHERE NOT decoy AND n >= ${PROOF_TOP} AND mutual) AS both9,
+      count(*) FILTER (WHERE NOT decoy AND n = 8 AND mutual) AS both8,
+      count(*) FILTER (WHERE NOT decoy AND n = 7 AND mutual) AS both7,
+      (SELECT tries FROM decoys) AS decoy_tries,
+      count(*) FILTER (WHERE decoy AND n >= ${PROOF_TOP}) AS decoy9,
+      count(*) FILTER (WHERE decoy AND n = 8) AS decoy8,
+      count(*) FILTER (WHERE decoy AND n = 7) AS decoy7
+    FROM people`;
+  const decoy9 = Number(row.decoy9);
+  const decoy8 = Number(row.decoy8);
   return {
     pairs9: Number(row.pairs9),
     pairs8: Number(row.pairs8),
@@ -178,7 +221,10 @@ async function computeProof(db: postgres.Sql): Promise<ProofStats> {
     both8: Number(row.both8),
     both7: Number(row.both7),
     decoyTries: Number(row.decoy_tries),
-    decoy8plus: Number(row.decoy8plus),
+    decoy9,
+    decoy8,
+    decoy7: Number(row.decoy7),
+    decoy8plus: decoy9 + decoy8,
     version: PROOF_VERSION,
   };
 }

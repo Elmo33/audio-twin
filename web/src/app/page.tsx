@@ -127,20 +127,28 @@ function roughly(n: number) {
  * get by chance (lib/proof.ts), each split into pairs that are on each other's cards and one-way pairs
  * (most of Spotify's twins). Green dots only, no "out of": cards show different things, so there's no
  * one maximum. Only the top of the scale: below 7, real and fake cards look the same, which is the
- * point of showing the top. Hidden until the cron has stored numbers and
- * there are enough at 8 or 9 to be worth showing.
+ * point of showing the top. Each row shows what the fake cards got at that score, so the 7 row (which
+ * fake cards reach too) reads honestly on its own. Shown once the cron has stored numbers and at least
+ * one pair reaches 8 or 9: the point is "real cards get there, fake cards don't", which holds at any
+ * count.
  */
 async function Proof({ t }: { t: Dict }) {
   const p = await getProof();
-  if (!p || p.pairs9 + p.pairs8 < STATS_MIN_SHOWN) return null;
+  if (!p || p.pairs9 + p.pairs8 === 0) return null;
   // Numbers stored before the both-ways split have no both*: show the rows without it until the cron
   // refills them (within the hour).
   const split = typeof p.both9 === "number";
-  const rows = [
-    { score: PROOF_TOP, n: p.pairs9, both: p.both9 },
-    { score: PROOF_TOP - 1, n: p.pairs8, both: p.both8 },
-    { score: PROOF_TOP - 2, n: p.pairs7, both: p.both7 },
+  // Numbers stored before the per-row fake counts have none: the rows show without them until the cron
+  // refills them.
+  const perRow = typeof p.decoy7 === "number";
+  const all = [
+    { score: PROOF_TOP, n: p.pairs9, both: p.both9, fake: p.decoy9 },
+    { score: PROOF_TOP - 1, n: p.pairs8, both: p.both8, fake: p.decoy8 },
+    { score: PROOF_TOP - 2, n: p.pairs7, both: p.both7, fake: p.decoy7 },
   ];
+  // Start at the highest row real pairs reach: a highlighted "0 pairs" on top reads as a broken counter.
+  const rows = all.slice(all.findIndex((r) => r.n > 0));
+  const top = rows[0].score;
   return (
     <section
       className="rounded-2xl bg-elevated p-5 sm:p-8"
@@ -156,11 +164,11 @@ async function Proof({ t }: { t: Dict }) {
       </h2>
       <p className="mt-2 max-w-2xl text-muted">{t.landing.proofBody}</p>
       <ul className="mt-5 space-y-2.5">
-        {rows.map(({ score, n, both }) => (
+        {rows.map(({ score, n, both, fake }) => (
           <li
             key={score}
             className={`flex items-center gap-3 rounded-xl px-4 py-3 sm:gap-5 sm:px-5 ${
-              score === PROOF_TOP ? "bg-accent/10 ring-2 ring-accent" : "bg-white/5"
+              score === top ? "bg-accent/10 ring-2 ring-accent" : "bg-white/5"
             }`}
           >
             <span className="w-10 shrink-0 text-xl font-black sm:w-12 sm:text-2xl">
@@ -182,6 +190,11 @@ async function Proof({ t }: { t: Dict }) {
             <span className="shrink-0 text-right">
               <span className="text-xl font-black sm:text-2xl">{n.toLocaleString()}</span>{" "}
               <span className="text-xs text-muted">{n === 1 ? t.landing.proofPairsOne : t.landing.proofPairs}</span>
+              {perRow && (
+                <span className="block text-xs text-muted">
+                  {fmt(t.landing.proofRowFake, { n: fake.toLocaleString() })}
+                </span>
+              )}
             </span>
           </li>
         ))}
