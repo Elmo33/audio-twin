@@ -1,5 +1,8 @@
 # Audio Twin Finder
 
+> [!NOTE]
+> **This project is no longer maintained.** Audio Twin ran during the Spotify Wrapped 2026 season (December 2026). The code stays here as a record of how it was built; new issues and pull requests won't be picked up.
+
 Spotify Wrapped 2026 pairs you with an anonymous **Audio Twin**, a listener with similar taste, and gives you no way to reach them. This site lets twins find each other: each person types in what their card shows, and when the twin does the same, they match.
 
 **Live:** [audiotwinapp.com](https://www.audiotwinapp.com) · **X:** [@AudioTwinApp](https://x.com/AudioTwinApp) · **Instagram:** [@audiotwin_app](https://www.instagram.com/audiotwin_app)
