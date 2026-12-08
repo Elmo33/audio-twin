@@ -8,7 +8,7 @@ export const NOINDEX: Metadata["robots"] = { index: false, follow: false };
 
 export const SITE_NAME = "Audio Twin";
 
-export const HOME_TITLE = "Spotify Wrapped 2026 Audio Twin Finder | Audio Twin";
+export const HOME_TITLE = "Find Your Spotify Audio Twin – Wrapped 2026 Audio Twin Finder";
 export const HOME_DESCRIPTION =
   "Looking for the listener on your Spotify Wrapped Audio Twin card? Enter your card’s clues. If your twin joins too, you can both confirm the match.";
 
