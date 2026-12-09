@@ -23,6 +23,7 @@ import { getHidden } from "@/lib/pairs";
 import { ageOk } from "@/lib/validate";
 import { getNotify } from "@/lib/notify";
 import { NotifyBox } from "@/components/NotifyBox";
+import { ContactBox } from "@/components/ContactBox";
 import { goBackTo60, showAgain } from "../actions";
 import { KeepCard } from "@/components/KeepCard";
 import { keptCard } from "@/lib/policy";
@@ -158,6 +159,15 @@ async function Matches() {
     </section>
   );
 
+  // No contact on the card: a twin who says yes would unlock nothing. Most people skip the field on
+  // the form, so it's asked again here, where the matches make the reason plain.
+  const contactAsk = !user.contact && (
+    <ContactBox title={t.contactBox.listTitle} body={t.contactBox.listBody} adult={user.is_adult} />
+  );
+  // Match emails are the one thing that brings people back, so until they're on, the box that offers
+  // them sits near the top instead of under the lists.
+  const emailsOff = !notify || notify.source === "contact_once";
+
   // People this user said aren't their twin, with an undo. Folded away: it's a safety net, not a list.
   const hidden = hiddenPeople.length > 0 && (
     <details className="group">
@@ -223,9 +233,11 @@ async function Matches() {
               <ShareSearch twinCard={twinCard} />
             </div>
           </section>
+          {contactAsk}
+          {emailsOff && privateLink}
           {musicNudge}
           {hidden}
-          {privateLink}
+          {!emailsOff && privateLink}
           {partner}
         </div>
       ) : (
@@ -274,6 +286,8 @@ async function Matches() {
             <KeepCard policy={user.policy} />
             {waitingList}
             <Spotlight t={t} c={best} share={<ShareSearch twinCard={twinCard} variant="ghost" />} />
+            {contactAsk}
+            {emailsOff && privateLink}
             {musicNudge}
             {/* A found twin's spotlight carries no share button, so it stays here for them. */}
             {best.result.strong && <ShareSearch twinCard={twinCard} variant="ghost" />}
@@ -332,7 +346,7 @@ async function Matches() {
               </details>
             )}
             {hidden}
-            {privateLink}
+            {!emailsOff && privateLink}
             {partner}
             {/* A public call for stories: links out to Instagram DMs, so the site stores nothing new. */}
             {INSTAGRAM_URL && (

@@ -8,6 +8,10 @@ import { fmt, t } from "./copy";
 export function matchEmail(o: {
   twins: number;
   cousins: number;
+  /** people this card said yes to who have said yes back, unseen (see yesBacks in notify.ts) */
+  backs?: number;
+  /** how many of those are twin pairs (both said twin); the rest are audio cousins */
+  backTwins?: number;
   /** the retired one-off email to an address left as a contact (no such rows remain; see schema.sql) */
   once: boolean;
   /** "we found your perfect twin" instead of "someone said yes" */
@@ -20,30 +24,42 @@ export function matchEmail(o: {
   policy: 1 | 2;
 }) {
   const e = t.email;
+  const backs = o.perfect ? 0 : (o.backs ?? 0);
+  // A yes back is the news once there is one: the contact is unlocked, which beats one more person asking.
   const subject = o.perfect
     ? e.subjectPerfect
-    : o.twins > 1
-      ? fmt(e.subjectTwinMany, { n: o.twins })
-      : o.twins === 1
-        ? e.subjectTwinOne
-        : e.subjectCousin;
+    : backs > 0
+      ? (o.backTwins ?? 0) > 0
+        ? e.subjectBack
+        : e.subjectBackCousin
+      : o.twins > 1
+        ? fmt(e.subjectTwinMany, { n: o.twins })
+        : o.twins === 1
+          ? e.subjectTwinOne
+          : e.subjectCousin;
 
   const lines: string[] = [];
+  const waiting = o.twins + o.cousins;
+  if (backs > 0) lines.push(backs === 1 ? e.back : fmt(e.backMany, { n: backs }), e.backOpen);
   if (o.perfect) {
     lines.push(e.perfect, e.perfectNobody);
+  } else if (backs > 0 && waiting === 0) {
+    // Only the yes back: nobody is waiting on an answer, so there's nothing to add.
   } else if (o.twins > 0) {
     lines.push(o.twins === 1 ? e.twinOne : fmt(e.twinMany, { n: o.twins }));
     if (o.cousins > 0) lines.push(fmt(e.cousins, { n: o.cousins }));
   } else {
     lines.push(o.cousins > 1 ? fmt(e.cousinsOnly, { n: o.cousins }) : e.cousinsOnlyOne);
   }
-  lines.push(o.perfect ? e.perfectUnlock : e.unlock);
+  if (o.perfect) lines.push(e.perfectUnlock);
+  else if (waiting > 0) lines.push(e.unlock);
+  const button = backs > 0 ? e.buttonBack : e.button;
   const why = o.once ? e.whyOnce : o.policy === 2 ? e.whyOptInV2 : e.whyOptIn;
   const deleted = o.policy === 2 ? e.deletedV2 : e.deleted;
 
   const text = [
     `${e.hi} ${lines.join(" ")}`,
-    `${e.button}: ${o.signInUrl}`,
+    `${button}: ${o.signInUrl}`,
     e.keepPrivate,
     ...(o.unconfirmed ? [e.unconfirmed] : []),
     "—",
@@ -63,7 +79,7 @@ export function matchEmail(o: {
 <p style="margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffffffcc">Audio Twin</p>
 <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;font-weight:900">${esc(subject)}</h1>
 <p style="margin:0 0 24px;font-size:16px;line-height:1.5">${esc(e.hi)} ${lines.map(esc).join(" ")}</p>
-<a href="${esc(o.signInUrl)}" style="display:inline-block;padding:12px 28px;border-radius:999px;background:#1ed760;color:#000000;font-weight:700;font-size:16px;text-decoration:none">${esc(e.button)}</a>
+<a href="${esc(o.signInUrl)}" style="display:inline-block;padding:12px 28px;border-radius:999px;background:#1ed760;color:#000000;font-weight:700;font-size:16px;text-decoration:none">${esc(button)}</a>
 <p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#ffffffcc">${esc(e.keepPrivate)}</p>${
     o.unconfirmed ? `\n<p style="margin:12px 0 0;font-size:13px;line-height:1.5;color:#ffffffcc">${esc(e.unconfirmed)}</p>` : ""
   }

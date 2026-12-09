@@ -35,7 +35,10 @@ export function NotifyBox({
   once,
   policy,
   news,
+  title,
 }: {
+  /** replaces the box's heading where it stands alone (the match page), away from the "come back" text */
+  title?: string;
   current: string | null;
   once: boolean;
   /** the card's privacy policy (lib/policy.ts): v2 gets the news emails tick and the v2 wording */
@@ -87,7 +90,7 @@ export function NotifyBox({
 
   return (
     <div className="mt-4 rounded-lg bg-black/25 p-4">
-      <h3 className="font-bold">{n.boxTitle}</h3>
+      <h3 className="font-bold">{title ?? n.boxTitle}</h3>
       <p className="mt-1 text-sm text-muted">
         {once && current ? fmt(n.boxOnce, { email: current }) : policy === 2 ? n.boxBodyV2 : n.boxBody}
       </p>
