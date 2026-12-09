@@ -375,6 +375,27 @@ export async function waitingOnMe(user: User): Promise<{ id: string; alias: stri
 }
 
 /**
+ * People this person and the other have both said yes to: the pairs whose contacts are unlocked. The
+ * list is what a "said yes back" email (yesBacks in notify.ts) lands on, and most of these came from
+ * one-way matches, so they may be in no other section. `fresh` marks a yes back from the last week
+ * (theirs came after mine), which is the news; the rest are there to find again. Newest first.
+ */
+export async function confirmedWithMe(user: User): Promise<{ id: string; alias: string; kind: ConfirmKind; fresh: boolean }[]> {
+  return sql<{ id: string; alias: string; kind: ConfirmKind; fresh: boolean }[]>`
+    SELECT u.id, u.alias,
+      CASE WHEN c.kind = 'twin' AND r.kind = 'twin' THEN 'twin' ELSE 'cousin' END AS kind,
+      (c.created_at > r.created_at AND c.created_at > now() - interval '7 days') AS fresh
+    FROM confirmations c
+    JOIN confirmations r ON r.from_user = c.to_user AND r.to_user = c.from_user
+    JOIN users u ON u.id = c.from_user
+    WHERE c.to_user = ${user.id}
+      AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.from_user = c.to_user AND d.to_user = c.from_user)
+      AND NOT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = u.id AND p.age < ${MIN_AGE})
+    ORDER BY greatest(c.created_at, r.created_at) DESC
+    LIMIT 50`;
+}
+
+/**
  * One match for the match page: from this person's list, or, when they aren't in it, anyone who has
  * said yes to them or been said yes to by them. Without that second case, someone who picked you
  * from their own list (most matches are one-way) led to a 404, and so did the button in the email

@@ -33,6 +33,8 @@ const { setMatchEmails } = await import("@/app/actions");
 const { GET: openLink } = await import("@/app/r/[token]/route");
 const { confirmPair, dismissPair } = await import("@/lib/pairs");
 const { matchEmail } = await import("@/lib/email-template");
+const { saveYesBacksSeen } = await import("@/lib/visits");
+const { confirmedWithMe } = await import("@/lib/data");
 const { hashIp, ipBucket } = await import("@/lib/ip");
 type OutgoingEmail = import("@/lib/notify").OutgoingEmail;
 
@@ -180,8 +182,15 @@ describe("match emails", () => {
     // they answer: I'm told, with nothing about who, and no "say yes too" (I already did)
     await confirmPair(them.id, me.id, "direct");
     await confirmPair(them.id, seen.id, "direct");
-    // `seen` opened their matches after the yes back, so there's nothing left to tell them
-    await sql`UPDATE users SET last_seen_at = now() + interval '1 minute' WHERE id = ${seen.id}`;
+    // `seen` opened their matches after the yes back (not the day's first visit, which is the only one
+    // saveVisit moves last_seen_at on), so there's nothing left to tell them
+    await sql`UPDATE users SET last_seen_at = now() - interval '1 hour' WHERE id = ${seen.id}`;
+    await saveYesBacksSeen(seen.id, sql);
+    // and it writes nothing for a card with no yes back waiting
+    const lastSeen = async () => (await sql`SELECT last_seen_at FROM users WHERE id = ${them.id}`)[0].last_seen_at;
+    const was = await lastSeen();
+    await saveYesBacksSeen(them.id, sql);
+    expect(await lastSeen()).toEqual(was);
     // `late` answered second: they saw the match the moment they said yes
     await confirmPair(them.id, late.id, "direct");
     await sql`UPDATE confirmations SET created_at = created_at - interval '1 hour' WHERE from_user = ${them.id} AND to_user = ${late.id}`;
@@ -207,6 +216,32 @@ describe("match emails", () => {
     const again = collect();
     await runNotify(again.send, 10);
     expect(to(again.sent, "back@example.com")).toHaveLength(0);
+  });
+
+  it("lists who you've both said yes with, the yes back marked new, for the email's button to land on", async () => {
+    const [me, back, first, cousin, hidden, oneWay] = await Promise.all([1, 2, 3, 4, 5, 6].map(() => makeUser()));
+    const user = { ...me, alias: ALIAS, contact: null, is_adult: true, policy: 1 as const, token: "" };
+    await confirmPair(me.id, back.id, "direct");
+    await confirmPair(back.id, me.id, "direct"); // they said yes back: the news
+    await confirmPair(first.id, me.id, "direct");
+    await confirmPair(me.id, first.id, "direct"); // I answered second: I saw it then
+    await confirmPair(me.id, cousin.id, "direct", { kind: "cousin" });
+    await confirmPair(cousin.id, me.id, "direct");
+    await sql`UPDATE confirmations SET created_at = created_at - interval '8 days' WHERE from_user = ${cousin.id} AND to_user = ${me.id}`;
+    await sql`UPDATE confirmations SET created_at = created_at - interval '9 days' WHERE from_user = ${me.id} AND to_user = ${cousin.id}`;
+    await confirmPair(me.id, hidden.id, "direct");
+    await confirmPair(hidden.id, me.id, "direct");
+    await sql`INSERT INTO dismissals (from_user, to_user) VALUES (${me.id}, ${hidden.id})`;
+    await confirmPair(oneWay.id, me.id, "direct"); // unanswered: that's the "waiting on you" list
+
+    const list = await confirmedWithMe(user);
+    expect(list.map((c) => [c.id, c.kind, c.fresh]).sort()).toEqual(
+      [
+        [back.id, "twin", true],
+        [first.id, "twin", false],
+        [cousin.id, "cousin", false], // a yes back, but over a week old
+      ].sort(),
+    );
   });
 
   it("words a yes back by what the pair became, next to anyone still waiting", () => {
