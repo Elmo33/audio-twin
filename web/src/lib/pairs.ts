@@ -75,6 +75,37 @@ export async function dismissPair(fromId: string, toId: string): Promise<boolean
   });
 }
 
+/**
+ * Takes back `fromId`'s yes (or cousin) to `toId`: a mistap, or a change of mind. Before `toId` has
+ * answered, that's all it does, and `toId` stays in the list. Once both had confirmed it also ends the
+ * pair, so neither sees the other's contact any more (each may already have), drops story sign-ups
+ * that no longer have a confirmed pair behind them, and hides `toId` like a "not my twin" so they
+ * don't sit in "said yes to you". `toId` isn't told; their own yes stays and reads as unanswered.
+ * The day's counters (lib/analytics.ts) only ever go up, so a pair counted as confirmed stays counted.
+ * Returns what was undone: nothing, a one-sided yes, or a confirmed pair.
+ */
+export async function undoYes(fromId: string, toId: string): Promise<"none" | "yes" | "pair"> {
+  const [a, b] = fromId < toId ? [fromId, toId] : [toId, fromId];
+  return sql.begin(async (tx) => {
+    // same lock as confirmPair, so an undo can't cross the yes that completes the pair
+    await tx`SELECT pg_advisory_xact_lock(hashtextextended(${a + ":" + b}, 0))`;
+    const removed = await tx`DELETE FROM confirmations WHERE from_user = ${fromId} AND to_user = ${toId} RETURNING 1`;
+    if (removed.length === 0) return "none";
+    const pair = await tx`DELETE FROM confirmed_pairs WHERE user_a = ${a} AND user_b = ${b} RETURNING 1`;
+    if (pair.length === 0) return "yes";
+    // Mine goes with my yes. Theirs stays only where a sign-up doesn't need the pair: a v2 card that
+    // said "twin" (storyOpen in lib/policy.ts).
+    await tx`
+      DELETE FROM story_optins s USING users u
+      WHERE u.id = s.user_id
+        AND ((s.user_id = ${fromId} AND s.other_id = ${toId})
+          OR (s.user_id = ${toId} AND s.other_id = ${fromId} AND NOT (u.policy = 2 AND EXISTS (
+                SELECT 1 FROM confirmations c WHERE c.from_user = ${toId} AND c.to_user = ${fromId} AND c.kind = 'twin'))))`;
+    await tx`INSERT INTO dismissals (from_user, to_user) VALUES (${fromId}, ${toId}) ON CONFLICT DO NOTHING`;
+    return "pair";
+  });
+}
+
 /** Undoes dismissPair: `toId` shows up in `fromId`'s matches again (if they still match). */
 export async function undismissPair(fromId: string, toId: string) {
   await sql`DELETE FROM dismissals WHERE from_user = ${fromId} AND to_user = ${toId}`;

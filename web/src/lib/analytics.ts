@@ -24,6 +24,10 @@ export const EVENTS = [
   "cousin_pair_confirmed",
   // "No, that's not my twin": someone hid a match (undoing it doesn't subtract)
   "match_dismissed",
+  // a yes taken back before the other person answered, and a confirmed pair ended as a mistake
+  // (undoYes in src/lib/pairs.ts); neither subtracts from the confirmed counts above
+  "yes_undone",
+  "pair_undone",
   // a click on the Equals partner box (src/lib/partners.ts); nothing about the visitor goes to Equals
   "partner_equals_click",
   // a click on the "share your story" banner shown after both confirmed (src/components/ShareStory.tsx)

@@ -11,7 +11,7 @@ import {
 import { buildCheck, grade, passed, saveCheck } from "@/lib/music-check";
 import { OLD_ADULT_FLAG, PARTNER_FLAG } from "@/lib/session-flag";
 import { increment, isClientEvent } from "@/lib/analytics";
-import { confirmPair, dismissPair, undismissPair, type ConfirmKind } from "@/lib/pairs";
+import { confirmPair, dismissPair, undismissPair, undoYes, type ConfirmKind } from "@/lib/pairs";
 import { optInLimited, saveNotifyEmail } from "@/lib/notify";
 import { clientNetwork } from "@/lib/submit";
 import { cleanEmail, cleanString } from "@/lib/validate";
@@ -79,6 +79,23 @@ export async function notMyTwin(otherId: string) {
     await increment(sql, "match_dismissed", row?.campaign ?? "direct");
   }
   redirect("/matches");
+}
+
+/**
+ * "Undo my yes" on a match, and "this was a mistake" once both had confirmed (lib/pairs.ts undoYes).
+ * A one-sided undo stays on the match, which offers the choice again; an ended pair is hidden, so
+ * that one goes back to the list.
+ */
+export async function takeBackYes(otherId: string) {
+  const user = await currentUser();
+  if (!user || user.id === otherId || !UUID.test(otherId)) return;
+  const undone = await undoYes(user.id, otherId);
+  if (undone !== "none") {
+    const [row] = await sql<{ campaign: string }[]>`SELECT campaign FROM users WHERE id = ${user.id}`;
+    await increment(sql, undone === "pair" ? "pair_undone" : "yes_undone", row?.campaign ?? "direct");
+  }
+  if (undone === "pair") redirect("/matches");
+  refresh();
 }
 
 /** Undo for notMyTwin, from the "Hidden" list on /matches. */
