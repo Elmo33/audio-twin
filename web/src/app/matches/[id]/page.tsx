@@ -15,7 +15,7 @@ import { fmt, t, type Dict } from "@/lib/copy";
 import { birthdayOff, byDot, matchDots, type Direction, type FieldResult } from "@/lib/match";
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
-import { recordVisit } from "@/lib/visits";
+import { recordVisit, recordYesBacksSeen } from "@/lib/visits";
 import { storyOpen } from "@/lib/policy";
 import { getNotify } from "@/lib/notify";
 import { ContactBox } from "@/components/ContactBox";
@@ -53,6 +53,8 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   ]);
   const r = candidate.result;
   const both = iConfirmed && theyConfirmed;
+  // The contact is on this page, so a "said yes back" email about it would be old news.
+  if (both) recordYesBacksSeen(user.id);
   const cousins = both && (mine === "cousin" || theirs === "cousin");
   // Cousins means "not twins, but you share music", so it's only offered when the two cards share a
   // genre, an artist or the song (or they already asked). Age and star sign alone aren't shared taste,

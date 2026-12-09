@@ -17,7 +17,7 @@ import { equalsOn, partnerAgeOk } from "@/lib/partners";
 import { SaveLinkBanner } from "@/components/SaveLinkBanner";
 import { ShareSearch } from "@/components/ShareSearch";
 import { pickTwinCard } from "@/lib/share";
-import { currentUser, findCandidates, getProfiles, hiddenForAge, waitingOnMe, type Candidate } from "@/lib/data";
+import { confirmedWithMe, currentUser, findCandidates, getProfiles, hiddenForAge, waitingOnMe, type Candidate } from "@/lib/data";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { getHidden } from "@/lib/pairs";
 import { ageOk } from "@/lib/validate";
@@ -28,7 +28,7 @@ import { goBackTo60, showAgain } from "../actions";
 import { KeepCard } from "@/components/KeepCard";
 import { keptCard } from "@/lib/policy";
 import { cardCookieMaxAge } from "@/lib/session-flag";
-import { recordVisit } from "@/lib/visits";
+import { recordVisit, recordYesBacksSeen } from "@/lib/visits";
 
 export const metadata: Metadata = { title: "My twin matches", robots: NOINDEX };
 
@@ -87,7 +87,7 @@ async function Matches() {
   }
 
   recordVisit(user.id);
-  const [candidates, mine, stats, hiddenPeople, notify, kept, waiting] = await Promise.all([
+  const [candidates, mine, stats, hiddenPeople, notify, kept, waiting, confirmed] = await Promise.all([
     findCandidates(user),
     getProfiles(user.id),
     getMatchStats(),
@@ -95,7 +95,10 @@ async function Matches() {
     getNotify(user.id),
     keptCard(user.id),
     waitingOnMe(user),
+    confirmedWithMe(user),
   ]);
+  // They're listed first on this page, so there's nothing left for an email to say.
+  if (confirmed.length > 0) recordYesBacksSeen(user.id);
   const cookieAge = cardCookieMaxAge(user.policy);
   const perfect = candidates.filter((c) => c.result.perfect);
   const twins = candidates.filter((c) => c.result.strong && !c.result.perfect);
@@ -129,6 +132,44 @@ async function Matches() {
   // 18+ only (ticked 18+, or own age 18 or more).
   const partnerOk = partnerAgeOk(user.is_adult, mine?.me.age);
   const partner = partnerOk && equalsOn() && <PartnerEquals />;
+
+  // Pairs where both said yes: the contact is unlocked. Until now this page didn't show them at all,
+  // so someone sent here by "your twin said yes back" found the same list as before.
+  const confirmedList = confirmed.length > 0 && (
+    <section className="rounded-xl border border-accent bg-accent/10 p-5 sm:p-6">
+      <h2 className="text-lg font-bold">{t.matches.confirmedTitle}</h2>
+      <p className="mt-1 max-w-2xl text-sm text-white/90">{t.matches.confirmedSub}</p>
+      <ul className="mt-3 divide-y divide-white/10">
+        {confirmed.map((w) => (
+          <li key={w.id}>
+            <Link
+              href={`/matches/${w.id}`}
+              prefetch={false}
+              className="flex items-center justify-between gap-4 rounded py-3 hover:bg-white/5"
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <Avatar name={w.alias} size={40} />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-semibold">{w.alias}</span>
+                    {w.fresh && (
+                      <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-black">
+                        {t.matches.confirmedNew}
+                      </span>
+                    )}
+                  </span>
+                  <span className="block text-sm text-white/80">
+                    {w.fresh ? t.matches.confirmedBack : w.kind === "cousin" ? t.matches.confirmedCousin : t.matches.confirmedTwin}
+                  </span>
+                </span>
+              </span>
+              <span className="shrink-0 text-sm font-bold text-accent">{t.matches.confirmedOpen} ›</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 
   // People who said yes to this user and wait on their answer. A match email sends them here, and most
   // of these picked them from their own list (one-way), so they may be in no section below: list them first.
@@ -223,6 +264,7 @@ async function Matches() {
         <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-6 pt-8 sm:px-5 sm:pt-12">
           <SaveLinkBanner path={`/r/${user.token}`} />
           <KeepCard policy={user.policy} />
+          {confirmedList}
           {waitingList}
           <section className="rounded-2xl bg-gradient-to-br from-[#3b1d6e] via-[#7b2ff7] to-[#c23cc9] p-6 sm:p-8">
             <p aria-hidden className="text-4xl">✓</p>
@@ -284,6 +326,7 @@ async function Matches() {
           </header>
           <div className="mx-auto w-full max-w-5xl space-y-8 px-4 sm:px-10">
             <KeepCard policy={user.policy} />
+            {confirmedList}
             {waitingList}
             <Spotlight t={t} c={best} share={<ShareSearch twinCard={twinCard} variant="ghost" />} />
             {contactAsk}
