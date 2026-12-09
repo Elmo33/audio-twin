@@ -63,6 +63,10 @@ export default function Home() {
           <CampaignLink href="/find" data-sticky-mobile-cta-hero className="btn-primary text-lg">
             {t.landing.cta}
           </CampaignLink>
+          {/* For people coming back: most made a card once and never checked it again. */}
+          <Link href="/matches" prefetch={false} className="btn-ghost text-lg">
+            {t.landing.checkCta}
+          </Link>
           <span className="flex items-center gap-2 text-sm font-semibold text-white">
             <span aria-hidden>✓</span>
             {t.landing.noLogin}
@@ -76,9 +80,7 @@ export default function Home() {
         </Suspense>
       </section>
 
-      <Suspense>
-        <Proof t={t} />
-      </Suspense>
+      <TwinStory t={t} />
 
       <section>
         <h2 className="mb-6 text-2xl font-bold">{t.landing.howTitle}</h2>
@@ -96,6 +98,12 @@ export default function Home() {
         </Link>
       </section>
 
+      {/* The numbers behind the story above: real cards against fake ones. Below the fold now that
+          there's a real pair to show first. */}
+      <Suspense>
+        <Proof t={t} />
+      </Suspense>
+
       <PartnerLanding />
 
       <section className="rounded-xl bg-elevated p-6 sm:p-8">
@@ -112,6 +120,126 @@ export default function Home() {
       </section>
       <StickyMobileCta />
     </div>
+  );
+}
+
+// Two twins who found each other here, shown with their OK: each one's own Wrapped screens (the
+// profile card and "How you're connected"), cropped to the same shape. Nothing else about them is
+// shown or stored: these are static files, not rows.
+const STORY_SCREENS = [
+  [
+    { src: "/twins/a-card.jpg", alt: t.landing.storyAltCard1 },
+    { src: "/twins/a-connected.jpg", alt: t.landing.storyAltConnected },
+  ],
+  [
+    { src: "/twins/b-card.jpg", alt: t.landing.storyAltCard2 },
+    { src: "/twins/b-connected.jpg", alt: t.landing.storyAltConnected },
+  ],
+];
+
+/**
+ * The proof people ask for: a real pair, side by side. Then the ask. Most twins on the site are one
+ * yes short, so the box under the screens sends people back to their matches before anything else.
+ */
+function TwinStory({ t }: { t: Dict }) {
+  const L = t.landing;
+  const check = (
+    <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-accent">
+      <path d="M5 12l5 5L19 7" />
+    </svg>
+  );
+  return (
+    <section className="flex flex-col gap-7">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <p className="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-accent">
+          <span aria-hidden className="h-2 w-2 rounded-full bg-accent" />
+          {L.storyEyebrow}
+        </p>
+        <h2 className="text-4xl font-black leading-none tracking-tight sm:text-6xl">{L.storyTitle}</h2>
+        <p className="max-w-xl text-lg text-muted">{L.storyBody}</p>
+      </div>
+
+      <div className="flex flex-col items-center justify-center gap-4 lg:flex-row">
+        {STORY_SCREENS.map((screens, i) => (
+          <div key={i} className="contents">
+            {i === 1 && (
+              <div className="flex shrink-0 flex-col items-center gap-2">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-black">
+                  <svg aria-hidden width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M7 7h11l-3-3" />
+                    <path d="M17 17H6l3 3" />
+                  </svg>
+                </span>
+                <span className="text-xs font-extrabold uppercase tracking-widest text-accent">{L.storyLink}</span>
+              </div>
+            )}
+            <figure className="w-full max-w-md rounded-2xl bg-elevated p-3.5">
+              <div className="flex gap-2.5">
+                {screens.map((img) => (
+                  // Plain <img>: static files the size they're shown at, so the image optimizer adds nothing.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={img.src}
+                    src={img.src}
+                    alt={img.alt}
+                    width={640}
+                    height={896}
+                    loading="lazy"
+                    decoding="async"
+                    className="aspect-[5/7] min-w-0 flex-1 rounded-xl object-cover"
+                  />
+                ))}
+              </div>
+              <figcaption className="mt-3 flex justify-between gap-2 text-sm font-bold">
+                <span>{fmt(L.storyCaption, { n: i + 1 })}</span>
+                <span className="font-semibold text-muted">{i === 0 ? L.storyCity1 : L.storyCity2}</span>
+              </figcaption>
+            </figure>
+          </div>
+        ))}
+      </div>
+
+      <ul className="flex flex-wrap justify-center gap-2.5">
+        {L.storyChecks.map((c) => (
+          <li key={c} className="inline-flex items-center gap-2 rounded-full bg-highlight px-4 py-2.5 text-sm font-bold">
+            {check}
+            {c}
+          </li>
+        ))}
+      </ul>
+      <p className="-mt-3 text-center text-xs text-muted">{L.storyPermission}</p>
+
+      <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-gradient-to-br from-[#1e3264] to-[#2d46b9] p-6 sm:p-8">
+        <div className="min-w-0 flex-[1_1_26rem]">
+          <Suspense fallback={<h3 className="text-2xl font-black leading-tight sm:text-3xl">{L.storyAskTitle}</h3>}>
+            <StoryAskTitle t={t} />
+          </Suspense>
+          <p className="mt-3 max-w-xl text-white/90">{L.storyAskBody}</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/matches" prefetch={false} className="btn-primary">
+            {L.checkCta}
+          </Link>
+          <CampaignLink href="/find" className="btn-ghost">
+            {L.cta}
+          </CampaignLink>
+        </div>
+      </div>
+      <Link href="/how-it-works#why" prefetch={false} className="-mt-2 self-center rounded text-sm font-bold text-muted hover:text-white">
+        {L.storyHow}
+      </Link>
+    </section>
+  );
+}
+
+/** The ask's headline carries the number of pairs one yes short, once there are enough to show. */
+async function StoryAskTitle({ t }: { t: Dict }) {
+  const stats = await getMatchStats();
+  const waiting = stats?.waiting ?? 0;
+  return (
+    <h3 className="text-2xl font-black leading-tight sm:text-3xl">
+      {waiting >= STATS_MIN_SHOWN ? fmt(t.landing.storyAskTitleCount, { n: waiting.toLocaleString() }) : t.landing.storyAskTitle}
+    </h3>
   );
 }
 

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
 import {
   SESSION_COOKIE, SESSION_FLAG_COOKIE, currentUser, findCandidates, getConfirmations, getProfiles, getUserById,
-  isPerfectMatch,
+  hiddenForAge, isPerfectMatch,
 } from "@/lib/data";
 import { buildCheck, grade, passed, saveCheck } from "@/lib/music-check";
 import { OLD_ADULT_FLAG, PARTNER_FLAG } from "@/lib/session-flag";
@@ -14,7 +14,7 @@ import { increment, isClientEvent } from "@/lib/analytics";
 import { confirmPair, dismissPair, undismissPair, type ConfirmKind } from "@/lib/pairs";
 import { optInLimited, saveNotifyEmail } from "@/lib/notify";
 import { clientNetwork } from "@/lib/submit";
-import { cleanEmail } from "@/lib/validate";
+import { cleanEmail, cleanString } from "@/lib/validate";
 import { goBackTo60Days, keepCard, mayShareStory, setNews, type Policy } from "@/lib/policy";
 import { cardCookieMaxAge } from "@/lib/session-flag";
 
@@ -134,6 +134,32 @@ export async function setMatchEmails(_prev: NotifyState, form: FormData): Promis
   }
   refresh();
   return null;
+}
+
+export type ContactState = { error?: "invalid" | "adult" | "failed"; saved?: boolean } | null;
+
+/**
+ * Adds or changes the contact a confirmed match sees, from the match pages: most people skip it on
+ * the form and only miss it once someone has said yes. Same field and rules as the form (lib/submit.ts):
+ * 18+ only, shown to nobody until both have confirmed.
+ */
+export async function saveContact(_prev: ContactState, form: FormData): Promise<ContactState> {
+  const user = await currentUser();
+  if (!user) return { error: "failed" };
+  const contact = cleanString(form.get("contact"), 120);
+  if (!contact) return { error: "invalid" };
+  if (!user.is_adult && form.get("adult") !== "1") return { error: "adult" };
+  try {
+    // A card under 18 is out of matching and of contact exchange, whatever box is ticked.
+    const own = await getProfiles(user.id);
+    if (own && hiddenForAge(own)) return { error: "failed" };
+    await sql`UPDATE users SET contact = ${contact}, is_adult = true WHERE id = ${user.id}`;
+  } catch (err) {
+    console.error("saving contact failed", err);
+    return { error: "failed" };
+  }
+  refresh();
+  return { saved: true };
 }
 
 export type StoryState = { error?: "invalid" | "failed"; saved?: string } | null;

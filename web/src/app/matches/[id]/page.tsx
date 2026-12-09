@@ -17,6 +17,9 @@ import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
 import { recordVisit } from "@/lib/visits";
 import { storyOpen } from "@/lib/policy";
+import { getNotify } from "@/lib/notify";
+import { ContactBox } from "@/components/ContactBox";
+import { NotifyBox } from "@/components/NotifyBox";
 
 export const metadata: Metadata = { title: "Match", robots: NOINDEX };
 
@@ -42,9 +45,10 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
   const candidate = await candidateFor(user, id);
   if (!candidate) notFound();
 
-  const [{ iConfirmed, theyConfirmed, mine, theirs }, other, [storyOptin]] = await Promise.all([
+  const [{ iConfirmed, theyConfirmed, mine, theirs }, other, notify, [storyOptin]] = await Promise.all([
     getConfirmations(user.id, id),
     getUserById(id),
+    getNotify(user.id),
     sql<{ email: string }[]>`SELECT email FROM story_optins WHERE user_id = ${user.id} AND other_id = ${id}`,
   ]);
   const r = candidate.result;
@@ -176,6 +180,28 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
           )}
         </section>
 
+        {/* Said yes without a contact on the card: the other person would unlock nothing. Asked here,
+            when it matters, since most people skip the field on the form. */}
+        {iConfirmed && !user.contact && (
+          <ContactBox
+            title={fmt(both ? t.contactBox.bothTitle : t.contactBox.waitingTitle, { name: candidate.alias })}
+            body={fmt(both ? t.contactBox.bothBody : t.contactBox.waitingBody, { name: candidate.alias })}
+            adult={user.is_adult}
+          />
+        )}
+        {/* Waiting on their answer with match emails off: the yes back would go unseen. */}
+        {iConfirmed && !both && (!notify || notify.source === "contact_once") && (
+          <section className="rounded-xl bg-elevated px-6 pb-6 pt-2">
+            <NotifyBox
+              title={t.detail.notifyTitle}
+              current={notify?.email ?? null}
+              once={notify?.source === "contact_once"}
+              policy={user.policy}
+              news={notify?.news ?? false}
+            />
+          </section>
+        )}
+
         {r.perfect && (
           <section className="rounded-xl bg-gradient-to-br from-[#14532d] via-[#1ed760]/60 to-[#ff6ad5]/50 p-6">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/90">{t.detail.perfectMatch}</p>
@@ -238,7 +264,7 @@ function Reveal({
         {cousins ? t.detail.cousinsConfirmed : t.detail.confirmed}
       </p>
       <p className="mt-3 break-words text-3xl font-black">{contact ?? t.detail.noContact}</p>
-      <p className="mt-2 text-sm text-muted">{t.detail.sayHi}</p>
+      <p className="mt-2 text-sm text-muted">{contact ? t.detail.sayHi : t.detail.noContactHint}</p>
     </div>
   );
 }

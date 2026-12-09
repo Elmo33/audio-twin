@@ -164,6 +164,65 @@ describe("match emails", () => {
     expect(sent.filter((e) => e.to === "answered@example.com")).toHaveLength(0);
   });
 
+  it("tells whoever said yes first that the other said yes back, once, and not if they've been back to see", async () => {
+    const [me, them, seen, late] = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+    await saveNotifyEmail(sql, me.id, "back@example.com", "direct");
+    await saveNotifyEmail(sql, seen.id, "seen@example.com", "direct");
+    await saveNotifyEmail(sql, late.id, "late@example.com", "direct");
+    await confirmed("back@example.com");
+    // I say yes first; nothing to send while they haven't answered
+    await confirmPair(me.id, them.id, "direct");
+    await confirmPair(seen.id, them.id, "direct");
+    const before = collect();
+    await runNotify(before.send, 10);
+    expect(to(before.sent, "back@example.com")).toHaveLength(0);
+
+    // they answer: I'm told, with nothing about who, and no "say yes too" (I already did)
+    await confirmPair(them.id, me.id, "direct");
+    await confirmPair(them.id, seen.id, "direct");
+    // `seen` opened their matches after the yes back, so there's nothing left to tell them
+    await sql`UPDATE users SET last_seen_at = now() + interval '1 minute' WHERE id = ${seen.id}`;
+    // `late` answered second: they saw the match the moment they said yes
+    await confirmPair(them.id, late.id, "direct");
+    await sql`UPDATE confirmations SET created_at = created_at - interval '1 hour' WHERE from_user = ${them.id} AND to_user = ${late.id}`;
+    await confirmPair(late.id, them.id, "direct");
+
+    const { sent, send } = collect();
+    await runNotify(send, 10);
+    const [mail, ...more] = to(sent, "back@example.com");
+    expect(more).toHaveLength(0);
+    expect(mail.subject).toBe("Your audio twin said yes back 🎧");
+    expect(mail.text).toContain("someone you said yes to on Audio Twin has said yes back");
+    expect(mail.text).not.toContain("say yes too");
+    expect(mail.text).not.toContain(ALIAS);
+    expect((await userForToken(signInFrom(mail)))?.id).toBe(me.id);
+    expect(to(sent, "seen@example.com")).toHaveLength(0);
+    expect(to(sent, "late@example.com")).toHaveLength(0);
+
+    // not again, even a day later: nothing new since that email
+    await sql`
+      UPDATE notify_emails SET last_sent_at = last_sent_at - make_interval(hours => ${MIN_GAP_HOURS + 1})
+      WHERE user_id = ${me.id}`;
+    await sql`UPDATE confirmations SET created_at = created_at - make_interval(hours => ${MIN_GAP_HOURS + 2}) WHERE to_user = ${me.id}`;
+    const again = collect();
+    await runNotify(again.send, 10);
+    expect(to(again.sent, "back@example.com")).toHaveLength(0);
+  });
+
+  it("words a yes back by what the pair became, next to anyone still waiting", () => {
+    const base = { once: false, perfect: false, unconfirmed: false, signInUrl: "https://s/r/t", stopUrl: "https://s/u/t", policy: 1 as const };
+    const cousin = matchEmail({ ...base, twins: 0, cousins: 0, backs: 1, backTwins: 0 });
+    expect(cousin.subject).toBe("Your audio cousin said yes back 🎧");
+    expect(cousin.text).not.toContain("would like to be your audio cousin");
+    const both = matchEmail({ ...base, twins: 1, cousins: 0, backs: 2, backTwins: 1 });
+    expect(both.subject).toBe("Your audio twin said yes back 🎧");
+    expect(both.text).toContain("2 people you said yes to on Audio Twin have said yes back");
+    expect(both.text).toContain("someone on Audio Twin says you're their twin");
+    expect(both.text).toContain("say yes too");
+    // the perfect-twin email is about someone neither has answered, so a yes back never rides on it
+    expect(matchEmail({ ...base, perfect: true, twins: 1, cousins: 0, backs: 1, backTwins: 1 }).subject).toBe("We found your perfect audio twin 💯");
+  });
+
   it("gives the email back when sending fails, and tries again next run", async () => {
     const [me, them] = [await makeUser(), await makeUser()];
     await saveNotifyEmail(sql, me.id, "flaky@example.com", "direct");

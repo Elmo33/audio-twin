@@ -7,8 +7,10 @@ import { PUBLIC_ORIGIN } from "./site";
 import { matchEmail } from "./email-template";
 
 /**
- * Match emails, of two kinds:
+ * Match emails, of three kinds:
  * - "someone said you're their twin, come and answer" (runNotify);
+ * - "someone you said yes to said yes back" (runNotify too): whoever answers first would otherwise
+ *   never hear that the contact unlocked. Only for a yes they haven't been back to see;
  * - "we found your perfect twin": a two-way twin (each card describes the other) that neither has
  *   answered yet, so no yes will ever trigger the first kind (runPerfect).
  * Only people who asked for them get them (or, once, people added from an email they left as their
@@ -107,8 +109,14 @@ type Claimed = {
   confirmed: boolean;
 };
 
-/** The yeses to notify_emails row `n` since its last email that still wait on it. */
-const newYeses = () => waitingOn(sql`n.user_id`, sql`AND c.created_at > coalesce(n.last_sent_at, '-infinity')`);
+/**
+ * What notify_emails row `n` hasn't been emailed about: yeses since its last email that still wait on
+ * it, and yeses back since then that it hasn't seen.
+ */
+const newYeses = () => {
+  const since = sql`AND c.created_at > coalesce(n.last_sent_at, '-infinity')`;
+  return sql`${waitingOn(sql`n.user_id`, since)} UNION ALL ${yesBacks(sql`n.user_id`, since)}`;
+};
 
 /** Row `n` is due a yes email: a new yes since its last email, and under its caps. */
 const dueNow = () => sql`
@@ -176,10 +184,12 @@ export async function runNotify(send: Sender, limit: number) {
   for (const c of claimed) {
     const links = newEmailLinks();
     try {
-      const [info] = await sql<{ campaign: string; policy: 1 | 2; twins: number; cousins: number }[]>`
+      const [info] = await sql<{ campaign: string; policy: 1 | 2; twins: number; cousins: number; backs: number; backTwins: number }[]>`
         SELECT u.campaign, u.policy,
           (SELECT count(*)::int FROM (${waitingOn(sql`u.id`, sql`AND c.kind = 'twin'`)}) w) AS twins,
-          (SELECT count(*)::int FROM (${waitingOn(sql`u.id`, sql`AND c.kind = 'cousin'`)}) w) AS cousins
+          (SELECT count(*)::int FROM (${waitingOn(sql`u.id`, sql`AND c.kind = 'cousin'`)}) w) AS cousins,
+          (SELECT count(*)::int FROM (${yesBacks(sql`u.id`, sql``)}) w) AS backs,
+          (SELECT count(*)::int FROM (${yesBacks(sql`u.id`, sql`AND c.kind = 'twin' AND r.kind = 'twin'`)}) w) AS "backTwins"
         FROM users u WHERE u.id = ${c.user_id}`;
       if (!info) {
         // The card was deleted since the claim, and its row with it. Nothing went out.
@@ -194,6 +204,8 @@ export async function runNotify(send: Sender, limit: number) {
         ...matchEmail({
           twins: info.twins,
           cousins: info.cousins,
+          backs: info.backs,
+          backTwins: info.backTwins,
           once: c.source === "contact_once",
           perfect: false,
           unconfirmed: !c.confirmed,
@@ -355,6 +367,20 @@ function waitingOn(userId: postgres.PendingQuery<postgres.Row[]>, extra: postgre
     WHERE c.to_user = ${userId} ${extra}
       AND NOT EXISTS (SELECT 1 FROM confirmations r WHERE r.from_user = c.to_user AND r.to_user = c.from_user)
       AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.from_user = c.to_user AND d.to_user = c.from_user)`;
+}
+
+/**
+ * Yeses back that `userId` hasn't seen: they said yes first, the other person answered later, and they
+ * haven't opened their matches since (users.last_seen_at moves on a day's first visit, so a yes back
+ * on a day they'd already visited can still count: one email too many beats a contact nobody sees).
+ */
+function yesBacks(userId: postgres.PendingQuery<postgres.Row[]>, extra: postgres.PendingQuery<postgres.Row[]>) {
+  return sql`
+    SELECT c.created_at FROM confirmations c
+    JOIN confirmations r ON r.from_user = c.to_user AND r.to_user = c.from_user AND r.created_at < c.created_at
+    JOIN users seen ON seen.id = c.to_user
+    WHERE c.to_user = ${userId} ${extra}
+      AND c.created_at > coalesce(seen.last_seen_at, seen.created_at)`;
 }
 
 /** Match emails sent today, across all campaigns, for the daily cap. */
