@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { navigation } from "next/cache";
 import { notFound } from "next/navigation";
-import { confirmCousin, confirmTwin, notMyTwin } from "../../actions";
+import { confirmCousin, confirmTwin, notMyTwin, takeBackYes } from "../../actions";
 import { Avatar } from "@/components/Avatar";
 import { Dots } from "@/components/Dots";
 import { ShareStory } from "@/components/ShareStory";
@@ -165,12 +165,37 @@ async function Match({ params }: { params: Promise<{ id: string }> }) {
               )}
             </div>
           )}
+          {iConfirmed && !both && (
+            // A yes is one tap, so it needs its own way back: "not my twin" also undoes it, but reads
+            // as hiding the person, which isn't what a mistap wants.
+            <form
+              action={takeBackYes.bind(null, id)}
+              className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 pt-4"
+            >
+              <button className="rounded text-sm font-bold underline underline-offset-2 hover:text-accent">
+                ↩ {t.detail.undoBtn}
+              </button>
+              <span className="text-xs text-muted">{t.detail.undoNote}</span>
+            </form>
+          )}
+          {both && (
+            // After both said yes the contacts are out, so this is tucked away and says what it can't undo.
+            <details className="mt-5 border-t border-white/10 pt-4 text-sm">
+              <summary className="cursor-pointer rounded text-muted hover:text-white">{t.detail.mistakeAsk}</summary>
+              <p className="mt-2 max-w-xl text-muted">{fmt(t.detail.mistakeBody, { name: candidate.alias })}</p>
+              <form action={takeBackYes.bind(null, id)} className="mt-3">
+                <button className="rounded font-bold text-danger underline underline-offset-2 hover:text-danger/80">
+                  ✕ {t.detail.mistakeBtn}
+                </button>
+              </form>
+            </details>
+          )}
           {!both && (
             // The last answer in the box: small, so it isn't hit instead of the yes, but red so it's found.
             // A misclick is undoable from the "Hidden" list on /matches.
             <form
               action={notMyTwin.bind(null, id)}
-              className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 pt-4"
+              className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${iConfirmed ? "mt-3" : "mt-5 border-t border-white/10 pt-4"}`}
             >
               <button className="rounded text-sm font-bold text-danger underline underline-offset-2 hover:text-danger/80">
                 ✕ {t.detail.notTwinBtn}
