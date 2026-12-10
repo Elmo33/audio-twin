@@ -214,10 +214,6 @@ Vercel Cron (`web/vercel.json`), each called with `Authorization: Bearer $CRON_S
 
 Each keeps the last stored numbers if a run fails, so the pages never wait on these queries.
 
-## Partner box (Equals)
-
-A text-only cross-promotion box for the Equals app: not a paid ad, no partner scripts, and nothing about the visitor is sent to them. It shows only to cards that are 18+ (the static home page learns that from the `twin_partner` flag cookie, which grants nothing). Clicks are counted as `partner_equals_click`. Set `NEXT_PUBLIC_EQUALS_PARTNER=off` and redeploy to hide it; preview it at `/dev/partner` in `next dev`. See `web/src/lib/partners.ts`.
-
 ## Moving from audio-twin.vercel.app
 
 The site started on `audio-twin.vercel.app` and moved to `www.audiotwinapp.com`. Cards saved on the old host have their cookie only there, so the logged-out matches page sends the browser once through the old host's `/migrate`, which swaps the cookie for a single-use, 2-minute hand-off code (`handoffs` table) and signs in on the new domain. The card's own token never appears in a URL. Everything else on the old host redirects (`next.config.ts`).
@@ -226,7 +222,7 @@ The site started on `audio-twin.vercel.app` and moved to `www.audiotwinapp.com`.
 
 Import the repo in Vercel with **Root Directory** set to `web`, and add a Neon database from the Vercel Storage tab. The `vercel-build` script creates the schema, loads cities, and writes the city search shards on every deploy. It's idempotent, so it's safe to rerun. Preview deployments use the same database as production unless you give them their own.
 
-Environment variables: `DATABASE_URL` (from Neon), `CRON_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM` for emails, `NEXT_PUBLIC_SITE_URL` if the domain changes, `NEXT_PUBLIC_ANALYTICS_UNTIL` to switch analytics on for a while, `NEXT_PUBLIC_EQUALS_PARTNER=off` to hide the partner box.
+Environment variables: `DATABASE_URL` (from Neon), `CRON_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM` for emails, `NEXT_PUBLIC_SITE_URL` if the domain changes, `NEXT_PUBLIC_ANALYTICS_UNTIL` to switch analytics on for a while.
 
 `.github/workflows/smoke.yml` runs read-only checks against production (`scripts/smoke.mjs`, using `/api/health`) after every deploy and every 15 minutes. With a `VERCEL_TOKEN` secret it rolls a broken deploy back; either way it opens a `smoke-failure` issue, closed by the next passing run.
 
