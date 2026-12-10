@@ -5,9 +5,9 @@
 export const SESSION_FLAG = "twin_has_card";
 
 /**
- * Set by the matches page when the saved card is old enough for the partner box (see partnerAgeOk),
- * so the static landing page can show it. Like SESSION_FLAG it grants nothing; it only hides or shows
- * a box.
+ * Used to tell the static landing page to show the Equals partner box, which was removed when the
+ * cross-promotion ended (Dec 2026). No longer set; cleared when the matches page loads or the card is
+ * deleted.
  */
 export const PARTNER_FLAG = "twin_partner";
 

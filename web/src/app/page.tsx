@@ -4,7 +4,6 @@ import { HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, publicPage } from "@/lib/seo";
 import { Suspense, type ReactNode } from "react";
 import { cacheLife } from "next/cache";
 import { CampaignLink } from "@/components/CampaignLink";
-import { PartnerLanding } from "@/components/PartnerEquals";
 import { JsonLd } from "@/components/JsonLd";
 import { countSearchers } from "@/lib/data";
 import { getMatchStats, perfectFound } from "@/lib/stats";
@@ -103,8 +102,6 @@ export default function Home() {
       <Suspense>
         <Proof t={t} />
       </Suspense>
-
-      <PartnerLanding />
 
       <section className="rounded-xl bg-elevated p-6 sm:p-8">
         <h2 className="text-xl font-bold">{t.landing.trollTitle}</h2>

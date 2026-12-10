@@ -636,19 +636,6 @@ const copy = {
     legendBad: "doesn't",
     legendGroups: "about them | music",
   },
-  partner: {
-    label: "Partner",
-    title: "connect with your twin!",
-    // {brand} and {n} are drawn bold. The 150 million figure is Equals' own, so it's credited to them.
-    body: "{brand} is a music social app on a mission to unite the world through music, and says it has already made {n} friendships that way. Get on the app to connect with your music matches!",
-    brand: "EQUALS",
-    n: "150 million",
-    // Only true while the deal is a no-money swap. If Equals ever pays, change this line.
-    honest:
-      "Not a paid ad: nobody is paying us for this. We teamed up with Equals to swap shoutouts, so more people hear about Audio Twin and your twin is more likely to find you.",
-    ctaBefore: "download",
-    note: "Opens Equals in a new tab. We don't share anything about you with Equals.",
-  },
   share: {
     cta: "Share my twin search",
     title: "Share your twin search",

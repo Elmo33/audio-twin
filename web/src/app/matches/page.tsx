@@ -11,9 +11,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { Dots } from "@/components/Dots";
 import { HasCardFlag } from "@/components/HasCardFlag";
 import { LegacyCardHop } from "@/components/LegacyCardHop";
-import { PartnerFlag } from "@/components/PartnerFlag";
-import { PartnerEquals } from "@/components/PartnerEquals";
-import { equalsOn, partnerAgeOk } from "@/lib/partners";
+import { ClearPartnerFlags } from "@/components/PartnerFlag";
 import { SaveLinkBanner } from "@/components/SaveLinkBanner";
 import { ShareSearch } from "@/components/ShareSearch";
 import { pickTwinCard } from "@/lib/share";
@@ -128,10 +126,6 @@ async function Matches() {
   // findCandidates sorts strong matches first, then by score, so the first one is the closest.
   const best = candidates[0];
   const bestDots = best && matchDots(best.result);
-
-  // 18+ only (ticked 18+, or own age 18 or more).
-  const partnerOk = partnerAgeOk(user.is_adult, mine?.me.age);
-  const partner = partnerOk && equalsOn() && <PartnerEquals />;
 
   // Pairs where both said yes: the contact is unlocked. Until now this page didn't show them at all,
   // so someone sent here by "your twin said yes back" found the same list as before.
@@ -259,7 +253,7 @@ async function Matches() {
   return (
     <div className="flex flex-col">
       <HasCardFlag maxAge={cookieAge} />
-      <PartnerFlag eligible={partnerOk} maxAge={cookieAge} />
+      <ClearPartnerFlags />
       {candidates.length === 0 ? (
         <div className="mx-auto w-full max-w-xl space-y-6 px-4 pb-6 pt-8 sm:px-5 sm:pt-12">
           <SaveLinkBanner path={`/r/${user.token}`} />
@@ -280,7 +274,6 @@ async function Matches() {
           {musicNudge}
           {hidden}
           {!emailsOff && privateLink}
-          {partner}
         </div>
       ) : (
         <>
@@ -390,7 +383,6 @@ async function Matches() {
             )}
             {hidden}
             {!emailsOff && privateLink}
-            {partner}
             {/* A public call for stories: links out to Instagram DMs, so the site stores nothing new. */}
             {INSTAGRAM_URL && (
               <p className="text-center text-sm text-muted">
