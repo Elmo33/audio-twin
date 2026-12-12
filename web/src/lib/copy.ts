@@ -611,9 +611,9 @@ const copy = {
     noMatch: "doesn't match",
     notShared: "not shared · doesn't count",
     otherCard:
-      "This card doesn't describe them, so it's probably about someone else and doesn't count against the match.",
+      "Your twin card is about someone else, not them. That's normal: most Spotify twins are one-way, so it doesn't count against the match.",
     otherCardTheirs:
-      "This card doesn't describe you, so it's probably about someone else and doesn't count against the match.",
+      "Their twin card is about someone else, not you. That's normal: most Spotify twins are one-way, so it doesn't count against your match.",
     birthdayHint:
       "Everything else fits, only the age or star sign is off. Spotify takes both from the birthday on the account, so if it's wrong there, the card shows it wrong too. Worth checking in your Spotify account settings.",
     kmAway: "{km} km away",

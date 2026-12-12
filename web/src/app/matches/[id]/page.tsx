@@ -303,12 +303,14 @@ function DirectionBlock({ t, title, d, used, note }: { t: Dict; title: string; d
     ok: d.inRadius,
     detail: d.distanceKm != null ? fmt(t.detail.kmAway, { km: Math.round(d.distanceKm) }) : undefined,
   };
-  // A card that isn't about them is shown faded, with why it doesn't count, instead of as a list of misses.
+  // A card that isn't about them is shown faded with only why it doesn't count: no rows. A lone red
+  // location row read as "I filled my location in wrong", when the card is simply about someone else.
   if (!used) {
     return (
-      <div className="opacity-60">
-        <Block t={t} title={title} subtitle={note} fields={[location]} />
-      </div>
+      <section className="opacity-60">
+        <h2 className="text-xl font-bold">{title}</h2>
+        <p className="text-sm text-muted">{note}</p>
+      </section>
     );
   }
   return <Block t={t} title={title} fields={byDot([location, ...d.fields])} />;
