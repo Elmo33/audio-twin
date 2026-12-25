@@ -45,13 +45,16 @@ export const EVENTS = [
   // the music check (src/lib/music-check.ts): someone picked a card's artists and song blind, and got them right or not
   "music_check_passed",
   "music_check_failed",
-  // "Open Lezgo" on /lezgo, the maker's next project (Dec 2026)
+  // the way from the home page to Lezgo, the maker's next project (Dec 2026): "Help me test Lezgo" on the home
+  // page, the end of /lezgo coming into view (once per page view), and "Open Lezgo" there
+  "lezgo_help_click",
+  "lezgo_read",
   "lezgo_click",
 ] as const;
 export type AnalyticsEvent = (typeof EVENTS)[number];
 
 /** Events the browser may report. Submissions and confirmations are counted server-side only. */
-export const CLIENT_EVENTS = ["share_native", "share_copy", "share_download", "story_instagram_click", "story_x_click", "lezgo_click"] as const;
+export const CLIENT_EVENTS = ["share_native", "share_copy", "share_download", "story_instagram_click", "story_x_click", "lezgo_help_click", "lezgo_read", "lezgo_click"] as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[number];
 
 export const isClientEvent = (v: unknown): v is ClientEvent => (CLIENT_EVENTS as readonly unknown[]).includes(v);

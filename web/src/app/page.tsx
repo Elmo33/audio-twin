@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, publicPage } from "@/lib/seo";
 import { CampaignLink } from "@/components/CampaignLink";
 import { JsonLd } from "@/components/JsonLd";
+import { HelpLink } from "./lezgo/LezgoLink";
 import { PhoneShot } from "@/components/PhoneShot";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { INSTAGRAM_URL, PUBLIC_ORIGIN, REPO_URL, X_URL } from "@/lib/site";
@@ -92,9 +93,7 @@ function Ending({ t }: { t: Dict }) {
         <div className="md:self-center md:pb-12">
           <h2 className="text-4xl font-black leading-[0.98] tracking-tight sm:text-5xl">{L.helpTitle}</h2>
           <p className="mt-4 max-w-lg text-lg font-semibold">{L.helpBody}</p>
-          <Link href="/lezgo" className="btn mt-6 bg-black text-lg text-white hover:bg-black/80">
-            {L.helpCta}
-          </Link>
+          <HelpLink />
         </div>
         <div className="mx-auto h-64 w-60 overflow-hidden md:h-80 md:w-full md:self-end">
           <PhoneShot src="/lezgo/plan.webp" alt={L.helpAlt} />
