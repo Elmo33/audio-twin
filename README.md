@@ -43,7 +43,13 @@ Results are shown as **dots**, not percentages: 6 for "about them" and 6 for mus
 
 On a match page each person answers **"Yes, that's my twin"**, **"Let's be audio cousins"** or **"No, that's not my twin"**, which hides that card from them (they aren't told, and it can be undone). Contact details unlock only after **both** say yes, and only if both are 18+. The gifted song ("The real test") is a check only the real twin can pass.
 
-### Numbers on the home page
+### The home page after Wrapped
+
+Since 25 December 2026 the home page is an ending: fixed totals for the year (`landing.end*` in `lib/copy.ts`), then the maker's ask to test [Lezgo](https://lezgo.es), which goes through `/lezgo`. Clicks on "Open Lezgo" are counted only as a daily total (`lezgo_click`). The page reads nothing from the database. For the next Wrapped, the search version and its live numbers are in git history (`web/src/app/page.tsx` before this change).
+
+### Match numbers
+
+These are still computed by the crons. My matches uses some of them; the home page showed them during Wrapped.
 
 - **Twin pairs found**: twin pairs (`isPerfect`, which is the same as a twin match: the name predates knowing twins are mostly one-way), met or still waiting on a yes, counted as pairs of *people* (accounts sharing a contact are one person). Hidden below 10, never padded. A line under it says how many are perfect twins.
 - **"Wait… is it real, or just Spotify marketing?"** (`lib/proof.ts`): every twin card is checked against every listener it could describe, counting how many of 9 things agree, next to the same check with every star sign flipped (fake cards). Only the top of the scale (7–9 of 9) is shown, split into both-ways and one-way pairs, with the fake-card count on each row: below 7 real and fake cards look alike, and fake cards reach 7 too, just less often. Pairs whose cards show the same gifted song and play count (one copied from the other) or where someone said "not my twin" are left out, and so are pairs where both people said yes to the same third person (one person running both accounts). Accounts with the same contact ("instagram: anna" = "@anna") or identical cards count as one person, on both sides. Shown once at least one pair reaches 8 or 9, starting at the highest row that has pairs.

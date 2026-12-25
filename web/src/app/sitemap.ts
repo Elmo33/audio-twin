@@ -7,5 +7,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: PUBLIC_ORIGIN, changeFrequency: "weekly", priority: 1 },
     { url: `${PUBLIC_ORIGIN}/find`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${PUBLIC_ORIGIN}/how-it-works`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${PUBLIC_ORIGIN}/lezgo`, changeFrequency: "monthly", priority: 0.5 },
   ];
 }

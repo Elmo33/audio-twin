@@ -22,3 +22,6 @@ export const INSTAGRAM_HANDLE: string | null = "audiotwin_app";
 export const INSTAGRAM_URL = INSTAGRAM_HANDLE ? `https://www.instagram.com/${INSTAGRAM_HANDLE}` : null;
 
 export const REPO_URL = "https://github.com/Elmo33/audio-twin";
+
+/** The maker's next project, linked from /lezgo. */
+export const LEZGO_URL = "https://lezgo.es";
