@@ -113,7 +113,7 @@ const checks = [
       expect(/Audio Twin/i.test(body), "page doesn't mention Audio Twin");
     },
   },
-  ...["/find", "/how-it-works", "/privacy", "/terms"].map((path) => ({
+  ...["/find", "/how-it-works", "/lezgo", "/privacy", "/terms"].map((path) => ({
     name: `page ${path}`,
     path,
     verify({ res }) {
