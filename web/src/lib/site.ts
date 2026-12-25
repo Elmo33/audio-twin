@@ -23,5 +23,7 @@ export const INSTAGRAM_URL = INSTAGRAM_HANDLE ? `https://www.instagram.com/${INS
 
 export const REPO_URL = "https://github.com/Elmo33/audio-twin";
 
-/** The maker's next project, linked from /lezgo. */
-export const LEZGO_URL = "https://lezgo.es";
+/** The maker's next project, linked from /lezgo. Phone apps only: its browser version is just for testing. */
+export const LEZGO_IPHONE_URL = "https://apps.apple.com/app/id6847647831";
+/** The steps to join the closed test on Google Play. Swap for the store page once the app is public there. */
+export const LEZGO_ANDROID_URL = "https://lezgo.es/site/android.html";

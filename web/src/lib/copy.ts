@@ -69,8 +69,9 @@ const copy = {
     chatAlt: "A plan's chat in the Lezgo app, with the time and place at the top",
     emptyTitle: "There’s probably nothing in your city yet. Your own plans work anywhere.",
     emptyBody: "Post one this week, send it to a friend, and tap “Found a bug?” when something annoys you.",
-    cta: "Open Lezgo",
-    need: "You sign up once with a photo and a few words about you. It works in your browser, and there’s an iPhone app.",
+    iphone: "Get it on iPhone",
+    android: "Get it on Android",
+    need: "You sign up once with a photo and a few words about you. Android is a closed test on Google Play, so it takes three steps to join.",
   },
   how: {
     title: "How Audio Twin matching works",

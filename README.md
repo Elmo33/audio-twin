@@ -45,7 +45,7 @@ On a match page each person answers **"Yes, that's my twin"**, **"Let's be audio
 
 ### The home page after Wrapped
 
-Since 25 December 2026 the home page is an ending: fixed totals for the year (`landing.end*` in `lib/copy.ts`), then the maker's ask to test [Lezgo](https://lezgo.es), which goes through `/lezgo`. Three daily totals show how far people get: "Help me test Lezgo" clicked (`lezgo_help_click`), the end of `/lezgo` seen (`lezgo_read`) and "Open Lezgo" clicked (`lezgo_click`). The page reads nothing from the database. For the next Wrapped, the search version and its live numbers are in git history (`web/src/app/page.tsx` before this change).
+Since 25 December 2026 the home page is an ending: fixed totals for the year (`landing.end*` in `lib/copy.ts`), then the maker's ask to test [Lezgo](https://lezgo.es), which goes through `/lezgo`. Three daily totals show how far people get: "Help me test Lezgo" clicked (`lezgo_help_click`), the end of `/lezgo` seen (`lezgo_read`) and its iPhone or Android button clicked (`lezgo_iphone_click`, `lezgo_android_click`). The page reads nothing from the database. For the next Wrapped, the search version and its live numbers are in git history (`web/src/app/page.tsx` before this change).
 
 ### Match numbers
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PhoneShot } from "@/components/PhoneShot";
 import { t } from "@/lib/copy";
 import { publicPage } from "@/lib/seo";
-import { LezgoLink } from "./LezgoLink";
+import { LezgoLinks } from "./LezgoLinks";
 
 const L = t.lezgo;
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   ...publicPage("/lezgo", L.metaTitle, L.metaDescription),
 };
 
-/** The stop between the home page's "help me" and lezgo.es: how to use Lezgo with nothing in your city. */
+/** The stop between the home page's "help me" and the app: how to use Lezgo with nothing in your city. */
 export default function LezgoPage() {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 sm:px-5 sm:pt-10">
@@ -39,7 +39,7 @@ export default function LezgoPage() {
       <section className="mt-12 rounded-3xl bg-[#ff6b35] p-6 text-black sm:p-10">
         <h2 className="max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-4xl">{L.emptyTitle}</h2>
         <p className="mt-3 max-w-2xl text-lg font-semibold">{L.emptyBody}</p>
-        <LezgoLink />
+        <LezgoLinks />
         <p className="mt-4 text-sm font-semibold text-black/80">{L.need}</p>
       </section>
     </div>

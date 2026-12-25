@@ -46,15 +46,18 @@ export const EVENTS = [
   "music_check_passed",
   "music_check_failed",
   // the way from the home page to Lezgo, the maker's next project (Dec 2026): "Help me test Lezgo" on the home
-  // page, the end of /lezgo coming into view (once per page view), and "Open Lezgo" there
+  // page, the end of /lezgo coming into view (once per page view), and its iPhone and Android buttons
   "lezgo_help_click",
   "lezgo_read",
+  "lezgo_iphone_click",
+  "lezgo_android_click",
+  // the single "Open Lezgo" button, live for a few hours on 25 Dec 2026; kept so older rows still read
   "lezgo_click",
 ] as const;
 export type AnalyticsEvent = (typeof EVENTS)[number];
 
 /** Events the browser may report. Submissions and confirmations are counted server-side only. */
-export const CLIENT_EVENTS = ["share_native", "share_copy", "share_download", "story_instagram_click", "story_x_click", "lezgo_help_click", "lezgo_read", "lezgo_click"] as const;
+export const CLIENT_EVENTS = ["share_native", "share_copy", "share_download", "story_instagram_click", "story_x_click", "lezgo_help_click", "lezgo_read", "lezgo_iphone_click", "lezgo_android_click"] as const;
 export type ClientEvent = (typeof CLIENT_EVENTS)[number];
 
 export const isClientEvent = (v: unknown): v is ClientEvent => (CLIENT_EVENTS as readonly unknown[]).includes(v);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import type { ClientEvent } from "@/lib/analytics";
 import { t } from "@/lib/copy";
-import { LEZGO_URL } from "@/lib/site";
+import { LEZGO_ANDROID_URL, LEZGO_IPHONE_URL } from "@/lib/site";
 
 /** Adds one to the day's total (nothing about who). */
 const count = (event: ClientEvent) => void navigator.sendBeacon(`/api/count?event=${event}`);
@@ -18,9 +18,9 @@ export function HelpLink() {
   );
 }
 
-/** Opens Lezgo. The button sits at the end of /lezgo, so seeing it also counts as having read the page. */
-export function LezgoLink() {
-  const ref = useRef<HTMLAnchorElement>(null);
+/** One button per phone. They sit at the end of /lezgo, so seeing them also counts as having read the page. */
+export function LezgoLinks() {
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const seen = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
@@ -31,8 +31,13 @@ export function LezgoLink() {
     return () => seen.disconnect();
   }, []);
   return (
-    <a ref={ref} href={LEZGO_URL} onClick={() => count("lezgo_click")} className="btn mt-6 bg-black text-lg text-white">
-      {t.lezgo.cta}
-    </a>
+    <div ref={ref} className="mt-6 flex flex-col gap-3 sm:flex-row">
+      <a href={LEZGO_IPHONE_URL} onClick={() => count("lezgo_iphone_click")} className="btn bg-black text-lg text-white hover:bg-black/80">
+        {t.lezgo.iphone}
+      </a>
+      <a href={LEZGO_ANDROID_URL} onClick={() => count("lezgo_android_click")} className="btn bg-black text-lg text-white hover:bg-black/80">
+        {t.lezgo.android}
+      </a>
+    </div>
   );
 }

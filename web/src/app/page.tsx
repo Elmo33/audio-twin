@@ -3,7 +3,7 @@ import Link from "next/link";
 import { HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, publicPage } from "@/lib/seo";
 import { CampaignLink } from "@/components/CampaignLink";
 import { JsonLd } from "@/components/JsonLd";
-import { HelpLink } from "./lezgo/LezgoLink";
+import { HelpLink } from "./lezgo/LezgoLinks";
 import { PhoneShot } from "@/components/PhoneShot";
 import { fmt, t, type Dict } from "@/lib/copy";
 import { INSTAGRAM_URL, PUBLIC_ORIGIN, REPO_URL, X_URL } from "@/lib/site";
