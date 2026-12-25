@@ -69,6 +69,17 @@ function Ending({ t }: { t: Dict }) {
     <section>
       <p className="text-sm font-bold uppercase tracking-[0.2em] text-muted">{L.endEyebrow}</p>
       <h1 className="mt-2 text-6xl font-black leading-[0.92] tracking-tight sm:text-8xl">{L.endTitle}</h1>
+      <p className="mt-4 text-lg text-muted">
+        {L.stillOpen}{" "}
+        <Link href="/matches" prefetch={false} className="rounded font-bold text-white underline underline-offset-2">
+          {L.stillCheck}
+        </Link>{" "}
+        {L.stillOr}{" "}
+        <CampaignLink href="/find" className="rounded font-bold text-white underline underline-offset-2">
+          {L.stillAdd}
+        </CampaignLink>
+        .
+      </p>
       <ul className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-4">
         {L.endTotals.map(({ n, d }, i) => (
           <li key={d} className={`flex min-h-36 flex-col justify-between rounded-2xl bg-gradient-to-br ${TILE_COLORS[i]} p-4 sm:min-h-44 sm:p-5`}>
@@ -77,26 +88,15 @@ function Ending({ t }: { t: Dict }) {
           </li>
         ))}
       </ul>
-      <div className="mt-3 grid gap-8 overflow-hidden rounded-2xl bg-gradient-to-br from-[#7b2ff7] via-[#c23cc9] to-[#ff6a3d] px-5 pt-8 sm:px-10 sm:pt-12 md:grid-cols-[1fr_260px] md:gap-12">
-        <div className="md:pb-12">
+      <div className="mt-3 grid gap-8 overflow-hidden rounded-2xl bg-[#ff6b35] px-5 text-black pt-8 sm:px-10 sm:pt-12 md:grid-cols-[1fr_260px] md:gap-12">
+        <div className="md:self-center md:pb-12">
           <h2 className="text-4xl font-black leading-[0.98] tracking-tight sm:text-5xl">{L.helpTitle}</h2>
-          <p className="mt-4 max-w-lg text-lg text-white/95">{L.helpBody}</p>
-          <Link href="/lezgo" className="btn mt-6 bg-white text-lg text-black hover:bg-white/85">
+          <p className="mt-4 max-w-lg text-lg font-semibold">{L.helpBody}</p>
+          <Link href="/lezgo" className="btn mt-6 bg-black text-lg text-white hover:bg-black/80">
             {L.helpCta}
           </Link>
-          <p className="mt-5 text-sm text-white/90">
-            {L.stillOpen}{" "}
-            <Link href="/matches" prefetch={false} className="rounded font-bold underline underline-offset-2">
-              {L.stillCheck}
-            </Link>{" "}
-            {L.stillOr}{" "}
-            <CampaignLink href="/find" className="rounded font-bold underline underline-offset-2">
-              {L.stillAdd}
-            </CampaignLink>
-            .
-          </p>
         </div>
-        <div className="mx-auto h-64 w-60 overflow-hidden md:h-auto md:max-h-96 md:w-full">
+        <div className="mx-auto h-64 w-60 overflow-hidden md:h-80 md:w-full md:self-end">
           <PhoneShot src="/lezgo/plan.webp" alt={L.helpAlt} />
         </div>
       </div>
